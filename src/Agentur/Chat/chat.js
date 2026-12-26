@@ -1,0 +1,609 @@
+// Draws the conversation from what Core's Describe made of it, and sends back
+// what the user chose. It decides nothing about an answer: Core checks each
+// one, and that its request is still open (DESIGN.md sections 8 and 13).
+//
+// Only `html` blocks, which Core wrote from Markdown, are set as HTML.
+// Everything else is text.
+'use strict'
+
+const list = document.getElementById('list')
+const todo = document.getElementById('todo')
+const newest = document.getElementById('newest')
+const pending = document.getElementById('pending')
+const spoken = document.getElementById('spoken')
+
+let views = new Map() // id -> what it is now
+let order = [] // ids at the top level
+const drafts = new Map() // id -> an answer not sent yet; kept while the user looks at another chat
+const opened = new Set() // ids the user has opened
+
+// --------------------------------------------------------------- items
+
+/** A command, and what it printed. */
+const inOut = (blocks, drawn) => make('div', { class: 'io' }, ...blocks.flatMap((block, i) => [
+  make('div', { class: 'side' }, i === 0 && block.t === 'code' ? say('PageIn') : i <= 1 ? say('PageOut') : ''), make('div', { class: 'what' }, drawn(block))]))
+
+/** The first lines, or the last: enough to see what it is. */
+const Glance = 4
+function glance(block, end) {
+  const long = (contents, cut) => make('div', { class: `glance ${cut ? (end ? 'end' : 'start') : ''}` }, contents)
+  if (block.t === 'diff') return long(drawBlock({ ...block, rows: block.rows.slice(0, Glance * 2) }), block.rows.length > Glance * 2)
+  if (block.t !== 'code' && block.t !== 'output') return drawBlock(block)
+  const lines = block.text.replace(/\n+$/, '').split('\n'), most = Glance
+  const some = (end ? lines.slice(-most) : lines.slice(0, most)).map((line) => line.length > 400 ? line.slice(0, 400) + '\u2026' : line).join('\n')
+  const el = long(drawBlock({ ...block, text: some, first: undefined }), lines.length > most)
+  // Long lines take several: no more is seen of them.
+  requestAnimationFrame(() => { if (el.scrollHeight > el.clientHeight + 1) el.classList.add(end ? 'end' : 'start') })
+  return el
+}
+
+function activity(view, el) {
+  const isOpen = opened.has(view.id)
+  const children = view.children ? [...views.values()].filter((v) => v.parent === view.id) : []
+  const has = view.body?.length || children.length
+  // A change opens as in an editor, and not in the conversation.
+  const change = !children.length && view.body?.length === 1 && view.body[0].t === 'diff' && view.body[0].rows.length ? view.body[0] : undefined
+  el.className = `act ${view.state} ${isOpen ? 'opened' : view.peek ? 'peek' : ''}`
+  const turn = () => {
+    if (!has) return
+    if (change) return showChange(change)
+    opened.has(view.id) ? opened.delete(view.id) : opened.add(view.id)
+    refresh(view.id)
+  }
+  const line = make('button', { class: 'line', ...(change ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': String(isOpen) }), onclick: turn }, icon(view.icon || 'tool'), make('span', { class: 'words' }, view.line),
+  view.right && make('span', { class: 'size' }, view.right), has ? sign('\uE76C', 'turn') : undefined)
+  // The button keeps the focus through an update.
+  const focused = el.firstChild === document.activeElement
+  const body = make('div', { class: 'body' })
+  if (!isOpen && view.peek) {
+    body.append(...(view.io ? [inOut(view.body, (block) => glance(block, block.t === 'output' && view.peek === 'end'))] : view.body.slice(0, 1).map((block) => glance(block))))
+    // Not when words in it are being selected.
+    body.addEventListener('click', () => { if (getSelection().isCollapsed) turn() })
+  } else if (isOpen && view.io) body.append(inOut(view.body, (block) => drawBlock(block)))
+  else if (isOpen) {
+    if (children.length) {
+      const [task, ...rest] = drawBlocks(view.body)
+      body.append(...(task ? [task] : []), inside(children), ...rest)
+    } else body.append(...drawBlocks(view.body))
+  }
+  el.replaceChildren(line, body)
+  if (focused) line.focus()
+}
+
+const closed = (view, contents) => [make('div', { class: 'closed' }, icon(view.state === 'denied' ? 'denied' : view.state === 'done' ? 'done' : 'question'), contents)]
+
+function card(view, el) {
+  el.setAttribute('role', 'group')
+  el.setAttribute('aria-label', view.title ?? '')
+  if (view.card === 'task') return task(view, el)
+  if (!view.open) {
+    el.className = ''
+    const words = make('div', {}, view.answered
+      ? make('dl', { class: 'fields' }, ...view.answered.flatMap((a) => [make('dt', {}, a.name), make('dd', {}, a.text)])) : view.line)
+    if (view.said) words.append(make('div', { class: 'plain' }, view.said))
+    el.replaceChildren(...closed(view, words))
+    return
+  }
+  // Half an answer is not to be drawn over.
+  if (el.dataset.drawn) return
+  el.dataset.drawn = 'yes'
+  el.className = 'card waiting'
+  const draft = drafts.get(view.id) ?? {}
+  drafts.set(view.id, draft)
+  const send = (answer) => {
+    for (const button of el.querySelectorAll('button')) button.disabled = true
+    post('answer', { item: view.id, answer })
+  }
+  const top = make('div', { class: 'top' }, make('h2', {}, view.title))
+  const words = (key, tag = 'input') => make(tag, { type: tag === 'input' ? 'text' : undefined, value: draft.text ?? '', placeholder: say(key), 'aria-label': say(key),
+    oninput: (e) => { draft.text = e.target.value } })
+
+  if (view.card === 'permission') {
+    const text = words('PageDenyWhy')
+    el.replaceChildren(top, ...drawBlocks(view.body, true), make('div', { class: 'buttons' },
+      make('button', { class: 'button main', 'data-choice': 'allow', onclick: () => send({ choice: 'allow' }) }, say('PageAllow')),
+      view.always && make('button', { class: 'button', 'data-choice': 'always', onclick: () => send({ choice: 'always' }) }, view.always),
+      make('button', { class: 'button', 'data-choice': 'deny', onclick: () => send({ choice: 'deny', text: text.value.trim() }) }, say('PageDeny')), text))
+  } else if (view.card === 'plan') {
+    const text = words('PageKeepWhat', 'textarea')
+    el.replaceChildren(top, ...drawBlocks(view.body, true), text, make('div', { class: 'buttons' },
+      make('button', { class: 'button main', 'data-choice': 'approve', onclick: () => send({ choice: 'approve' }) }, say('PageApprove')),
+      make('button', { class: 'button', 'data-choice': 'edits', onclick: () => send({ choice: 'edits' }) }, say('PageApproveEdits')),
+      make('button', { class: 'button', 'data-choice': 'keep', onclick: () => send({ choice: 'keep', text: text.value.trim() }) }, say('PageKeep'))))
+  } else if (view.card === 'question') question(view, el, top, draft, send)
+  else if (view.fields) form(view, el, top, draft, send)
+  else if (view.url) el.replaceChildren(top, ...drawBlocks(view.body, true), make('div', { class: 'buttons' },
+    make('button', { class: 'button main', 'data-choice': 'open', onclick: () => post('link', { url: view.url }) }, say('PageOpenLink')),
+    make('button', { class: 'button', 'data-choice': 'accept', onclick: () => send({ choice: 'accept' }) }, say('PageDone')),
+    make('button', { class: 'button', 'data-choice': 'decline', onclick: () => send({ choice: 'decline' }) }, say('PageDecline'))))
+  else el.replaceChildren(top, ...drawBlocks(view.body, true), make('div', { class: 'buttons' },
+    make('button', { class: 'button', 'data-choice': 'decline', onclick: () => send({ choice: 'decline' }) }, say('PageDecline'))))
+}
+
+/** What a tool, or the agent, wants to be told. Core checks it once more. */
+function form(view, el, top, draft, send) {
+  draft.values ??= Object.fromEntries(view.fields.map((f) => [f.name, f.default ?? (f.is === 'yes' ? false : f.is === 'choices' ? [] : '')]))
+  draft.own ??= {}
+  const mine = draft.values
+  const between = (f, n) => (f.least === undefined || n >= f.least) && (f.most === undefined || n <= f.most)
+  const number = (text) => Number(String(text).trim().replace(',', '.'))
+  /** What a field is answered with; undefined when it is left empty, null when it will not do. */
+  const valueOf = (f) => {
+    const value = draft.own[f.name] !== undefined ? draft.own[f.name].trim() : mine[f.name]
+    if (f.is === 'yes') return value
+    if (f.is === 'choices') return value.length || f.required ? (between(f, value.length) ? value : null) : undefined
+    if (String(value).trim() === '') return undefined
+    if (f.is === 'number' || f.is === 'integer') {
+      const n = number(value)
+      return Number.isFinite(n) && (f.is === 'number' || Number.isInteger(n)) && between(f, n) ? n : null
+    }
+    if (f.is === 'choice') return value
+    if (f.format === 'date-time') return new Date(value).toISOString()
+    return between(f, value.length) ? value : null
+  }
+  const main = make('button', { class: 'button main', 'data-choice': 'accept', onclick: () => {
+    const content = {}
+    for (const f of view.fields) if (valueOf(f) !== undefined) content[f.name] = valueOf(f)
+    send({ choice: 'accept', content })
+  } }, say('PageSend'))
+  const update = () => { main.disabled = !view.fields.every((f) => { const v = valueOf(f); return v !== null && !(f.required && v === undefined) }) }
+
+  const drawField = (f, i) => {
+    const id = `f-${view.id}-${i}`
+    const range = f.least !== undefined && f.most !== undefined ? say('PageRange', f.least, f.most)
+      : f.least !== undefined ? say('PageLeast', f.least) : f.most !== undefined ? say('PageMost', f.most) : ''
+    // How long a text may be is said only when it is short.
+    const hint = [f.required && f.is !== 'yes' && say('PageRequired'), (f.is !== 'text' || f.most < 100) && range].filter(Boolean).join(' \u00B7 ')
+    const about = f.description && make('small', { id: id + '-d' }, f.description)
+    if (f.is === 'yes') {
+      return make('label', { class: 'choice' }, make('input', { type: 'checkbox', checked: mine[f.name], onchange: (e) => { mine[f.name] = e.target.checked; update() } }),
+        make('span', {}, f.title, about))
+    }
+    const head = make('div', { class: 'head' }, make(f.options ? 'span' : 'label', { id, htmlFor: f.options ? undefined : id + '-i' }, f.title), hint && make('small', {}, hint), about)
+    let field
+    if (!f.options) {
+      const type = f.format === 'date' ? 'date' : f.format === 'date-time' ? 'datetime-local' : 'text'
+      field = make('input', { type, id: id + '-i', value: String(mine[f.name]), inputMode: f.is === 'text' ? undefined : 'decimal',
+        'aria-describedby': f.description && id + '-d', oninput: (e) => { mine[f.name] = e.target.value; update() } })
+    } else if (f.options.length > 7 && f.is === 'choice' && !f.other) {
+      field = make('select', { 'aria-labelledby': id, onchange: (e) => { mine[f.name] = e.target.value; update() } },
+        make('option', { value: '' }, say('PageChoose')), ...f.options.map((o) => make('option', { value: o.value, selected: mine[f.name] === o.value }, o.label)))
+    } else {
+      const many = f.is === 'choices', type = many ? 'checkbox' : 'radio'
+      field = make('div', { class: 'choices', role: many ? 'group' : 'radiogroup', 'aria-labelledby': id }, ...f.options.map((o) => make('label', { class: 'choice' },
+        make('input', { type, name: id, checked: many ? mine[f.name].includes(o.value) : draft.own[f.name] === undefined && mine[f.name] === o.value, onchange: (e) => {
+          if (many) mine[f.name] = f.options.map((each) => each.value).filter((v) => v === o.value ? e.target.checked : mine[f.name].includes(v))
+          else { mine[f.name] = o.value; delete draft.own[f.name] }
+          update()
+        } }), make('span', {}, o.label))))
+      if (f.other) {
+        const own = make('input', { type, name: id, checked: draft.own[f.name] !== undefined, 'aria-label': say('PageOther'), onchange: () => { draft.own[f.name] = text.value; text.focus(); update() } })
+        const text = make('input', { type: 'text', value: draft.own[f.name] ?? '', placeholder: say('PageOther'), 'aria-label': say('PageOther'),
+          oninput: () => { own.checked = true; draft.own[f.name] = text.value; update() } })
+        field.append(make('div', { class: 'choice' }, own, text))
+      }
+    }
+    return make('div', { class: 'field' }, head, field)
+  }
+  // A single question is asked by the words above it already.
+  const only = view.fields.length === 1 && view.own
+  const drawn = view.fields.map(drawField)
+  if (only) drawn[0].querySelector?.('.head')?.classList.add('unseen')
+  update()
+  el.replaceChildren(top, ...drawBlocks(view.body, true), ...drawn, make('div', { class: 'buttons' }, main,
+    make('button', { class: 'button', 'data-choice': 'decline', onclick: () => send({ choice: 'decline' }) }, say('PageDecline'))))
+}
+
+function question(view, el, top, draft, send) {
+  draft.step ??= 0
+  draft.answers ??= view.questions.map(() => ({ chosen: [], own: false, other: '' }))
+  const isWhole = (a) => a.chosen.length > 0 || (a.own && a.other.trim() !== '')
+
+  const show = (focus) => {
+    const q = view.questions[draft.step], mine = draft.answers[draft.step], many = view.questions.length > 1
+    const buttons = make('div', { class: 'buttons' })
+    const update = () => {
+      buttons.replaceChildren(...[
+        many && draft.step > 0 && make('button', { class: 'button', onclick: () => { draft.step--; show(true) } }, say('PageBack')),
+        many && make('span', { class: 'label' }, say('PageStep', draft.step + 1, view.questions.length)),
+        draft.step < view.questions.length - 1
+          ? make('button', { class: 'button main end', 'data-choice': 'next', disabled: !isWhole(mine), onclick: () => { draft.step++; show(true) } }, say('PageNext'))
+          : make('button', { class: 'button main end', 'data-choice': 'send', disabled: !draft.answers.every(isWhole), onclick: () => send({
+            answers: draft.answers.map((a) => ({ chosen: a.chosen, other: a.own ? a.other.trim() : '' })) }) }, say('PageSend')),
+      ].filter(Boolean))
+    }
+    const preview = make('div', { class: 'preview md' })
+    const showPreview = (option) => { preview.hidden = !option?.preview; if (option?.preview) setHtml(preview, option.preview) }
+    const other = make('input', { type: 'text', value: mine.other, placeholder: say('PageOther'), 'aria-label': say('PageOther'),
+      oninput: () => { mine.other = other.value; if (!mine.own) { mine.own = own.checked = true; if (!q.multi) mine.chosen = [] } update() } })
+    const kind = q.multi ? 'checkbox' : 'radio'
+    const own = make('input', { type: kind, name: view.id, checked: mine.own, 'aria-label': say('PageOther'), onchange: () => {
+      mine.own = own.checked
+      if (!q.multi) mine.chosen = []
+      if (own.checked) other.focus()
+      update()
+    } })
+    const choices = q.options.map((option) => make('label', { class: 'choice', onmouseenter: () => showPreview(option) },
+      make('input', { type: kind, name: view.id, checked: mine.chosen.includes(option.label), onfocus: () => showPreview(option), onchange: (e) => {
+        if (!q.multi) { mine.chosen = [option.label]; mine.own = false }
+        else mine.chosen = q.options.map((o) => o.label).filter((l) => l === option.label ? e.target.checked : mine.chosen.includes(l))
+        showPreview(option)
+        update()
+      } }), make('span', {}, option.label, option.description && make('small', {}, option.description))))
+    const previews = q.options.some((o) => o.preview)
+    showPreview(q.options.find((o) => mine.chosen.includes(o.label)) ?? q.options[0])
+    update()
+    el.replaceChildren(...[top,
+      many && make('div', { class: 'steps', role: 'tablist' }, ...view.questions.map((each, i) => make('button', { role: 'tab',
+        'aria-selected': String(i === draft.step), onclick: () => { draft.step = i; show(true) } }, each.header))),
+      make('div', { id: 'q-' + view.id }, q.question),
+      make('div', { class: `options ${previews ? 'previews' : ''}` },
+        make('div', { class: 'choices', role: q.multi ? 'group' : 'radiogroup', 'aria-labelledby': 'q-' + view.id }, ...choices, make('div', { class: 'choice' }, own, other)),
+        previews && preview),
+      buttons].filter(Boolean).map((e) => { if (e.classList.contains('options')) for (const c of [...e.childNodes]) if (c.nodeType === 3) c.remove(); return e }))
+    if (focus) el.querySelector('.choice input')?.focus()
+  }
+  show(false)
+}
+
+function task(view, el) {
+  if (!view.open) {
+    el.className = `act ${view.state}`
+    activity({ ...view, icon: 'background' }, el)
+    return
+  }
+  el.className = 'card'
+  el.replaceChildren(make('div', { class: 'top' }, make('h2', {}, view.title), make('span', { class: 'status' }, view.status)), ...drawBlocks(view.body),
+    make('div', { class: 'buttons' }, make('button', { class: 'button', onclick: (e) => { e.target.disabled = true; post('stopTask', { item: view.id }) } }, say('PageStop'))))
+}
+
+function fill(view, el) {
+  el.dataset.id = view.id
+  if (view.kind === 'user') {
+    el.className = 'user'
+    el.textContent = view.text
+    // Not a part of the words, for whoever copies them.
+    if (view.time) el.dataset.time = view.time
+    for (const src of view.images ?? []) el.append(make('img', { src, alt: '' }))
+    if (view.files) el.append(make('div', { class: 'files' }, ...view.files.map((f) => { const link = make('a', { tabIndex: 0, title: f.path }, icon('file'), f.name); link.dataset.file = f.path; return link })))
+  } else if (view.kind === 'answer') {
+    el.className = 'md'
+    setHtml(el, view.html)
+  } else if (view.kind === 'activity') activity(view, el)
+  else if (view.kind === 'card') card(view, el)
+  else if (view.kind === 'notice') {
+    el.className = `notice ${view.bad ? 'bad' : ''}`
+    el.replaceChildren(make('div', { class: 'words' }, view.line), ...drawBlocks(view.body))
+  }
+}
+
+function draw(view) {
+  const el = make('div')
+  fill(view, el)
+  return el
+}
+
+const drawnAs = (id) => document.querySelector(`[data-id="${CSS.escape(id)}"]`)
+
+function refresh(id) {
+  const view = views.get(id), el = drawnAs(id)
+  if (view && el) fill(view, el)
+  // Inside a sub-agent's line.
+  if (view?.parent) refresh(view.parent)
+}
+
+// --------------------------------------------- commands and reads in a row
+
+let runs = [] // as Core sums them up: { id, members, line, failed, icon, running }
+let runOf = new Map() // an item's id -> the one it is in
+const drawnRuns = new Map() // id -> its element
+
+function fillRun(run, el) {
+  const isOpen = opened.has(run.id)
+  el.className = `act run ${run.running ? 'running' : ''} ${isOpen ? 'opened' : ''}`
+  el.dataset.run = run.id
+  const line = make('button', { class: 'line', 'aria-expanded': String(isOpen), onclick: () => {
+    isOpen ? opened.delete(run.id) : opened.add(run.id)
+    fillRun(runs.find((r) => r.id === run.id) ?? run, el)
+  } }, icon(run.icon), make('span', { class: 'words' }, run.line),
+  run.failed && make('span', { class: 'size bad' }, '\u00B7 ' + run.failed), sign('\uE76C', 'turn'))
+  const focused = el.firstChild === document.activeElement
+  if (!el.inside) {
+    el.inside = make('div', { class: 'body' })
+    el.append(line, el.inside)
+  } else el.firstChild.replaceWith(line)
+  if (focused) line.focus()
+}
+
+/** Puts exactly these elements in a place, touching only what differs. */
+function arrange(where, wanted) {
+  let at = where.firstChild
+  for (const el of wanted) {
+    if (el === at) at = at.nextSibling
+    else where.insertBefore(el, at)
+  }
+  while (at) {
+    const next = at.nextSibling
+    at.remove()
+    at = next
+  }
+}
+
+/** The elements of items in their order, with those in a run inside its own. */
+function grouped(ids, elementOf, runElement) {
+  const wanted = [], inside = new Map()
+  for (const id of ids) {
+    const run = runOf.get(id)
+    if (!run) { wanted.push(elementOf(id)); continue }
+    if (!inside.has(run)) {
+      const el = runElement(run)
+      inside.set(run, [])
+      wanted.push(el)
+    }
+    inside.get(run).push(elementOf(id))
+  }
+  for (const [run, members] of inside) arrange(runElement(run).inside, members)
+  return wanted
+}
+
+/** A sub-agent's own. */
+function inside(children) {
+  const drawn = new Map()
+  return make('div', { class: 'inside' }, ...grouped(children.map((c) => c.id), (id) => draw(views.get(id)), (run) => {
+    if (!drawn.has(run.id)) {
+      const el = make('div')
+      fillRun(run, el)
+      drawn.set(run.id, el)
+    }
+    return drawn.get(run.id)
+  }))
+}
+
+function takeRuns(now) {
+  const before = new Map(runs.map((run) => [run.id, JSON.stringify(run)]))
+  runs = now
+  runOf = new Map(now.flatMap((run) => run.members.map((id) => [id, run])))
+  for (const run of now) {
+    const el = drawnRuns.get(run.id)
+    if (el && before.get(run.id) !== JSON.stringify(run)) fillRun(run, el)
+  }
+  for (const id of [...drawnRuns.keys()]) if (!now.some((run) => run.id === id)) drawnRuns.delete(id)
+}
+
+function drawTodo(view) {
+  todo.hidden = !view
+  if (!view) return
+  const isOpen = opened.has(view.id)
+  todo.replaceChildren(make('button', { 'aria-expanded': String(isOpen), onclick: () => {
+    isOpen ? opened.delete(view.id) : opened.add(view.id)
+    drawTodo(view)
+  } }, icon('todo'), view.line))
+  if (isOpen) todo.append(make('ul', {}, ...view.tasks.map((t) => make('li', { class: t.state },
+    t.state === 'done' || t.state === 'running' ? icon(t.state === 'done' ? 'done' : 'working') : sign('\uE739'), t.text))))
+}
+
+// ----------------------------------------------------------- following
+
+const page = document.scrollingElement
+let following = true
+const atEnd = () => page.scrollHeight - page.scrollTop - page.clientHeight < 40
+const toEnd = () => { page.scrollTop = page.scrollHeight; following = true; newest.hidden = true }
+
+/** Glides after what is being written, a part of the way left in each frame,
+    so that a new line does not make the page jump. */
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+let gliding = false
+function follow() {
+  following = true
+  newest.hidden = true
+  if (still.matches || document.hidden) return toEnd()
+  if (gliding) return
+  gliding = true
+  let before = performance.now()
+  const step = (now) => {
+    const left = page.scrollHeight - page.clientHeight - page.scrollTop
+    if (!following || left < 1) { gliding = false; return }
+    // The same pace on every screen: most of the way in a fifth of a second.
+    const part = 1 - Math.exp(-Math.min(now - before, 100) / 90)
+    before = now
+    page.scrollTop += Math.max(1, left * part)
+    requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+}
+
+let lastTop = 0
+addEventListener('scroll', () => {
+  // On its way to the end it is not there yet; only going up is the user's.
+  if (atEnd() && !after) following = true
+  else if (page.scrollTop < lastTop) following = false
+  lastTop = page.scrollTop
+  if (following) newest.hidden = true
+  else if (after) newest.hidden = false
+  showAsked()
+  more()
+})
+addEventListener('resize', () => { if (following) toEnd() })
+
+/** What the user asked for stays in sight while its answer is read. */
+const asked = document.getElementById('asked')
+let askedOf
+function showAsked() {
+  askedOf = undefined
+  for (let i = order.length; i-- > 0 && !askedOf;) {
+    const el = views.get(order[i])?.kind === 'user' && elements.get(order[i])
+    if (!el) continue
+    const box = el.getBoundingClientRect()
+    if (box.bottom < 8) askedOf = el
+    // One that is on its way in takes its place.
+    else if (box.top < 44) break
+  }
+  const text = askedOf && views.get(order.find((id) => elements.get(id) === askedOf)).text.trim().split('\n')[0]
+  asked.hidden = !text
+  if (text && asked.textContent !== text) asked.textContent = text
+}
+asked.addEventListener('click', () => { following = false; askedOf?.scrollIntoView({ block: 'start' }) })
+newest.addEventListener('click', () => { if (after) post('latest'); else follow() })
+
+// ------------------------------------------------------- what there is of it
+
+/** Where to go on reading at either end; empty when there is no more. */
+let before = '', after = ''
+let asking = false
+const elements = new Map() // id -> its element, at the top level
+
+function more() {
+  if (asking) return
+  if (before && page.scrollTop < 600) { asking = true; post('older', { before }) }
+  else if (after && page.scrollHeight - page.scrollTop - page.clientHeight < 600) { asking = true; post('newer', { after }) }
+}
+
+function drawList() {
+  arrange(list, grouped(order, (id) => {
+    if (!elements.has(id)) elements.set(id, draw(views.get(id)))
+    return elements.get(id)
+  }, (run) => {
+    if (!drawnRuns.has(run.id)) {
+      const el = make('div')
+      fillRun(run, el)
+      drawnRuns.set(run.id, el)
+    }
+    return drawnRuns.get(run.id)
+  }))
+}
+
+function take(message) {
+  const isLive = !message.reset && !message.older && !message.newer
+  if (message.reset) {
+    views = new Map()
+    order = []
+    elements.clear()
+    drawnRuns.clear()
+    runs = []
+    runOf = new Map()
+    list.replaceChildren()
+    drawTodo(undefined)
+    following = true
+  }
+  if (message.before !== undefined) before = message.before
+  if (message.after !== undefined) after = message.after
+  if (message.reset) { before = message.before ?? ''; after = message.after ?? '' }
+  if (message.reset || message.older || message.newer) asking = false
+  if (message.runs) takeRuns(message.runs)
+  const height = page.scrollHeight, top = page.scrollTop
+  const earlier = []
+  let isChanged = !isLive || Boolean(message.runs)
+  for (const view of message.items) {
+    const known = views.has(view.id)
+    if (view.removed) {
+      if (!known) continue
+      views.delete(view.id)
+      elements.delete(view.id)
+      order = order.filter((id) => id !== view.id)
+      isChanged = true
+      continue
+    }
+    views.set(view.id, view)
+    if (view.kind === 'todo') { drawTodo(view); continue }
+    if (view.kind === 'card' && !view.open) drafts.delete(view.id)
+    if (view.kind === 'card' && view.open && !known && view.card !== 'task' && !message.reset) spoken.textContent = view.title
+    if (known) refresh(view.id)
+    else if (view.parent) refresh(view.parent)
+    else {
+      (message.older ? earlier : order).push(view.id)
+      isChanged = true
+      if (isLive) {
+        const el = draw(view)
+        el.classList.add('new')
+        elements.set(view.id, el)
+        // Drawing it again sets its class anew, and must not fade it again.
+        if (view.kind === 'user') following = true
+      }
+    }
+  }
+  order = [...earlier, ...order]
+  if (isChanged) drawList()
+  showPending()
+  // From where it was: the browser may have made up for some of it already.
+  if (message.older) page.scrollTop = top + page.scrollHeight - height
+  else if (message.newer) newest.hidden = !after && atEnd()
+  else if (message.at) showPlace(message.at)
+  else if (following) message.reset ? toEnd() : follow()
+  else newest.hidden = false
+  requestAnimationFrame(showAsked)
+  if (!isLive) requestAnimationFrame(more)
+}
+
+/** What a search found: in sight, and marked for a moment. */
+function showPlace(id) {
+  const run = runOf.get(id)
+  if (run) {
+    opened.add(run.id)
+    fillRun(run, drawnRuns.get(run.id))
+  }
+  const el = elements.get(id)
+  following = false
+  newest.hidden = !after && atEnd()
+  if (!el) return
+  el.scrollIntoView({ block: 'center' })
+  el.classList.add('found')
+  setTimeout(() => el.classList.remove('found'), 2500)
+}
+
+/** At the end for as long as the agent works. */
+let progress = {}
+function showPending() {
+  pending.hidden = !progress.working || after
+  // Drawn once: anew it would begin to move from the start each time.
+  if (!pending.firstChild) pending.append(make('span', { class: 'dots', 'aria-hidden': 'true' }, make('i'), make('i'), make('i')), make('span', { class: 'word' }), make('span', { class: 'far' }))
+  const [, word, far] = pending.children
+  if (word.textContent !== (progress.text ?? '')) word.textContent = progress.text ?? ''
+  const seconds = Math.max(0, Math.floor((Date.now() - progress.since) / 1000)), two = (n) => String(n).padStart(2, '0')
+  const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60
+  const clock = progress.since ? (hours ? `${hours}:${two(minutes)}` : minutes) + ':' + two(seconds % 60) : ''
+  const text = [progress.steps, progress.tokens, clock].filter(Boolean).join(' \u00B7 ')
+  if (far.textContent !== text) far.textContent = text
+}
+setInterval(() => { if (progress.working && !document.hidden) showPending() }, 1000)
+
+// ------------------------------------------------------------- the app
+
+app.addEventListener('message', ({ data }) => {
+  if (data.type === 'size') {
+    setSize(data)
+    if (following) toEnd()
+  } else if (data.type === 'texts') {
+    texts = data.texts
+    document.documentElement.lang = data.lang
+    setSize(data)
+    newest.textContent = say('PageNewest')
+    list.setAttribute('aria-label', say('PageConversation'))
+  } else if (data.type === 'items') take(data)
+  else if (data.type === 'look') {
+    document.body.classList.toggle('calm', data.calm)
+    if (following) toEnd()
+  } else if (data.type === 'progress') {
+    const was = progress.working
+    progress = data
+    showPending()
+    if (following && was !== data.working) toEnd()
+  } else if (data.type === 'speak') spoken.textContent = data.text
+})
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') post('stop')
+  // The window's own keys, wherever the focus is.
+  windowKey(e)
+  if (e.key === 'Enter' && e.target.tagName === 'A' && !e.target.href) e.target.click()
+})
+document.addEventListener('contextmenu', (e) => {
+  post('menu', { item: e.target.closest?.('[data-id]')?.dataset.id ?? '' })
+})
+// A file dropped on the page goes with the message; it must not replace the page.
+document.addEventListener('dragover', (e) => e.preventDefault())
+document.addEventListener('drop', (e) => {
+  e.preventDefault()
+  if (e.dataTransfer.files.length) app.postMessageWithAdditionalObjects({ type: 'files' }, e.dataTransfer.files)
+})
+
+post('ready')

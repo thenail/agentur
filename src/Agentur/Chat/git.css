@@ -1,0 +1,32 @@
+/* The Changes page, beside the chat; the rest of its looks are the chat's. */
+#tabs { position: sticky; top: 0; z-index: 2; padding: 0 16px 4px; flex-wrap: nowrap; }
+#tabs button { white-space: nowrap; }
+main { max-width: none; padding: 8px 16px 24px; }
+.sum { display: flex; gap: 8px; padding: 4px 8px; color: var(--second); }
+.sum .size, .row .size { margin-left: auto; white-space: nowrap; color: var(--third); font-variant-numeric: tabular-nums; }
+.counting .size { opacity: .5; }
+.row { position: relative; display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; border-radius: 4px; min-width: 0; }
+.row:hover { background: var(--subtle); }
+/* The whole row opens; the name on it opens the file over the page. */
+.row > button { position: static; order: 9; border: 0; background: none; padding: 0; color: var(--second); font: 10px/20px "Segoe Fluent Icons", "Segoe MDL2 Assets"; }
+.row > button::after { content: ""; position: absolute; inset: 0; border-radius: 4px; }
+.row > button:focus-visible { outline: none; }
+.row > button:focus-visible::after { outline: 2px solid var(--text); outline-offset: -2px; }
+.row > button > span { display: inline-block; transition: transform .12s; }
+.row > button[aria-expanded=true] > span { transform: rotate(90deg); }
+.row .name { position: relative; z-index: 1; flex: 0 1 auto; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .name.gone { color: var(--second); text-decoration: line-through; }
+.row .folder { flex: 0 4 auto; min-width: 0; font-size: 12px; color: var(--third); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .letter { flex: none; width: 14px; text-align: center; font-weight: 600; font-size: 12px; color: var(--accent); }
+.row .letter.new { color: var(--good); } .row .letter.deleted, .row .letter.conflict { color: var(--bad); }
+.row .staged { flex: none; font: 12px/20px "Segoe Fluent Icons", "Segoe MDL2 Assets"; color: var(--good); }
+.row .title { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .when { flex: none; font-size: 12px; color: var(--third); }
+.row .to { flex: none; font-size: 12px; line-height: 16px; padding: 0 6px; border: 1px solid var(--edge); border-radius: 8px; color: var(--second); }
+.under { margin: 4px 0 8px 22px; display: flex; flex-direction: column; gap: 8px; }
+.under.files { margin-left: 8px; gap: 0; }
+.nothing, .remark { color: var(--second); padding: 8px; }
+.remark { font-size: 12px; line-height: 16px; color: var(--third); }
+@media (prefers-reduced-motion: reduce) { .row > button > span { transition: none; } }
+/* The page scrolls, and not each file in it. */
+.under > .box { max-height: none; }

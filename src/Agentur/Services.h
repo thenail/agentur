@@ -1,0 +1,78 @@
+#pragma once
+
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+#include "Agents/Message.h"
+#include "Chat/Mentions.h"
+#include "Event.h"
+#include "Git/View.h"
+#include "Json.h"
+#include "Repositories.h"
+#include "Settings.h"
+#include "Ui/MainModel.h"
+#include "Usage/Meter.h"
+
+namespace Agentur
+{
+    /// What the UI process's windows share: the host's state as last heard,
+    /// and the ways of asking the host for something.
+    struct Services
+    {
+        Core::AppSettings Settings;
+
+        /// The conversations, oldest first, as the host last told of them
+        /// (Conversations::Status).
+        std::vector<Core::Json::Value> Conversations;
+        std::vector<Core::Ui::Project> Projects;
+        /// Written and not sent, by conversation; "" is the empty chat's.
+        std::map<std::wstring, Core::Agents::Message> Drafts;
+        /// The agents' commands, by conversation.
+        std::map<std::wstring, std::vector<Core::Chat::Command>> Commands;
+
+        /// The agents' programs, as the host last told of them.
+        std::vector<Core::Json::Value> Agents;
+
+        /// While this window has asked for it, what the agents take.
+        Core::Usage::Shares Usage;
+        /// The projects that take much, and how much.
+        std::map<long long, std::wstring> Takes;
+        /// Windows did not accept a limit.
+        bool LimitRefused{ false };
+
+        /// What has changed in the projects.
+        std::unique_ptr<Repositories> Git;
+
+        std::function<void(Core::Json::Value const&)> Send;
+        /// What a window shows, and whether it is the one in front: the host
+        /// is told of all of them together. 0 is the main window.
+        std::function<void(int window, std::vector<std::wstring> const& ids, bool front)> Looks;
+        /// For the probe: opens or hides the quick window, or writes in it.
+        std::function<void(std::wstring const& text)> Quick;
+        /// Another program has the quick window's shortcut.
+        bool ShortcutTaken{ false };
+
+        /// Sends Settings, as changed here, to the host, which keeps them.
+        std::function<void()> SaveSettings;
+
+        Event<> SettingsChanged;
+        /// The id of one that is new or changed, and whether to show it.
+        Event<std::wstring const&, bool> ConversationChanged;
+        Event<> ProjectsChanged;
+        Event<> AgentsChanged;
+        Event<> UsageChanged;
+        Event<Core::Json::Value const&> ItemsArrived;
+        /// What a conversation has changed itself, as asked for.
+        Event<Core::Json::Value const&> EditsArrived;
+        /// What the user has allowed and denied, as asked for.
+        Event<Core::Json::Value const&> PermissionsArrived;
+        Event<Core::Json::Value const&> TokensArrived;
+        /// A conversation as the first message to another agent.
+        Event<Core::Json::Value const&> HandedOver;
+        /// A working copy was made, looked at or removed, or was not.
+        Event<Core::Json::Value const&> WorktreeAnswered;
+        /// The answer to a search.
+        Event<Core::Json::Value const&> Found;
+    };
+}

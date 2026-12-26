@@ -1,0 +1,1518 @@
+#include "pch.h"
+#include "ChatPanel.xaml.h"
+#if __has_include("ChatPanel.g.cpp")
+#include "ChatPanel.g.cpp"
+#endif
+#include <fstream>
+#include <winrt/Microsoft.Web.WebView2.Core.h>
+#include <winrt/Windows.ApplicationModel.DataTransfer.h>
+#include <winrt/Windows.Storage.h>
+#include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Microsoft.UI.Content.h>
+#include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
+#include <shobjidl.h>
+#include "Chat/Describe.h"
+#include "Chat/Context.h"
+#include "Chat/Form.h"
+#include "Chat/Progress.h"
+#include "Icons.h"
+#include "Link.h"
+#include "Phone.h"
+#include "Lines.h"
+#include "Strings.h"
+#include "Native/TextScale.h"
+#include "Times.h"
+#include "Trace.h"
+#include "WebPage.h"
+#include "Native/Editor.h"
+#include "Native/Files.h"
+#include "Native/Pictures.h"
+#include "Native/Shell.h"
+
+using namespace winrt;
+using namespace Microsoft::UI::Xaml;
+using namespace Microsoft::UI::Xaml::Controls;
+namespace Core = ::Agentur::Core;
+namespace Link = ::Agentur::Link;
+namespace Strings = ::Agentur::Strings;
+using Core::Json::TextOf;
+using Core::Json::Value;
+
+namespace winrt::Agentur::implementation
+{
+    namespace
+    {
+        constexpr wchar_t const* PageTexts[]{
+            L"PageAllow", L"PageDeny", L"PageDenyWhy", L"PageSend", L"PageBack", L"PageNext", L"PageOther", L"PageApprove",
+            L"PageApproveEdits", L"PageKeep", L"PageKeepWhat", L"PageDecline", L"PageStop", L"PageShowAll", L"PageSideBySide", L"GitOpenFile", L"Close", L"PageNewest", L"PageIn", L"PageOut",
+            L"PageStep", L"PageConversation", L"PageOpenLink", L"PageDone", L"PageRequired", L"PageChoose", L"PageRange", L"PageLeast", L"PageMost" };
+
+    }
+
+    void ChatPanel::InitializeComponent()
+    {
+        ChatPanelT::InitializeComponent();
+        ActualThemeChanged([this](auto&&, auto&&) { PaintPage(); });
+        // Esc stops the agent wherever the focus is in the chat.
+        KeyDown([this](auto&&, Input::KeyRoutedEventArgs const& e)
+        {
+            if (e.Key() != Windows::System::VirtualKey::Escape) return;
+            if (Escape) Escape();
+            else if (Running()) Tell(Link::Type::Stop);
+            e.Handled(true);
+        });
+        auto queue = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+        m_written = queue.CreateTimer();
+        m_written.Interval(std::chrono::seconds(1));
+        m_written.IsRepeating(false);
+        m_written.Tick([this](auto&&, auto&&) { KeepDraft(); });
+        m_minute = queue.CreateTimer();
+        m_minute.Interval(std::chrono::seconds(20));
+        m_minute.Tick([this](auto&&, auto&&) { ShowContext(); });
+        m_minute.Start();
+        auto name = [](FrameworkElement const& element, wchar_t const* key)
+        {
+            ToolTipService::SetToolTip(element, box_value(Strings::Get(key)));
+            Automation::AutomationProperties::SetName(element, Strings::Get(key));
+        };
+        name(CloseButton(), L"CloseChat");
+        SuggestionButton().Content(box_value(Strings::Get(L"WorktreeSuggestYes")));
+        name(AttachButton(), L"AttachTip");
+        Box().SizeChanged([this](auto&&, SizeChangedEventArgs const& e)
+        {
+            ModelText().MaxWidth(std::clamp(e.NewSize().Width - 270.0, 80.0, 240.0));
+            SuggestList().Width((std::min)(e.NewSize().Width - 2.0, 560.0));
+            if (Grew) Grew();
+        });
+    }
+
+    void ChatPanel::Start()
+    {
+        if (!std::exchange(m_started, true)) StartPage();
+    }
+
+    ::Agentur::Core::Agents::Message ChatPanel::Written()
+    {
+        ::Agentur::Core::Agents::Message written(std::wstring(Composer().Text()));
+        written.Files = m_attached;
+        return written;
+    }
+
+    void ChatPanel::SetWritten(::Agentur::Core::Agents::Message const& draft)
+    {
+        m_put = draft.Text;
+        if (draft.Text != Composer().Text())
+        {
+            Composer().Text(draft.Text);
+            Composer().SelectionStart(static_cast<int>(draft.Text.size()));
+        }
+        m_attached = draft.Files;
+        ShowAttached();
+    }
+
+    bool ChatPanel::HasText() { return std::wstring_view(Composer().Text()).find_first_not_of(L" \t\r\n") != std::wstring_view::npos; }
+
+    void ChatPanel::KeepDraft()
+    {
+        if (!m_services || !m_begun) return;
+        auto key = DraftKey();
+        auto written = Written();
+        if (m_services->Drafts[key] == written) return;
+        m_services->Drafts[key] = written;
+        auto message = Link::Make(Link::Type::Draft);
+        message.Set(L"text", written.Text);
+        message.Set(L"files", ::Agentur::Core::Agents::Message::ToJson(written.Files));
+        message.Set(L"id", key);
+        m_services->Send(message);
+    }
+
+    void ChatPanel::TakeDraft()
+    {
+        if (!m_services || !m_begun) return;
+        if (auto draft = m_services->Drafts[DraftKey()]; !(draft == Written())) SetWritten(draft);
+    }
+
+    void ChatPanel::ShowAgain() { if (m_pageReady) SendAll(); }
+
+    void ChatPanel::ShowSize()
+    {
+        double size = 14 * ::Agentur::Native::TextScale::Chosen;
+        bool colours = std::exchange(m_look, ::Agentur::Look::Version()) != ::Agentur::Look::Version();
+        if (Composer().FontSize() == size && !colours) return;
+        Composer().FontSize(size);
+        FontSize(size);
+        Arrange();
+        if (m_pageReady) Post(::Agentur::Native::TextScale::Message(XamlRoot()));
+    }
+
+    void ChatPanel::Use(::Agentur::Services* services)
+    {
+        m_services = services;
+        m_heard = { m_services->ItemsArrived.Add([this](Value const& message) { OnItems(message); }),
+                    m_services->ConversationChanged.Add([this](std::wstring const& id, bool) { if (id == m_id) Refresh(); }),
+                    m_services->SettingsChanged.Add([this] { ShowSize(); if (Empty()) Refresh(); }),
+                    m_services->Git->Changed.Add([this](std::wstring const&) { ShowGit(); }),
+                    m_services->ConversationChanged.Add([this](std::wstring const& id, bool) { if (id != m_id && Empty()) ShowGit(); }),
+                    m_services->AgentsChanged.Add([this] { Refresh(); }) };
+        ShowSize();
+        Refresh();
+        // Last: until it hears of something, it counts as closed.
+        if (!Quick) Start();
+    }
+
+    void ChatPanel::Leave()
+    {
+        KeepDraft();
+        m_written.Stop();
+        m_minute.Stop();
+        HideSuggestions();
+        m_services->ItemsArrived.Remove(m_heard[0]);
+        m_services->ConversationChanged.Remove(m_heard[1]);
+        m_services->SettingsChanged.Remove(m_heard[2]);
+        m_services->Git->Changed.Remove(m_heard[3]);
+        m_services->ConversationChanged.Remove(m_heard[4]);
+        m_services->AgentsChanged.Remove(m_heard[5]);
+        m_pageReady = false;
+        Page().Close();
+        BeginIn = nullptr;
+        Beside = Close = Escape = Grew = Changes = nullptr;
+        InCopy = nullptr;
+        Key = nullptr;
+        Reach = nullptr;
+    }
+
+    // ------------------------------------------------------------- the page
+
+    fire_and_forget ChatPanel::StartPage()
+    {
+        auto strong = get_strong();
+        using namespace Microsoft::Web::WebView2::Core;
+        if (!co_await ::Agentur::WebPage::StartAsync(Page(), [this] { return m_services && m_heard.empty(); }))
+        {
+            if (m_services && m_heard.empty()) co_return;
+            Problem().Message(Strings::Get(L"NoWebView"));
+            Problem().Severity(InfoBarSeverity::Error);
+            Problem().IsOpen(true);
+            co_return;
+        }
+        auto core = Page().CoreWebView2();
+        core.WebMessageReceived([weak = get_weak()](CoreWebView2 const&, CoreWebView2WebMessageReceivedEventArgs const& args)
+        {
+            auto self = weak.get();
+            if (!self || !std::wstring_view(args.Source()).starts_with(::Agentur::WebPage::Origin)) return;
+            // Files dropped on the page.
+            std::vector<std::wstring> files;
+            if (auto objects = args.AdditionalObjects())
+                for (auto const& each : objects)
+                    if (auto file = each.try_as<CoreWebView2File>()) files.emplace_back(file.Path());
+            if (!files.empty()) self->AttachAsync(std::move(files));
+            else self->OnPageMessage(std::wstring(args.WebMessageAsJson()));
+        });
+        core.ContextMenuRequested([weak = get_weak()](CoreWebView2 const& sender, CoreWebView2ContextMenuRequestedEventArgs const& args)
+        {
+            auto items = args.MenuItems();
+            for (uint32_t i = items.Size(); i-- > 0;)
+            {
+                auto name = items.GetAt(i).Name();
+                if (name != L"copy" && name != L"selectAll" && name != L"copyLinkLocation" && name != L"cut" && name != L"paste") items.RemoveAt(i);
+            }
+            auto details = sender.Environment().CreateContextMenuItem(Strings::Get(L"PageCopyDetails"), nullptr, CoreWebView2ContextMenuItemKind::Command);
+            details.CustomItemSelected([weak](auto&&, auto&&)
+            {
+                auto self = weak.get();
+                if (!self) return;
+                auto item = self->m_items.find(self->m_menuItem);
+                if (item == self->m_items.end()) return;
+                Windows::ApplicationModel::DataTransfer::DataPackage package;
+                package.SetText(Core::Json::Write(item->second.ToJson()));
+                Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(package);
+            });
+            items.Append(details);
+            // An answer can be reported; the user reads and sends it.
+            auto self = weak.get();
+            if (!self) return;
+            auto item = self->m_items.find(self->m_menuItem);
+            if (item == self->m_items.end() || item->second.Kind != Core::Chat::Kind::Answer) return;
+            auto report = sender.Environment().CreateContextMenuItem(Strings::Get(L"Report"), nullptr, CoreWebView2ContextMenuItemKind::Command);
+            report.CustomItemSelected([weak](auto&&, auto&&) { if (auto self = weak.get()) self->Report(); });
+            items.Append(report);
+        });
+        core.ProcessFailed([weak = get_weak()](CoreWebView2 const& sender, CoreWebView2ProcessFailedEventArgs const& args)
+        {
+            ::Agentur::Trace::Log(L"chat: the page failed (" + std::to_wstring(static_cast<int>(args.ProcessFailedKind())) + L")");
+            if (args.ProcessFailedKind() != CoreWebView2ProcessFailedKind::RenderProcessExited) return;
+            if (auto self = weak.get()) self->m_pageReady = false;
+            sender.Reload();
+        });
+        PaintPage();
+        core.Navigate(std::wstring(::Agentur::WebPage::Origin) + L"chat.html");
+    }
+
+    void ChatPanel::Report()
+    {
+        auto item = m_items.find(m_menuItem);
+        if (item == m_items.end()) return;
+        // A mail address longer than this is not opened by every program.
+        constexpr size_t Most = 1800;
+        auto escaped = [](std::wstring const& text) { return std::wstring(Windows::Foundation::Uri::EscapeComponent(text)); };
+        auto address = L"mailto:agentur@nagel.se?subject=" + escaped(Strings::Get(L"ReportSubject")) + L"&body=" +
+            escaped(Strings::Format(L"ReportText", { Who().Names.Agent, ::Agentur::Native::Shell::Version(), L"\r\n" }) + L"\r\n\r\n");
+        auto text = Core::Chat::Visible(item->second.Text);
+        auto fits = [&](size_t length) { return address.size() + escaped(text.substr(0, length)).size() <= Most; };
+        size_t from = 0, to = text.size();
+        while (from < to)
+        {
+            auto half = (from + to + 1) / 2;
+            fits(half) ? from = half : to = half - 1;
+        }
+        // Not between the two halves of a sign.
+        if (from && from < text.size() && IS_HIGH_SURROGATE(text[from - 1])) --from;
+        ::Agentur::Native::Editor::OpenLink(address + escaped(text.substr(0, from)));
+    }
+
+    void ChatPanel::PaintPage() { ::Agentur::WebPage::Paint(Page(), ActualTheme() == ElementTheme::Dark); }
+
+    void ChatPanel::Post(Value const& message)
+    {
+        if (m_pageReady) Page().CoreWebView2().PostWebMessageAsJson(Core::Json::WriteCompact(message));
+    }
+
+    void ChatPanel::OnPageMessage(std::wstring const& json)
+    {
+        auto message = Core::Json::Parse(json);
+        if (!message) return;
+        auto type = TextOf(*message, L"type");
+        if (type == L"ready")
+        {
+            m_pageReady = true;
+            m_progress.clear();
+            ::Agentur::Trace::Log(L"chat: page ready");
+            auto texts = Value::MakeObject();
+            for (auto key : PageTexts) texts.Set(key, Strings::Get(key));
+            auto hello = Value::MakeObject();
+            hello.Set(L"type", L"texts");
+            hello.Set(L"texts", texts);
+            hello.Set(L"lang", Strings::Language());
+            ::Agentur::Native::TextScale::Tell(hello, XamlRoot());
+            Post(hello);
+            Arrange();
+            SendAll();
+        }
+        else if (type == L"answer")
+        {
+            if (auto answer = message->Find(L"answer"))
+                Tell(Link::Type::Answer, { { L"item", TextOf(*message, L"item") }, { L"answer", *answer } });
+        }
+        else if (type == L"stopTask") Tell(Link::Type::StopTask, { { L"item", TextOf(*message, L"item") } });
+        else if (type == L"stop")
+        {
+            if (Escape) Escape();
+            else if (Running()) Tell(Link::Type::Stop);
+        }
+        else if (type == L"key")
+        {
+            if (Key) Key(TextOf(*message, L"key"));
+        }
+        else if (type == L"older") Tell(Link::Type::Older, { { L"before", TextOf(*message, L"before") } });
+        else if (type == L"newer") Tell(Link::Type::Newer, { { L"after", TextOf(*message, L"after") } });
+        else if (type == L"latest") Tell(Link::Type::Show);
+        else if (type == L"menu") m_menuItem = TextOf(*message, L"item");
+        else if (type == L"link") ::Agentur::Native::Editor::OpenLink(TextOf(*message, L"url"));
+        else if (type == L"file")
+        {
+            if (auto status = Status()) ::Agentur::Native::Editor::Open(TextOf(*message, L"path"), TextOf(*status, L"folder"));
+        }
+    }
+
+    void ChatPanel::OnItems(Value const& message)
+    {
+        if (TextOf(message, L"id") != m_id) return;
+        bool reset = Core::Json::IsSet(message, L"reset");
+        if (reset)
+        {
+            m_items.clear();
+            m_order.clear();
+        }
+        bool older = Core::Json::IsSet(message, L"older");
+        std::vector<std::wstring> before;
+        bool runs = reset || older;
+        auto setting = Words();
+        auto views = Value::MakeArray();
+        if (auto items = message.Find(L"items"))
+            for (auto const& each : items->Items())
+            {
+                auto item = Core::Chat::Item::FromJson(each);
+                views.Append(Core::Chat::Describe(item, setting));
+                if (!m_items.contains(item.Id)) (older ? before : m_order).push_back(item.Id);
+                runs = runs || item.Kind != Core::Chat::Kind::Answer || !m_items.contains(item.Id);
+                m_items[item.Id] = std::move(item);
+            }
+        m_order.insert(m_order.begin(), before.begin(), before.end());
+        auto out = Value::MakeObject();
+        out.Set(L"type", L"items");
+        out.Set(L"reset", reset);
+        out.Set(L"items", views);
+        for (auto name : { L"older", L"newer", L"before", L"after", L"at" })
+            if (auto value = message.Find(name)) out.Set(name, *value);
+        if (runs)
+        {
+            std::vector<Core::Chat::Item const*> all;
+            for (auto const& id : m_order) all.push_back(&m_items[id]);
+            if (auto now = Core::Chat::RunsIn(all, setting); reset || now != m_runs)
+            {
+                auto list = Value::MakeArray();
+                for (auto const& run : now) list.Append(run.ToJson());
+                out.Set(L"runs", list);
+                m_runs = std::move(now);
+            }
+        }
+        Post(out);
+        TellProgress();
+        UpdateButton();
+    }
+
+    void ChatPanel::SendAll()
+    {
+        if (!m_id.empty()) Tell(Link::Type::Show);
+    }
+
+    // ---------------------------------------------------- the conversation
+
+    Value const* ChatPanel::Status() const
+    {
+        if (m_services)
+            for (auto const& conversation : m_services->Conversations)
+                if (TextOf(conversation, L"id") == m_id) return &conversation;
+        return nullptr;
+    }
+
+    Core::Agents::Agent const& ChatPanel::Who() const
+    {
+        auto status = Status();
+        return Core::Agents::Of(status ? TextOf(*status, L"agent") : m_services ? m_services->Settings.LastAgent : L"");
+    }
+
+    Core::Chat::Setting ChatPanel::Words() const
+    {
+        auto status = Status();
+        return { [](wchar_t const* key, std::initializer_list<std::wstring_view> values) { return Strings::Format(key, values); },
+                 status ? TextOf(*status, L"folder") : L"", Who().Names, m_services && m_services->Settings.ShowCommands };
+    }
+
+    std::wstring ChatPanel::AskedField(Core::Chat::Item const& item)
+    {
+        auto form = Core::Chat::Form::Read(item.Input);
+        if (form.Unknown || form.Fields.size() != 1) return {};
+        auto const& field = form.Fields[0];
+        return field.Is == Core::Chat::Form::Field::Kind::Text || field.Other ? field.Name : std::wstring();
+    }
+
+    Core::Chat::Item const* ChatPanel::Asking() const
+    {
+        for (auto const& [id, item] : m_items)
+            if (item.Kind == Core::Chat::Kind::Request && item.State == Core::Chat::State::Open &&
+                (item.Name == L"AskUserQuestion" || item.Name == L"ExitPlanMode" || (item.Name == L"elicitation" && !AskedField(item).empty())))
+                return &item;
+        return nullptr;
+    }
+
+    void ChatPanel::Tell(wchar_t const* type, std::initializer_list<std::pair<wchar_t const*, Value>> more)
+    {
+        auto message = Link::Make(type);
+        message.Set(L"id", m_id);
+        for (auto const& [name, value] : more) message.Set(name, value);
+        m_services->Send(message);
+    }
+
+    std::wstring ChatPanel::Title() const
+    {
+        auto status = Status();
+        auto title = status ? TextOf(*status, L"title") : L"";
+        return title.empty() ? Strings::Get(L"NewChat") : title;
+    }
+
+    void ChatPanel::Show(std::wstring const& id, std::wstring const& at, bool focus)
+    {
+        if (id != m_id || !m_begun)
+        {
+            KeepDraft();
+            HideSuggestions();
+            m_begun = true;
+            m_id = id;
+            m_typedIn.clear();
+            m_items.clear();
+            m_order.clear();
+            // What was written before there was a folder is there still.
+            SetWritten(m_services->Drafts[DraftKey()]);
+            Refresh();
+            if (id.empty())
+            {
+                // The page still has the one before.
+                auto nothing = Value::MakeObject();
+                nothing.Set(L"type", L"items");
+                nothing.Set(L"reset", true);
+                nothing.Set(L"items", Value::MakeArray());
+                Post(nothing);
+            }
+            else if (m_pageReady) Tell(Link::Type::Show, { { L"at", at } });
+        }
+        else if (!at.empty()) Tell(Link::Type::Show, { { L"at", at } });
+        if (focus) FocusComposer();
+        if (!id.empty() && std::exchange(m_sendWhenBegun, false) && Empty()) Submit();
+    }
+
+    void ChatPanel::FocusComposer() { Composer().Focus(FocusState::Programmatic); }
+
+    void ChatPanel::SetCalm(bool calm)
+    {
+        if (std::exchange(m_calm, calm) != calm) Arrange();
+    }
+
+    void ChatPanel::SetPlace(bool several, bool active, bool left, bool top)
+    {
+        Root().BorderThickness(Thickness{ left ? 1.0 : 0.0, top ? 1.0 : 0.0, 0, 0 });
+        if (several == m_several && active == m_active) return;
+        m_several = several;
+        m_active = active;
+        Arrange();
+    }
+
+    void ChatPanel::Arrange()
+    {
+        bool empty = Empty();
+        // The left side has its name already, unless it is one of several.
+        Heading().Visibility(m_several ? Visibility::Visible : Visibility::Collapsed);
+        TitleText().Opacity(m_active ? 1 : 0.62);
+        // As wide as the page's column, which grows with its text.
+        double wide = (m_calm || empty ? 680.0 : 812.0) * ::Agentur::Native::TextScale::Chosen;
+        Waits().MaxWidth(wide);
+        Greeting().Visibility(empty ? Visibility::Visible : Visibility::Collapsed);
+        Below().Height(GridLength{ empty ? 1.0 : 0.0, GridUnitType::Star });
+        Box().MaxWidth(wide);
+
+        ShowGit();
+        auto look = Value::MakeObject();
+        look.Set(L"type", L"look");
+        look.Set(L"calm", m_calm);
+        Post(look);
+        TellProgress();
+    }
+
+    void ChatPanel::TellProgress()
+    {
+        auto status = Status();
+        auto told = Value::MakeObject();
+        told.Set(L"type", L"progress");
+        // By another program too, as far as its file tells.
+        bool working = m_state == L"working" || (status && Core::Json::IsSet(*status, L"elsewhereWorks"));
+        bool comes = m_state == L"starting" || m_state == L"queued";
+        told.Set(L"working", working || comes);
+        if (comes) told.Set(L"text", m_state == L"queued" ? Strings::Get(L"StateQueued") : Strings::Format(L"StateStarting", { Who().Names.Agent }));
+        else if (working)
+        {
+            auto began = status ? status->Find(L"since") : nullptr;
+            auto since = began ? began->AsNumber().value_or(0) : 0;
+            std::vector<Core::Chat::Item const*> all;
+            for (auto const& id : m_order) all.push_back(&m_items[id]);
+            auto progress = Core::Chat::ProgressOf(all, since, Words());
+            told.Set(L"text", progress.Line);
+            told.Set(L"steps", progress.Steps);
+            // Only while they grow; then they are in the total.
+            auto tokens = status ? status->Find(L"writing") : nullptr;
+            if (auto written = tokens ? tokens->AsNumber().value_or(0) : 0; written >= 1) told.Set(L"tokens", Core::Chat::TokensText(written, Words().Say));
+            told.Set(L"since", since);
+        }
+        auto text = Core::Json::ToUtf8(Core::Json::WriteCompact(told));
+        if (m_pageReady && std::exchange(m_progress, text) != text) Post(told);
+    }
+
+    void ChatPanel::ShowGit()
+    {
+        auto status = Status();
+        auto folder = status ? TextOf(*status, L"folder") : std::wstring();
+        auto repository = folder.empty() ? nullptr : m_services->Git->Of(folder);
+        bool copy = status && !TextOf(*status, L"worktree").empty();
+        bool taken = InCopy && !copy && Empty() && repository && repository->Git && !repository->Now.Commit.empty() && !m_noCopy.contains(folder) &&
+            std::any_of(m_services->Conversations.begin(), m_services->Conversations.end(), [&](Value const& each)
+            {
+                auto state = TextOf(each, L"state");
+                return TextOf(each, L"id") != m_id && (state == L"working" || state == L"waiting") && _wcsicmp(TextOf(each, L"folder").c_str(), folder.c_str()) == 0;
+            });
+        if (taken) Suggestion().Message(Strings::Get(L"WorktreeSuggest"));
+        if (Suggestion().IsOpen() != taken) Suggestion().IsOpen(taken);
+    }
+
+    void ChatPanel::OnSuggestionClosed(InfoBar const&, IInspectable const&)
+    {
+        if (auto status = Status()) m_noCopy.insert(TextOf(*status, L"folder"));
+    }
+
+    void ChatPanel::OnSuggestionTaken(IInspectable const&, RoutedEventArgs const&)
+    {
+        if (auto status = Status(); status && InCopy) InCopy(TextOf(*status, L"folder"));
+    }
+
+    bool ChatPanel::Empty() const
+    {
+        // It has a title from the first message on.
+        auto status = Status();
+        return status ? TextOf(*status, L"title").empty() : m_id.empty();
+    }
+
+    void ChatPanel::FillAgents(std::wstring const& folder)
+    {
+        AgentButton().Visibility(Empty() ? Visibility::Visible : Visibility::Collapsed);
+        auto const& who = Who();
+        AgentText().Text(who.Short);
+        ToolTipService::SetToolTip(AgentButton(), box_value(who.Names.Agent));
+        Automation::AutomationProperties::SetName(AgentButton(), Strings::Format(L"AgentPicker", { who.Names.Agent }));
+        AgentMenu().Items().Clear();
+        for (auto const& each : Core::Agents::All())
+        {
+            RadioMenuFlyoutItem item;
+            item.Text(each.Names.Agent);
+            item.GroupName(L"agent");
+            item.IsChecked(each.Id == who.Id);
+            item.Click([this, id = each.Id, folder](auto&&, auto&&)
+            {
+                auto message = Link::Make(Link::Type::NewConversation);
+                message.Set(L"agent", id);
+                message.Set(L"folder", folder);
+                message.Set(L"quietly", Quick);
+                m_services->Send(message);
+            });
+            AgentMenu().Items().Append(item);
+        }
+    }
+
+    bool ChatPanel::ShowMissing(bool told)
+    {
+        auto const& who = Who();
+        bool missing = told;
+        // Before anything is written, when there is nothing to answer it.
+        for (auto const& each : m_services->Agents)
+            if (TextOf(each, L"id") == who.Id && Empty()) missing = missing || TextOf(each, L"state") == L"missing";
+        if (missing == std::exchange(m_missing, missing) && (!missing || Problem().ActionButton()))
+        {
+            if (missing) Problem().Message(Strings::Format(L"NoAgent", { who.Names.Tool }));
+            return missing;
+        }
+        Problem().ActionButton(nullptr);
+        if (!missing) return false;
+        Problem().Message(Strings::Format(L"NoAgent", { who.Names.Tool }));
+        Button there;
+        there.Content(box_value(Strings::Get(L"SetUpAgent")));
+        there.Click([this](auto&&, auto&&) { if (SetUp) SetUp(); });
+        Problem().ActionButton(there);
+        return true;
+    }
+
+    void ChatPanel::Refresh()
+    {
+        auto status = Status();
+        if (!status)
+        {
+            if (!m_id.empty() || !m_services) return;
+            m_state.clear();
+            m_filled.clear();
+            GreetingText().Text(Strings::Get(L"Greeting"));
+            ModelButton().Visibility(Visibility::Collapsed);
+            ModeButton().Visibility(Visibility::Collapsed);
+            Problem().Severity(InfoBarSeverity::Warning);
+            Problem().IsOpen(ShowMissing(false));
+            Composer().IsEnabled(true);
+            ShowContext();
+            FillAgents({});
+            TitleText().Text(Title());
+            TokensButton().Visibility(Visibility::Collapsed);
+            ShowWaits(nullptr);
+            Arrange();
+            UpdateButton();
+            return;
+        }
+        auto title = TextOf(*status, L"title"), folder = TextOf(*status, L"folder");
+        auto const& names = Who().Names;
+        TitleText().Text(Title());
+        ShowWaits(status);
+        auto input = status->Find(L"input"), output = status->Find(L"output");
+        bool counted = input && output && output->AsNumber().value_or(0) > 0;
+        TokensButton().Visibility(counted && Tokens && !m_several ? Visibility::Visible : Visibility::Collapsed);
+        if (counted)
+        {
+            auto words = Words();
+            auto written = Core::Chat::TokensText(output->AsNumber().value_or(0), words.Say);
+            TokensText().Text(Core::Chat::TokensRounded(output->AsNumber().value_or(0), words.Say));
+            auto both = Strings::Get(L"TokensOutput") + L": " + written + L"\n" + Strings::Get(L"TokensInput") + L": " + Core::Chat::TokensText(input->AsNumber().value_or(0), words.Say);
+            ToolTipService::SetToolTip(TokensButton(), box_value(both));
+            Automation::AutomationProperties::SetName(TokensButton(), Strings::Get(L"TokenUse") + L", " + written);
+        }
+        // C:\ itself has no name.
+        auto project = Core::Chat::FileName(folder);
+        GreetingText().Text(folder.empty() ? Strings::Get(L"Greeting") : Strings::Format(L"GreetingIn", { project.empty() ? folder : project }));
+
+        auto before = std::exchange(m_state, TextOf(*status, L"state"));
+        Arrange();
+        if (before == L"working" && m_state == L"idle")
+        {
+            // For Narrator: that the answer is there, not every piece of it.
+            auto spoken = Value::MakeObject();
+            spoken.Set(L"type", L"speak");
+            spoken.Set(L"text", Core::Json::IsSet(*status, L"failed") ? Strings::Get(L"StateFailed") : Strings::Format(L"StateDone", { names.Agent }));
+            Post(spoken);
+        }
+
+        bool missing = ShowMissing(TextOf(*status, L"problem") == L"noAgent");
+        bool gone = TextOf(*status, L"problem") == L"noFolder", elsewhere = Core::Json::IsSet(*status, L"elsewhere");
+        if (gone) Problem().Message(Strings::Get(L"NoFolder"));
+        else if (elsewhere) Problem().Message(Strings::Get(Core::Json::IsSet(*status, L"canFollow") ? L"Elsewhere" : L"ElsewhereUnread"));
+        Problem().Severity(elsewhere && !gone && !missing ? InfoBarSeverity::Informational : InfoBarSeverity::Warning);
+        bool ranOut = !gone && !elsewhere && TextOf(*status, L"problem") == L"memoryLimit";
+        long long of = 0;
+        if (ranOut)
+        {
+            auto number = status->Find(L"project");
+            of = number ? static_cast<long long>(number->AsNumber().value_or(0)) : 0;
+            for (auto const& each : m_services->Projects)
+                if (each.Id == of) Problem().Message(Strings::Format(L"MemoryReached", { std::to_wstring(each.MemoryLimit) }));
+        }
+        bool copies = elsewhere && !gone && Core::Json::IsSet(*status, L"canCopy");
+        if (!missing && (!copies || ranOut)) Problem().ActionButton(nullptr);
+        if (ranOut)
+        {
+            Button change;
+            change.Content(box_value(Strings::Get(L"LimitsChange")));
+            change.Click([this, of](auto&&, auto&&) { if (Limits) Limits(of); });
+            Problem().ActionButton(change);
+        }
+        else if (copies && !missing && !Problem().ActionButton())
+        {
+            Button copy;
+            copy.Content(box_value(Strings::Get(L"ContinueInCopy")));
+            copy.Click([this](auto&&, auto&&) { Tell(Link::Type::Copy); });
+            Problem().ActionButton(copy);
+        }
+        Problem().IsOpen(missing || gone || elsewhere || ranOut);
+        Composer().IsEnabled(!ReadOnly());
+        // Another program's mode is not known.
+        ModeButton().Visibility(!ReadOnly() && m_modes.size() > 1 ? Visibility::Visible : Visibility::Collapsed);
+        ShowContext();
+
+        // Only when it differs: filling a list closes it in the user's hand.
+        auto model = TextOf(*status, L"model");
+        auto models = status->Find(L"models"), modes = status->Find(L"modes");
+        auto fill = m_id + L"|" + TextOf(*status, L"agent") + L"|" + title + L"|" + folder + L"|" + model + L"|" + TextOf(*status, L"effort") + (m_warm ? L"|warm|" : L"|") + (models ? Core::Json::WriteCompact(*models) : L"") + L"|" + TextOf(*status, L"mode") + (modes ? Core::Json::WriteCompact(*modes) : L"");
+        if (Core::Json::ToUtf8(fill) == m_filled)
+        {
+            UpdateButton();
+            return;
+        }
+        m_filled = Core::Json::ToUtf8(fill);
+        m_filling = true;
+        FillModels(*status);
+        FillModes(*status);
+        FillAgents(folder);
+        m_filling = false;
+        UpdateButton();
+    }
+
+    void ChatPanel::FillModels(Value const& status)
+    {
+        auto model = TextOf(status, L"model"), effort = TextOf(status, L"effort");
+        if (model.empty()) model = L"default";
+        auto models = status.Find(L"models");
+        Value const* current = nullptr;
+        ModelMenu().Items().Clear();
+        auto add = [&](std::wstring const& text, wchar_t const* group, bool chosen, wchar_t const* type, wchar_t const* name, std::wstring const& value)
+        {
+            RadioMenuFlyoutItem item;
+            item.Text(text);
+            item.GroupName(group);
+            item.IsChecked(chosen);
+            item.Click([this, type, name, value](auto&&, auto&&) { Tell(type, { { name, value } }); });
+            ModelMenu().Items().Append(item);
+        };
+        if (m_warm)
+        {
+            auto context = status.Find(L"context");
+            MenuFlyoutItem price;
+            price.Text(Strings::Get(context && Core::Json::IsSet(*context, L"byUse") ? L"ChangeCosts" : L"ChangeLimit"));
+            price.IsEnabled(false);
+            ModelMenu().Items().Append(price);
+            ModelMenu().Items().Append(MenuFlyoutSeparator());
+        }
+        if (models)
+            for (auto const& each : models->Items())
+            {
+                auto value = TextOf(each, L"value");
+                if (value == model) current = &each;
+                add(TextOf(each, L"name"), L"model", value == model, Link::Type::SetModel, L"model", value);
+            }
+        ModelButton().Visibility(current ? Visibility::Visible : Visibility::Collapsed);
+        if (!current) return;
+
+        // "Default" says which one it is, if another entry has its name.
+        auto text = TextOf(*current, L"name");
+        if (model == L"default")
+            for (auto const& each : models->Items())
+                if (TextOf(each, L"value") != model && TextOf(each, L"resolved") == TextOf(*current, L"resolved")) text = TextOf(each, L"name");
+
+        auto nameOf = [](std::wstring const& level)
+        {
+            constexpr std::pair<wchar_t const*, wchar_t const*> known[]{ { L"low", L"EffortLow" }, { L"medium", L"EffortMedium" },
+                { L"high", L"EffortHigh" }, { L"xhigh", L"EffortXhigh" }, { L"max", L"EffortMax" } };
+            for (auto const& [value, key] : known)
+                if (level == value) return Strings::Get(key);
+            return Core::Chat::Humanize(level);
+        };
+        if (auto efforts = current->Find(L"efforts"); efforts && !efforts->Items().empty())
+        {
+            ModelMenu().Items().Append(MenuFlyoutSeparator());
+            MenuFlyoutItem title;
+            title.Text(Strings::Get(L"EffortTitle"));
+            title.IsEnabled(false);
+            ModelMenu().Items().Append(title);
+            for (auto const& each : efforts->Items())
+            {
+                auto level = each.AsString().value_or(L"");
+                add(nameOf(level), L"effort", level == effort, Link::Type::SetEffort, L"effort", level);
+            }
+            if (!effort.empty()) text += L" \x00B7 " + nameOf(effort);
+        }
+        ModelText().Text(text);
+        ToolTipService::SetToolTip(ModelButton(), box_value(text));
+        Automation::AutomationProperties::SetName(ModelButton(), Strings::Format(L"ModelAndEffort", { text }));
+    }
+
+    // ---------------------------------------------------- what it asks about
+
+    namespace
+    {
+        FontIcon Sign(wchar_t const* glyph, double size)
+        {
+            FontIcon icon;
+            icon.Glyph(glyph);
+            icon.FontSize(size);
+            icon.Style(Application::Current().Resources().Lookup(box_value(L"SecondaryIcon")).as<Microsoft::UI::Xaml::Style>());
+            return icon;
+        }
+
+        constexpr wchar_t AsksNothing[] = L"bypassPermissions";
+
+        struct ModeLook
+        {
+            std::wstring Name, Text;
+            wchar_t const* Icon;
+        };
+
+        ModeLook LookOf(std::pair<std::wstring, std::wstring> const& mode)
+        {
+            constexpr struct { wchar_t const *Value, *Name, *Text, *Icon; } known[]{
+                { L"default", L"ModeManual", L"ModeManualText", L"asking" }, { L"acceptEdits", L"ModeEdits", L"ModeEditsText", L"edit" },
+                { L"plan", L"ModePlan", L"ModePlanText", L"plan" }, { L"auto", L"ModeAuto", L"ModeAutoText", L"auto" },
+                { AsksNothing, L"ModeBypass", L"ModeBypassText", L"bypass" } };
+            for (auto const& each : known)
+                if (mode.first == each.Value) return { Strings::Get(each.Name), Strings::Get(each.Text), each.Icon };
+            return { mode.second.empty() ? Core::Chat::Humanize(mode.first) : mode.second, {}, L"mode" };
+        }
+    }
+
+    void ChatPanel::FillModes(Value const& status)
+    {
+        m_mode = TextOf(status, L"mode");
+        if (m_mode.empty() || m_mode == L"manual") m_mode = L"default";
+        m_modes.clear();
+        if (auto modes = status.Find(L"modes"))
+            for (auto const& each : modes->Items()) m_modes.emplace_back(TextOf(each, L"value"), TextOf(each, L"name"));
+        if (std::none_of(m_modes.begin(), m_modes.end(), [&](auto const& each) { return each.first == m_mode; })) m_modes.emplace_back(m_mode, L"");
+        ModeButton().Visibility(!ReadOnly() && m_modes.size() > 1 ? Visibility::Visible : Visibility::Collapsed);
+        ShowMode();
+    }
+
+    void ChatPanel::ShowMode()
+    {
+        ModeList().Items().Clear();
+        for (auto const& mode : m_modes)
+        {
+            auto look = LookOf(mode);
+            bool chosen = mode.first == m_mode;
+            Grid row;
+            row.ColumnSpacing(12);
+            for (auto width : { GridLengthHelper::Auto(), GridLengthHelper::FromValueAndType(1, GridUnitType::Star), GridLengthHelper::Auto() })
+            {
+                ColumnDefinition column;
+                column.Width(width);
+                row.ColumnDefinitions().Append(column);
+            }
+            auto icon = ::Agentur::Icons::Get(look.Icon);
+            icon.Width(20);
+            icon.Height(20);
+            row.Children().Append(icon);
+            StackPanel words;
+            words.VerticalAlignment(VerticalAlignment::Center);
+            TextBlock name;
+            name.Text(look.Name);
+            words.Children().Append(name);
+            if (!look.Text.empty())
+            {
+                TextBlock text;
+                text.Text(look.Text);
+                text.TextWrapping(TextWrapping::Wrap);
+                text.Style(Application::Current().Resources().Lookup(box_value(L"SecondaryCaption")).as<Microsoft::UI::Xaml::Style>());
+                words.Children().Append(text);
+            }
+            Grid::SetColumn(words, 1);
+            row.Children().Append(words);
+            if (chosen)
+            {
+                auto check = Sign(L"\xE73E", 14);
+                Grid::SetColumn(check, 2);
+                row.Children().Append(check);
+
+                ModeIcon().Source(::Agentur::Icons::Get(look.Icon).Source());
+                ModeText().Text(look.Name);
+                ToolTipService::SetToolTip(ModeButton(), box_value(look.Text.empty() ? look.Name : look.Text));
+                Automation::AutomationProperties::SetName(ModeButton(), Strings::Format(L"ModeIs", { look.Name }));
+            }
+            Automation::AutomationProperties::SetName(row, look.Text.empty() ? look.Name : look.Name + L". " + look.Text);
+            ModeList().Items().Append(row);
+            if (chosen) ModeList().SelectedIndex(static_cast<int>(ModeList().Items().Size()) - 1);
+        }
+    }
+
+    void ChatPanel::ChooseMode(std::wstring const& mode)
+    {
+        if (mode == m_mode || ReadOnly()) return;
+        // At once, so that the next Shift+Tab goes on from here.
+        m_mode = mode;
+        m_filled.clear();
+        ShowMode();
+        Tell(Link::Type::SetMode, { { L"mode", mode } });
+    }
+
+    void ChatPanel::OnModeClicked(IInspectable const&, ItemClickEventArgs const& e)
+    {
+        uint32_t index = 0;
+        if (!ModeList().Items().IndexOf(e.ClickedItem(), index) || index >= m_modes.size()) return;
+        auto mode = m_modes[index].first;
+        ModeMenu().Hide();
+        ChooseMode(mode);
+    }
+
+    void ChatPanel::NextMode()
+    {
+        if (ReadOnly() || ModeButton().Visibility() != Visibility::Visible) return;
+        auto at = std::find_if(m_modes.begin(), m_modes.end(), [&](auto const& each) { return each.first == m_mode; });
+        for (size_t tried = 0; tried < m_modes.size(); ++tried)
+        {
+            if (at == m_modes.end() || ++at == m_modes.end()) at = m_modes.begin();
+            if (at->first != AsksNothing) break;
+        }
+        ChooseMode(std::wstring(at->first));
+        // The focus is elsewhere, so Narrator would not know.
+        if (auto peer = Automation::Peers::FrameworkElementAutomationPeer::FromElement(Composer()))
+            peer.RaiseNotificationEvent(Automation::Peers::AutomationNotificationKind::Other, Automation::Peers::AutomationNotificationProcessing::MostRecent,
+                                        Automation::AutomationProperties::GetName(ModeButton()), L"mode");
+    }
+
+    bool ChatPanel::ReadOnly() const
+    {
+        auto status = Status();
+        return status && (Core::Json::IsSet(*status, L"elsewhere") || TextOf(*status, L"problem") == L"noFolder");
+    }
+
+    void ChatPanel::ShowContext()
+    {
+        auto status = Status();
+        auto stored = status ? status->Find(L"context") : nullptr;
+        auto context = stored ? Core::Chat::Context::FromJson(*stored) : Core::Chat::Context{};
+        auto words = Core::Chat::Tell(context, Core::Time::Now(),
+            [](wchar_t const* key, std::initializer_list<std::wstring_view> values) { return Strings::Format(key, values); });
+        CacheLeft().Visibility(words.Until.empty() ? Visibility::Collapsed : Visibility::Visible);
+        if (!words.Until.empty())
+        {
+            CacheMinutes().Text(words.Left);
+            bool over = words.Left.empty();
+            CacheMinutes().Visibility(over ? Visibility::Collapsed : Visibility::Visible);
+            CacheIcon().Opacity(over ? 0.35 : 1);
+            auto name = over ? words.Until : std::wstring(ContextUntilText().Text()) + L" " + words.Until;
+            ToolTipService::SetToolTip(CacheLeft(), box_value(name));
+            Automation::AutomationProperties::SetName(CacheMinutes(), name);
+            Automation::AutomationProperties::SetName(CacheIcon(), over ? name : std::wstring());
+        }
+        ContextButton().Visibility(words.Percent < 0 ? Visibility::Collapsed : Visibility::Visible);
+        if (words.Percent >= 0)
+        {
+            auto percent = std::to_wstring(words.Percent);
+            ContextRing().Value(words.Percent);
+            bool much = words.Percent >= 80;
+            if (much) ContextRing().Foreground(Application::Current().Resources().Lookup(box_value(L"SystemFillColorCautionBrush")).as<Media::Brush>());
+            else ContextRing().ClearValue(Control::ForegroundProperty());
+            auto name = words.Amount.empty() ? Strings::Get(L"ContextTitle") : Strings::Format(L"ContextUsed", { percent });
+            ToolTipService::SetToolTip(ContextButton(), box_value(name));
+            Automation::AutomationProperties::SetName(ContextButton(), name);
+            ContextPercent().Text(words.Amount.empty() ? L"" : percent + L" %");
+            ContextAmount().Text(words.Amount.empty() ? Strings::Get(L"ContextLater") : words.Amount);
+            ContextUntil().Text(words.Until);
+            ContextUntilText().Visibility(words.Until.empty() ? Visibility::Collapsed : Visibility::Visible);
+        }
+        if (std::exchange(m_warm, words.Warm) != words.Warm && status) FillModels(*status);
+    }
+
+    void ChatPanel::UpdateButton()
+    {
+        bool has = HasText() || !m_attached.empty();
+        bool stops = Running() && !has;
+        bool waits = Running() && has && (!m_attached.empty() || !Asking());
+        std::wstring name = stops ? L"stop" : waits ? L"later" : L"send";
+        if (std::exchange(m_sendIcon, name) != name)
+        {
+            auto icon = ::Agentur::Icons::Get(name);
+            icon.Width(20);
+            icon.Height(20);
+            SendButton().Content(icon);
+        }
+        bool can = !ReadOnly() && (stops || has);
+        SendButton().IsEnabled(can);
+        SendButton().Opacity(can ? 1 : 0.35);
+        auto tip = Strings::Get(stops ? L"StopTip" : waits ? L"QueueTip" : L"SendTip");
+        ToolTipService::SetToolTip(SendButton(), box_value(tip));
+        Automation::AutomationProperties::SetName(SendButton(), tip);
+    }
+
+    void ChatPanel::Submit()
+    {
+        std::wstring text(Composer().Text());
+        // A TextBox ends its lines with \r alone.
+        std::replace(text.begin(), text.end(), L'\r', L'\n');
+        Core::TrimEnd(text);
+        if (m_preparing)
+        {
+            m_sendWhenReady = true;
+            return;
+        }
+        if (text.empty() && m_attached.empty()) return;
+        HideSuggestions();
+        if (m_id.empty())
+        {
+            m_sendWhenBegun = true;
+            if (BeginIn) BeginIn({});
+            return;
+        }
+        if (auto status = Status(); m_attached.empty() && Reach && ::Agentur::Phone::IsCommand(text) && Core::Json::IsSet(*status, L"canPhone"))
+        {
+            SetWritten({});
+            KeepDraft();
+            return Reach(TextOf(*status, L"phone").empty());
+        }
+
+        if (auto asking = m_attached.empty() && (m_state == L"working" || m_state == L"waiting") ? Asking() : nullptr)
+        {
+            // Words instead of a choice.
+            auto answer = Value::MakeObject();
+            if (asking->Name == L"ExitPlanMode")
+            {
+                answer.Set(L"choice", L"keep");
+                answer.Set(L"text", text);
+            }
+            else if (asking->Name == L"elicitation")
+            {
+                auto content = Value::MakeObject();
+                content.Set(AskedField(*asking), text);
+                answer.Set(L"choice", L"accept");
+                answer.Set(L"content", content);
+            }
+            else answer.Set(L"response", text);
+            Tell(Link::Type::Answer, { { L"item", asking->Id }, { L"answer", answer } });
+        }
+        // While a turn runs, the host has it wait until that is over.
+        else Tell(Link::Type::Say, { { L"text", text }, { L"files", ::Agentur::Core::Agents::Message::ToJson(m_attached) } });
+        SetWritten({});
+        KeepDraft();
+    }
+
+    void ChatPanel::OnSend(IInspectable const&, RoutedEventArgs const&)
+    {
+        if (Running() && !HasText() && m_attached.empty()) Tell(Link::Type::Stop);
+        else Submit();
+        FocusComposer();
+    }
+
+    void ChatPanel::OnTextChanged(IInspectable const&, TextChangedEventArgs const&) 
+    {
+        UpdateButton();
+        ShowSuggestions();
+        // The agent can start meanwhile.
+        if (!m_id.empty() && m_typedIn != m_id && HasText() && Composer().Text() != m_put && !ReadOnly())
+        {
+            m_typedIn = m_id;
+            Tell(Link::Type::Typing);
+        }
+        if (!m_written) return;
+        m_written.Stop();
+        m_written.Start();
+    }
+
+    void ChatPanel::OnComposerKey(IInspectable const&, Input::KeyRoutedEventArgs const& e)
+    {
+        using Windows::System::VirtualKey;
+        auto key = e.Key();
+        bool shift = GetKeyState(VK_SHIFT) < 0, control = GetKeyState(VK_CONTROL) < 0;
+        if (((control && key == VirtualKey::V) || (shift && key == VirtualKey::Insert)) && HoldsFiles())
+        {
+            e.Handled(true);
+            PasteAsync();
+            return;
+        }
+        if (Suggest().IsOpen() && !control)
+        {
+            bool ours = true;
+            if (key == VirtualKey::Up) MoveSuggestion(-1);
+            else if (key == VirtualKey::Down) MoveSuggestion(1);
+            else if (key == VirtualKey::Escape)
+            {
+                m_dismissed = m_writing.From;
+                HideSuggestions();
+            }
+            else if (key == VirtualKey::Tab && !shift) ChooseSuggestion(SuggestList().SelectedIndex());
+            // A command written out is sent.
+            else if (key == VirtualKey::Enter && !shift && m_suggested[static_cast<size_t>((std::max)(0, SuggestList().SelectedIndex()))] != m_writing.Query)
+                ChooseSuggestion(SuggestList().SelectedIndex());
+            else ours = false;
+            if (ours)
+            {
+                e.Handled(true);
+                return;
+            }
+        }
+        if (key == VirtualKey::Tab && shift && !control && ModeButton().Visibility() == Visibility::Visible)
+        {
+            e.Handled(true);
+            NextMode();
+            return;
+        }
+        if (key != VirtualKey::Enter || shift) return;
+        e.Handled(true);
+        Submit();
+    }
+
+    // --------------------------------------------- pictures and files with it
+
+    namespace
+    {
+        constexpr size_t MostAttached = 10;
+
+        Button Small(wchar_t const* glyph, std::wstring const& name, std::function<void()> what)
+        {
+            Button button;
+            button.Style(Application::Current().Resources().Lookup(box_value(L"SubtleButton")).as<Microsoft::UI::Xaml::Style>());
+            button.Width(28);
+            button.Height(28);
+            button.Content(Sign(glyph, 12));
+            ToolTipService::SetToolTip(button, box_value(name));
+            Automation::AutomationProperties::SetName(button, name);
+            button.Click([what = std::move(what)](auto&&, auto&&) { what(); });
+            return button;
+        }
+
+        bool IsOurs(std::wstring const& path) { return path.starts_with(Core::AppSettings::AttachmentsDirectory() + L"\\"); }
+    }
+
+    fire_and_forget ChatPanel::AttachAsync(std::vector<std::wstring> paths)
+    {
+        auto strong = get_strong();
+        apartment_context ui;
+        auto key = DraftKey();
+        auto id = m_id;
+        if (ReadOnly()) co_return;
+        ++m_preparing;
+        co_await resume_background();
+        std::vector<Core::Agents::Attached> ready;
+        for (auto const& path : paths)
+        {
+            if (path.empty()) continue;
+            auto name = Core::Chat::FileName(path);
+            auto picture = ::Agentur::Native::Pictures::IsPicture(path) ? ::Agentur::Native::Pictures::Prepare(path) : std::nullopt;
+            // Pasted: only a copy for this.
+            if (IsOurs(path)) DeleteFileW(path.c_str());
+            if (picture) ready.push_back({ name, *picture, true });
+            else if (!IsOurs(path)) ready.push_back({ name, path });
+        }
+        co_await ui;
+        --m_preparing;
+        if (m_heard.empty()) co_return;
+        // The user may have gone on to another conversation, or this one was
+        // new and its first message has been sent since.
+        bool here = key == DraftKey() || (!id.empty() && id == m_id);
+        auto& files = here ? m_attached : m_services->Drafts[key].Files;
+        for (auto& file : ready)
+        {
+            bool there = !file.Picture && std::any_of(files.begin(), files.end(), [&](auto const& each) { return each.Path == file.Path; });
+            if (!there && files.size() < MostAttached) files.push_back(std::move(file));
+            else if (file.Picture) DeleteFileW(file.Path.c_str());
+        }
+        if (!here) co_return;
+        ShowAttached();
+        KeepDraft();
+        if (!m_preparing && std::exchange(m_sendWhenReady, false)) Submit();
+        else FocusComposer();
+    }
+
+    void ChatPanel::ShowAttached()
+    {
+        Attached().Children().Clear();
+        AttachedArea().Visibility(m_attached.empty() ? Visibility::Collapsed : Visibility::Visible);
+        auto look = [](wchar_t const* name) { return Application::Current().Resources().Lookup(box_value(name)).as<Microsoft::UI::Xaml::Style>(); };
+        for (auto const& file : m_attached)
+        {
+            Border card;
+            card.Style(look(L"AttachedCard"));
+            StackPanel line;
+            line.Orientation(Orientation::Horizontal);
+            line.Spacing(8);
+            if (file.Picture)
+            {
+                Media::Imaging::BitmapImage source;
+                source.DecodePixelHeight(96);
+                // The file may be taken away while it is shown.
+                source.CreateOptions(Media::Imaging::BitmapCreateOptions::IgnoreImageCache);
+                source.UriSource(Windows::Foundation::Uri(L"file:///" + file.Path));
+                Image picture;
+                picture.Source(source);
+                picture.Height(48);
+                picture.MaxWidth(120);
+                line.Children().Append(picture);
+            }
+            else
+            {
+                auto icon = ::Agentur::Icons::Get(L"file");
+                icon.Width(16);
+                icon.Height(16);
+                line.Children().Append(icon);
+                TextBlock name;
+                name.Text(file.Name);
+                name.MaxWidth(180);
+                name.TextTrimming(TextTrimming::CharacterEllipsis);
+                name.VerticalAlignment(VerticalAlignment::Center);
+                line.Children().Append(name);
+                ToolTipService::SetToolTip(card, box_value(file.Path));
+            }
+            auto remove = Small(L"\xE711", Strings::Format(L"AttachRemove", { file.Name }), [this, path = file.Path]
+            {
+                std::erase_if(m_attached, [&](auto const& each) { return each.Path == path; });
+                if (IsOurs(path)) DeleteFileW(path.c_str());
+                ShowAttached();
+                KeepDraft();
+                FocusComposer();
+            });
+            remove.VerticalAlignment(VerticalAlignment::Center);
+            line.Children().Append(remove);
+            card.Child(line);
+            Attached().Children().Append(card);
+        }
+        UpdateButton();
+    }
+
+    void ChatPanel::OnAttach(IInspectable const&, RoutedEventArgs const&)
+    {
+        com_ptr<IFileOpenDialog> dialog;
+        if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dialog.put())))) return;
+        FILEOPENDIALOGOPTIONS options{};
+        dialog->GetOptions(&options);
+        dialog->SetOptions(options | FOS_ALLOWMULTISELECT | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+        com_ptr<IShellItemArray> chosen;
+        DWORD count = 0;
+        auto window = Microsoft::UI::GetWindowFromWindowId(XamlRoot().ContentIslandEnvironment().AppWindowId());
+        if (dialog->Show(window) != S_OK || FAILED(dialog->GetResults(chosen.put())) || FAILED(chosen->GetCount(&count))) return;
+        std::vector<std::wstring> paths;
+        for (DWORD i = 0; i < count; ++i)
+        {
+            com_ptr<IShellItem> each;
+            PWSTR path{};
+            if (FAILED(chosen->GetItemAt(i, each.put())) || FAILED(each->GetDisplayName(SIGDN_FILESYSPATH, &path))) continue;
+            paths.emplace_back(path);
+            CoTaskMemFree(path);
+        }
+        AttachAsync(std::move(paths));
+    }
+
+    void ChatPanel::OnDraggedOver(IInspectable const&, DragEventArgs const& e)
+    {
+        using namespace Windows::ApplicationModel::DataTransfer;
+        if (ReadOnly() || !e.DataView().Contains(StandardDataFormats::StorageItems())) return;
+        e.AcceptedOperation(DataPackageOperation::Copy);
+        e.DragUIOverride().Caption(Strings::Get(L"DropHere"));
+        e.Handled(true);
+    }
+
+    namespace
+    {
+        std::vector<std::wstring> PathsOf(Windows::Foundation::Collections::IVectorView<Windows::Storage::IStorageItem> const& items)
+        {
+            std::vector<std::wstring> paths;
+            for (auto const& item : items) paths.emplace_back(item.Path());
+            return paths;
+        }
+    }
+
+    fire_and_forget ChatPanel::OnDropped(IInspectable const&, DragEventArgs const& e)
+    {
+        using namespace Windows::ApplicationModel::DataTransfer;
+        if (!e.DataView().Contains(StandardDataFormats::StorageItems())) co_return;
+        auto strong = get_strong();
+        e.Handled(true);
+        try
+        {
+            AttachAsync(PathsOf(co_await e.DataView().GetStorageItemsAsync()));
+        }
+        catch (hresult_error const& error)
+        {
+            ::Agentur::Trace::Log(L"chat: could not take what was dropped: " + std::wstring(error.message()));
+        }
+    }
+
+    bool ChatPanel::HoldsFiles()
+    {
+        using namespace Windows::ApplicationModel::DataTransfer;
+        try
+        {
+            auto held = Clipboard::GetContent();
+            // What is copied in Word is a picture too.
+            return held.Contains(StandardDataFormats::StorageItems()) || (held.Contains(StandardDataFormats::Bitmap()) && !held.Contains(StandardDataFormats::Text()));
+        }
+        catch (hresult_error const&)
+        {
+            // Another program has it open.
+            return false;
+        }
+    }
+
+    fire_and_forget ChatPanel::PasteAsync()
+    {
+        using namespace Windows::ApplicationModel::DataTransfer;
+        using namespace Windows::Storage::Streams;
+        auto strong = get_strong();
+        try
+        {
+            auto held = Clipboard::GetContent();
+            if (held.Contains(StandardDataFormats::StorageItems()))
+            {
+                AttachAsync(PathsOf(co_await held.GetStorageItemsAsync()));
+                co_return;
+            }
+            auto stream = co_await (co_await held.GetBitmapAsync()).OpenReadAsync();
+            Buffer bytes(static_cast<uint32_t>(stream.Size()));
+            co_await stream.ReadAsync(bytes, bytes.Capacity(), InputStreamOptions::None);
+            auto path = ::Agentur::Native::Pictures::NewPath(L".bmp");
+            std::ofstream(path, std::ios::binary).write(reinterpret_cast<char const*>(bytes.data()), bytes.Length());
+            AttachAsync({ path });
+        }
+        catch (hresult_error const& e)
+        {
+            ::Agentur::Trace::Log(L"chat: could not paste: " + std::wstring(e.message()));
+        }
+    }
+
+    // --------------------------------------------------- waiting for their turn
+
+    void ChatPanel::ShowWaits(Value const* status)
+    {
+        auto waits = status ? status->Find(L"waits") : nullptr;
+        bool held = status && Core::Json::IsSet(*status, L"held");
+        auto atWork = status ? status->Find(L"atWork") : nullptr;
+        auto shown = waits ? Core::Json::ToUtf8(Core::Json::WriteCompact(*waits)) + (held ? "h" : "") + (atWork ? std::to_string(atWork->AsInt().value_or(0)) : "") : std::string();
+        if (shown == m_waitsShown) return;
+        m_waitsShown = shown;
+        while (Waits().Children().Size() > 1) Waits().Children().RemoveAtEnd();
+        Waits().Visibility(waits ? Visibility::Visible : Visibility::Collapsed);
+        if (!waits) return;
+        auto working = atWork ? atWork->AsInt().value_or(0) : 0;
+        WaitsText().Text(held      ? Strings::Get(L"WaitsHeld")
+                         : working ? Strings::Format(working == 1 ? L"QueuedOne" : L"QueuedMany", { std::to_wstring(working) })
+                                   : Strings::Get(L"WaitsAfter"));
+        auto look = [](wchar_t const* name) { return Application::Current().Resources().Lookup(box_value(name)).as<Microsoft::UI::Xaml::Style>(); };
+        for (auto const& each : waits->Items())
+        {
+            auto message = Core::Agents::Message::FromJson(each);
+            auto text = message.Text;
+            std::replace_if(text.begin(), text.end(), [](wchar_t c) { return c == L'\n' || c == L'\r' || c == L'\t'; }, L' ');
+            if (message.Files.size() == 1) text += (text.empty() ? L"" : L" \x00B7 ") + message.Files[0].Name;
+            else if (!message.Files.empty()) text += (text.empty() ? L"" : L" \x00B7 ") + Strings::Format(L"WaitFiles", { std::to_wstring(message.Files.size()) });
+            Border card;
+            card.Style(look(L"AttachedCard"));
+            Grid line;
+            ColumnDefinition wide, narrow;
+            wide.Width(GridLength{ 1, GridUnitType::Star });
+            narrow.Width(GridLength{ 0, GridUnitType::Auto });
+            line.ColumnDefinitions().Append(wide);
+            line.ColumnDefinitions().Append(narrow);
+            TextBlock words;
+            words.Text(text);
+            words.TextTrimming(TextTrimming::CharacterEllipsis);
+            words.VerticalAlignment(VerticalAlignment::Center);
+            ToolTipService::SetToolTip(words, box_value(message.Text));
+            line.Children().Append(words);
+            StackPanel buttons;
+            buttons.Orientation(Orientation::Horizontal);
+            if (held) buttons.Children().Append(Small(L"\xE724", Strings::Get(L"WaitSendNow"), [this, id = message.Id] { Tell(Link::Type::SendWaiting, { { L"message", id } }); }));
+            buttons.Children().Append(Small(L"\xE70F", Strings::Get(L"WaitEdit"), [this, message]
+            {
+                Tell(Link::Type::TakeBack, { { L"message", message.Id }, { L"keep", true } });
+                // Before what is being written, if anything is.
+                auto written = Written();
+                if (!written.Text.empty()) written.Text = L"\r" + written.Text;
+                written.Text = message.Text + written.Text;
+                written.Files.insert(written.Files.begin(), message.Files.begin(), message.Files.end());
+                SetWritten(written);
+                KeepDraft();
+                FocusComposer();
+            }));
+            buttons.Children().Append(Small(L"\xE711", Strings::Get(L"WaitRemove"), [this, id = message.Id]
+            {
+                Tell(Link::Type::TakeBack, { { L"message", id } });
+                FocusComposer();
+            }));
+            Grid::SetColumn(buttons, 1);
+            line.Children().Append(buttons);
+            card.Child(line);
+            Waits().Children().Append(card);
+        }
+    }
+
+    // ------------------------------------------------------ after "/" and "@"
+
+    void ChatPanel::OnComposerLeft(IInspectable const&, RoutedEventArgs const&) { HideSuggestions(); }
+
+    void ChatPanel::HideSuggestions()
+    {
+        if (Suggest().IsOpen()) Suggest().IsOpen(false);
+    }
+
+    void ChatPanel::ShowSuggestions()
+    {
+        if (!m_services || !Composer().IsEnabled() || Composer().SelectionLength()) return HideSuggestions();
+        using Kind = Core::Chat::Writing::Kind;
+        m_writing = Core::Chat::WritingAt(Composer().Text(), static_cast<size_t>(Composer().SelectionStart()));
+        if (m_writing.Is == Kind::Nothing) m_dismissed = SIZE_MAX;
+        auto status = Status();
+        if (m_writing.Is == Kind::Nothing || m_dismissed == m_writing.From || !status) return HideSuggestions();
+
+        std::vector<std::pair<std::wstring, std::wstring>> rows;
+        std::vector<std::wstring> suggested;
+        if (m_writing.Is == Kind::Command)
+        {
+            auto commands = m_services->Commands[m_id];
+            // The agent does not list it, because it is not for its terminal.
+            if (Core::Json::IsSet(*status, L"canPhone") && std::none_of(commands.begin(), commands.end(), [](auto const& each) { return each.Name == L"rc"; }))
+                commands.push_back({ L"rc", Strings::Get(TextOf(*status, L"phone").empty() ? L"PhoneCommand" : L"PhoneCommandOff"), {} });
+            for (auto const& each : Core::Chat::FindCommands(commands, m_writing.Query))
+            {
+                suggested.push_back(each.Name);
+                rows.emplace_back(L"/" + each.Name + (each.Hint.empty() ? L"" : L" " + each.Hint), each.Description);
+            }
+        }
+        else
+        {
+            auto folder = TextOf(*status, L"folder");
+            if (m_filesOf != folder || GetTickCount64() - m_filesAt > 15'000) FindFilesAsync(folder);
+            if (m_filesOf == folder)
+                for (auto const& path : Core::Chat::FindFiles(m_files, m_writing.Query))
+                {
+                    suggested.push_back(path);
+                    auto slash = path.find_last_of(L'/');
+                    rows.emplace_back(slash == std::wstring::npos ? path : path.substr(slash + 1), slash == std::wstring::npos ? L"" : path.substr(0, slash));
+                }
+        }
+        if (rows.empty()) return HideSuggestions();
+        if (Suggest().IsOpen() && suggested == m_suggested) return;
+        m_suggested = std::move(suggested);
+
+        auto look = [](wchar_t const* name) { return Application::Current().Resources().Lookup(box_value(name)).as<Microsoft::UI::Xaml::Style>(); };
+        auto items = single_threaded_vector<IInspectable>();
+        for (auto const& [name, about] : rows)
+        {
+            Grid row;
+            row.ColumnSpacing(10);
+            for (auto width : { GridLength{ 0, GridUnitType::Auto }, GridLength{ 0, GridUnitType::Auto }, GridLength{ 1, GridUnitType::Star } })
+            {
+                ColumnDefinition column;
+                column.Width(width);
+                row.ColumnDefinitions().Append(column);
+            }
+            auto icon = ::Agentur::Icons::Get(m_writing.Is == Kind::Command ? L"command" : L"file");
+            icon.Width(16);
+            icon.Height(16);
+            row.Children().Append(icon);
+            TextBlock first;
+            first.Text(name);
+            first.MaxWidth(m_writing.Is == Kind::Command ? 220 : 280);
+            first.TextTrimming(TextTrimming::CharacterEllipsis);
+            Grid::SetColumn(first, 1);
+            row.Children().Append(first);
+            TextBlock second;
+            // One line of it: some are pages long.
+            second.Text(about.substr(0, about.find_first_of(L"\r\n")).substr(0, 200));
+            second.Style(look(L"SecondaryCaption"));
+            second.TextTrimming(TextTrimming::CharacterEllipsis);
+            second.TextWrapping(TextWrapping::NoWrap);
+            second.VerticalAlignment(VerticalAlignment::Center);
+            Grid::SetColumn(second, 2);
+            row.Children().Append(second);
+            Automation::AutomationProperties::SetName(row, name + (about.empty() ? L"" : L", " + std::wstring(second.Text())));
+            items.Append(row);
+        }
+        SuggestBox().RequestedTheme(ActualTheme());
+        Automation::AutomationProperties::SetName(SuggestList(), Strings::Get(m_writing.Is == Kind::Command ? L"SuggestCommands" : L"SuggestFiles"));
+        SuggestList().ItemsSource(items);
+        Suggest().XamlRoot(XamlRoot());
+        // The quick window is too low for it.
+        if (Quick && Suggest().ShouldConstrainToRootBounds()) Suggest().ShouldConstrainToRootBounds(false);
+        Suggest().IsOpen(true);
+        MoveSuggestion(0);
+    }
+
+    void ChatPanel::MoveSuggestion(int by)
+    {
+        auto count = static_cast<int>(m_suggested.size());
+        if (!count) return;
+        auto index = by ? (SuggestList().SelectedIndex() + by + count) % count : 0;
+        SuggestList().SelectedIndex(index);
+        SuggestList().ScrollIntoView(SuggestList().SelectedItem());
+        // The focus is elsewhere, so Narrator would not know.
+        if (auto peer = Automation::Peers::FrameworkElementAutomationPeer::FromElement(Composer()))
+            peer.RaiseNotificationEvent(Automation::Peers::AutomationNotificationKind::Other, Automation::Peers::AutomationNotificationProcessing::MostRecent,
+                                        Automation::AutomationProperties::GetName(SuggestList().SelectedItem().as<Grid>()), L"suggestion");
+    }
+
+    void ChatPanel::OnSuggestionClicked(IInspectable const&, ItemClickEventArgs const& e)
+    {
+        uint32_t index = 0;
+        if (SuggestList().Items().IndexOf(e.ClickedItem(), index)) ChooseSuggestion(static_cast<int>(index));
+    }
+
+    void ChatPanel::ChooseSuggestion(int index)
+    {
+        if (index < 0 || static_cast<size_t>(index) >= m_suggested.size()) return;
+        auto written = Core::Chat::Choose(Composer().Text(), m_writing, m_suggested[static_cast<size_t>(index)]);
+        HideSuggestions();
+        Composer().Text(written.Text);
+        Composer().SelectionStart(static_cast<int>(written.Caret));
+        FocusComposer();
+    }
+
+    fire_and_forget ChatPanel::FindFilesAsync(std::wstring folder)
+    {
+        if (std::exchange(m_finding, true)) co_return;
+        auto strong = get_strong();
+        apartment_context ui;
+        co_await resume_background();
+        auto began = GetTickCount64();
+        auto files = ::Agentur::Native::Files::List(folder);
+        ::Agentur::Trace::Log(L"files: " + std::to_wstring(files.size()) + L" in " + std::to_wstring(GetTickCount64() - began) + L" ms");
+        co_await ui;
+        m_finding = false;
+        m_files = std::move(files);
+        m_filesOf = folder;
+        m_filesAt = GetTickCount64();
+        if (!m_heard.empty() && Composer().FocusState() != FocusState::Unfocused) ShowSuggestions();
+    }
+}

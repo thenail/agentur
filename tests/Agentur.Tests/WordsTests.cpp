@@ -1,0 +1,67 @@
+#include "Test.h"
+#include "Recording.h"
+#include "Chat/Words.h"
+
+using namespace Agentur::Core::Chat;
+
+TEST(Words_NamesBecomeWords)
+{
+    for (auto [name, words] : { std::pair{ L"file_path", L"File path" }, std::pair{ L"oldString", L"Old string" },
+                                std::pair{ L"mcp__blender__get_objects_summary", L"Blender \x00B7 Get objects summary" },
+                                std::pair{ L"mcp__claude-in-chrome__tabs_context_mcp", L"Claude in chrome \x00B7 Tabs context mcp" },
+                                std::pair{ L"NotebookEdit", L"Notebook edit" }, std::pair{ L"URL", L"URL" }, std::pair{ L"-n", L"N" },
+                                std::pair{ L"MCPTool", L"MCP tool" }, std::pair{ L"", L"" } })
+        CHECK_EQ(std::wstring(words), Humanize(name));
+}
+
+TEST(Words_NotesAreLeftOut)
+{
+    CHECK_EQ(std::wstring(L"4"), WithoutNotes(L"  <tools-used-before-summary>Bash</tools-used-before-summary>\n4"));
+    CHECK_EQ(std::wstring(L"text"), WithoutNotes(L"text\n<system-reminder>\nsecret\n</system-reminder>"));
+    CHECK_EQ(std::wstring(L"File not found"), WithoutNotes(L"<tool_use_error>File not found</tool_use_error>"));
+    // What people write is left alone.
+    for (auto text : { L"use <div> and </div>", L"a < b_c > d", L"<my-element> alone", L"" })
+        CHECK_EQ(std::wstring(text), WithoutNotes(text));
+}
+
+TEST(Words_Paths)
+{
+    CHECK_EQ(std::wstring(L"src\\a.cpp"), ShortPath(L"C:\\Dev\\X\\src\\a.cpp", L"c:\\dev\\x"));
+    CHECK_EQ(std::wstring(L"C:\\Dev\\Xyz\\a"), ShortPath(L"C:\\Dev\\Xyz\\a", L"C:\\Dev\\X"));
+    CHECK_EQ(std::wstring(L"a.cpp"), FileName(L"C:/Dev/a.cpp"));
+}
+
+TEST(Words_HiddenCharactersAreShown)
+{
+    CHECK_EQ(std::wstring(L"rm[U+202E]x[U+0007]\ny"), Visible(L"rm\x202Ex\x0007\ny"));
+}
+
+TEST(Words_DataAfterWordsIsWrittenOutToo)
+{
+    auto say = Recording::English().Say;
+    auto out = Agentur::Core::Json::WriteCompact(WriteOut(Agentur::Core::Json::Value(LR"(API Error: 400 {"type":"error","error":{"message":"Too long"}})"), say));
+    CHECK(out.find(LR"("text":"API Error: 400")") != std::wstring::npos);
+    CHECK(out.find(L"Too long") != std::wstring::npos && out.find(L"\\\"") == std::wstring::npos);
+    // Not where all of it must be seen as it is, and not what only ends so.
+    CHECK(Agentur::Core::Json::WriteCompact(WriteOut(Agentur::Core::Json::Value(L"a {\"b\":1}"), say, true)).find(L"\\\"b\\\"") != std::wstring::npos);
+    CHECK_EQ(std::wstring(LR"([{"t":"text","text":"if (a) { b }"}])"), Agentur::Core::Json::WriteCompact(WriteOut(Agentur::Core::Json::Value(L"if (a) { b }"), say)));
+}
+
+TEST(Words_TokensRounded)
+{
+    // The decimal sign is the PC's.
+    auto round = [](double number)
+    {
+        auto text = Agentur::Core::Chat::Rounded(number);
+        for (auto& c : text) if (c == L',') c = L'.';
+        return text;
+    };
+    CHECK_EQ(round(999), std::wstring(L"999"));
+    CHECK_EQ(round(1000), std::wstring(L"1k"));
+    CHECK_EQ(round(51'852), std::wstring(L"51.9k"));
+    CHECK_EQ(round(99'960), std::wstring(L"100k"));
+    CHECK_EQ(round(355'685), std::wstring(L"356k"));
+    CHECK_EQ(round(999'600), std::wstring(L"1M"));
+    CHECK_EQ(round(3'469'510), std::wstring(L"3.5M"));
+    CHECK_EQ(round(355'685'040), std::wstring(L"356M"));
+}

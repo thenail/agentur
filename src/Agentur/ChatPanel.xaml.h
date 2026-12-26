@@ -1,0 +1,222 @@
+#pragma once
+
+#include <functional>
+#include <map>
+#include "ChatPanel.g.h"
+#include "Agents/Agent.h"
+#include "Chat/Item.h"
+#include "Chat/Runs.h"
+#include "Services.h"
+
+namespace winrt::Agentur::implementation
+{
+    /// Draws one conversation. The items come from the host; Core's Describe
+    /// words them, and the page (Chat\chat.js) shows what it says.
+    struct ChatPanel : ChatPanelT<ChatPanel>
+    {
+        ChatPanel() = default;
+        void InitializeComponent();
+
+        void Use(::Agentur::Services* services);
+        /// Its page, for which a browser starts. Use does it, but for the
+        /// quick window's: that one may be made long before it is shown.
+        void Start();
+        /// It is taken out of the window.
+        void Leave();
+        /// Asked to begin in a folder: the one given, or when it is empty,
+        /// one that the user is to choose.
+        std::function<void(std::wstring)> BeginIn;
+        /// The user would not choose one after all.
+        void NoFolder() { m_sendWhenBegun = false; }
+        std::wstring const& Id() const { return m_id; }
+        /// The conversation with this id, from now on; empty for one that has
+        /// no folder yet.
+        /// at: a place in it that a search gave.
+        void Show(std::wstring const& id, std::wstring const& at = {}, bool focus = true);
+        /// Its own title, or that it is new.
+        std::wstring Title() const;
+        void FocusComposer();
+        /// Without a heading and in a narrower column, for when the left side
+        /// is collapsed.
+        void SetCalm(bool calm);
+        /// Which one it is among those in the window: several have headings,
+        /// and the active one's is stronger. left, top: another is there.
+        void SetPlace(bool several, bool active, bool left, bool top);
+        std::function<void()> Beside, Close;
+        /// What has changed is to be shown, or not any more.
+        std::function<void()> Changes;
+        /// The tokens of this conversation are wanted.
+        std::function<void()> Tokens;
+        /// A working copy of the project is to be made for it.
+        std::function<void(std::wstring const& project)> InCopy;
+        /// A project's limits are to be changed.
+        std::function<void(long long)> Limits;
+        /// To where agents are installed and signed in to.
+        std::function<void()> SetUp;
+        /// Keys pressed in the page that are the window's.
+        std::function<void(std::wstring const&)> Key;
+        /// Its conversation is to be reached from the phone, or not any more.
+        std::function<void(bool on)> Reach;
+        /// Esc, when it is not to stop the agent.
+        std::function<void()> Escape;
+        /// The message box became taller or lower.
+        std::function<void()> Grew;
+        /// It is the quick window's.
+        bool Quick{ false };
+        double BoxHeight() { return Box().ActualHeight() + (Waits().Visibility() == Microsoft::UI::Xaml::Visibility::Visible ? Waits().ActualHeight() + 8 : 0); }
+        /// Nothing has been said in it yet.
+        bool Empty() const;
+        void KeepDraft();
+        /// What was written in the other window meanwhile.
+        void TakeDraft();
+        /// All of it anew: it was not on show.
+        void ShowAgain();
+        /// The text size from Settings, in the page and the message box.
+        void ShowSize();
+        /// Pictures and files to go with the next message.
+        fire_and_forget AttachAsync(std::vector<std::wstring> paths);
+
+        void OnBeside(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Beside) Beside(); }
+        void OnClose(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Close) Close(); }
+        void OnChanges(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Changes) Changes(); }
+        void OnSuggestionClosed(Microsoft::UI::Xaml::Controls::InfoBar const&, IInspectable const&);
+        void OnSuggestionTaken(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnAttach(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnDraggedOver(IInspectable const&, Microsoft::UI::Xaml::DragEventArgs const&);
+        fire_and_forget OnDropped(IInspectable const&, Microsoft::UI::Xaml::DragEventArgs const&);
+        void OnCaretMoved(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { ShowSuggestions(); }
+        void OnComposerLeft(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnSuggestionClicked(IInspectable const&, Microsoft::UI::Xaml::Controls::ItemClickEventArgs const&);
+
+        void OnSend(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnTextChanged(IInspectable const&, Microsoft::UI::Xaml::Controls::TextChangedEventArgs const&);
+        void OnComposerKey(IInspectable const&, Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const&);
+
+        /// For the probe (ChatProbe).
+        Microsoft::UI::Xaml::Controls::WebView2 View() { return Page(); }
+        void Write(std::wstring const& text) { Composer().Text(text); Submit(); }
+        void WriteDraft(std::wstring const& text) { Composer().Text(text); Composer().SelectionStart(static_cast<int>(text.size())); ShowSuggestions(); }
+        void Pick() { ChooseSuggestion(SuggestList().SelectedIndex()); }
+        void OpenModels() { ModelMenu().ShowAt(ModelButton()); }
+        void OpenModes() { ModeMenu().ShowAt(ModeButton()); }
+        /// Shift+Tab: all but the one that asks about nothing.
+        void NextMode();
+        void OnTokens(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Tokens) Tokens(); }
+        void OnModeClicked(IInspectable const&, Microsoft::UI::Xaml::Controls::ItemClickEventArgs const&);
+        void Submit();
+        bool PageReady() const { return m_pageReady; }
+        std::map<std::wstring, ::Agentur::Core::Chat::Item> const& Items() const { return m_items; }
+
+    private:
+        fire_and_forget StartPage();
+        bool m_started{ false };
+        void PaintPage();
+        void Report();
+        /// Says so when the agent is not on this PC. told: the host has.
+        bool ShowMissing(bool told);
+        void OnPageMessage(std::wstring const& json);
+        void OnItems(::Agentur::Core::Json::Value const& message);
+        void Post(::Agentur::Core::Json::Value const& message);
+        void SendAll();
+        void Tell(wchar_t const* type, std::initializer_list<std::pair<wchar_t const*, ::Agentur::Core::Json::Value>> more = {});
+        void Refresh();
+        void FillModels(::Agentur::Core::Json::Value const& status);
+        void FillModes(::Agentur::Core::Json::Value const& status);
+        void ChooseMode(std::wstring const& mode);
+        void ShowMode();
+        /// The agent of the conversation, or the one that a new one gets.
+        ::Agentur::Core::Agents::Agent const& Who() const;
+        void FillAgents(std::wstring const& folder);
+        ::Agentur::Core::Chat::Setting Words() const;
+        void UpdateButton();
+        /// The button for what has changed, and the bar that suggests a copy.
+        void ShowGit();
+        void Arrange();
+        /// What the page's end says while the agent works.
+        void TellProgress();
+        void ShowContext();
+        /// "" while nothing has been said in it: an empty chat's draft is the
+        /// same wherever it is.
+        std::wstring DraftKey() const { return Empty() ? std::wstring() : m_id; }
+        ::Agentur::Core::Agents::Message Written();
+        void SetWritten(::Agentur::Core::Agents::Message const& draft);
+        bool HasText();
+        /// At work, or about to be: a message has to wait.
+        bool Running() const { return m_state == L"working" || m_state == L"waiting" || m_state == L"queued"; }
+        void ShowAttached();
+        void ShowWaits(::Agentur::Core::Json::Value const* status);
+        fire_and_forget PasteAsync();
+        static bool HoldsFiles();
+
+        void ShowSuggestions();
+        void HideSuggestions();
+        void MoveSuggestion(int by);
+        void ChooseSuggestion(int index);
+        fire_and_forget FindFilesAsync(std::wstring folder);
+        bool ReadOnly() const;
+        ::Agentur::Core::Json::Value const* Status() const;
+        /// The open card that words written in the box answer, or none.
+        ::Agentur::Core::Chat::Item const* Asking() const;
+        /// The field of a form that they answer, or empty.
+        static std::wstring AskedField(::Agentur::Core::Chat::Item const& item);
+
+        ::Agentur::Services* m_services{};
+        std::wstring m_id;
+        std::wstring m_state;
+        std::wstring m_menuItem;
+        /// What the pickers were last filled with.
+        std::string m_filled;
+        /// What the agent offers, with its own name for one Agentur does not know.
+        std::vector<std::pair<std::wstring, std::wstring>> m_modes;
+        std::wstring m_mode;
+        /// In the order they came, by id.
+        std::map<std::wstring, ::Agentur::Core::Chat::Item> m_items;
+        std::vector<std::wstring> m_order;
+        std::vector<::Agentur::Core::Agents::Attached> m_attached;
+        /// Pictures being made ready.
+        int m_preparing{ 0 };
+        bool m_sendWhenReady{ false };
+        /// The draft as it was put in the box, which is not the user typing.
+        std::wstring m_put;
+        /// The conversation the host has been told that they write in.
+        std::wstring m_typedIn;
+        std::string m_waitsShown;
+        std::vector<int> m_heard;
+        /// Where the user would rather have no copy.
+        std::set<std::wstring> m_noCopy;
+        bool m_missing{ false };
+        bool m_begun{ false };
+        bool m_several{ false }, m_active{ true };
+
+        ::Agentur::Core::Chat::Writing m_writing;
+        std::vector<std::wstring> m_suggested;
+        /// Closed with Esc: not again for the same word.
+        size_t m_dismissed{ SIZE_MAX };
+        /// The project's files, for "@".
+        std::wstring m_filesOf;
+        std::vector<std::wstring> m_files;
+        ULONGLONG m_filesAt{ 0 };
+        bool m_finding{ false };
+        /// Commands and reads in a row, as the page last got them.
+        std::vector<::Agentur::Core::Chat::Run> m_runs;
+        std::string m_progress;
+        Microsoft::UI::Dispatching::DispatcherQueueTimer m_written{ nullptr };
+        Microsoft::UI::Dispatching::DispatcherQueueTimer m_minute{ nullptr };
+        bool m_warm{ false };
+        std::wstring m_sendIcon;
+        bool m_pageReady{ false };
+        /// Of Look, that the page has.
+        int m_look{ 0 };
+        bool m_calm{ false };
+        /// Send was pressed before there was a folder.
+        bool m_sendWhenBegun{ false };
+        bool m_filling{ false };
+    };
+}
+
+namespace winrt::Agentur::factory_implementation
+{
+    struct ChatPanel : ChatPanelT<ChatPanel, implementation::ChatPanel>
+    {
+    };
+}

@@ -1,0 +1,242 @@
+#include "Test.h"
+#include "Recording.h"
+#include "Times.h"
+#include "Ui/MainModel.h"
+
+using namespace Agentur::Core;
+using namespace Agentur::Core::Ui;
+using Kind = Row::Kind;
+
+namespace
+{
+    double const Now = Time::Parse(L"2026-12-25T12:00:00Z");
+    constexpr double Day = 24 * 60 * 60 * 1000.0;
+
+    Json::Value Conversation(std::wstring id, int project, double days, wchar_t const* state = L"idle")
+    {
+        auto value = Json::Value::MakeObject();
+        value.Set(L"title", L"About " + id);
+        value.Set(L"id", std::move(id));
+        value.Set(L"project", project);
+        value.Set(L"used", Now - days * Day);
+        value.Set(L"state", state);
+        return value;
+    }
+
+    struct Given
+    {
+        std::vector<Json::Value> Conversations;
+        std::vector<Project> Projects{ { 1, L"C:\\Dev\\One" }, { 2, L"C:\\Dev\\Two" } };
+        MainModel Model;
+
+        std::vector<Row> Rows(bool compact = false)
+        {
+            Model.SetConversations(Conversations);
+            Model.SetProjects(Projects);
+            return Model.Rows(compact, Now, Recording::English().Say, L"en-US");
+        }
+        std::wstring Order(bool compact = false)
+        {
+            std::wstring all;
+            for (auto const& row : Rows(compact)) all += (row.Is == Kind::Project ? L"#" : row.Is == Kind::More ? L"+" : row.Is == Kind::MoreProjects ? L"~" : L"") + row.Id + L" ";
+            return all;
+        }
+    };
+}
+
+TEST(Main_NeedsYouThenPinnedThenLatest)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 3), Conversation(L"b", 1, 2), Conversation(L"c", 1, 4, L"waiting"), Conversation(L"d", 1, 5), Conversation(L"e", 2, 1) };
+    given.Conversations[3].Set(L"pinned", true);
+    CHECK_EQ(given.Order(), std::wstring(L"#2 e #1 c d b a "));
+    auto rows = given.Rows();
+    CHECK_EQ(rows[0].Title, std::wstring(L"Two"));
+    CHECK_EQ(rows[1].Second, std::wstring(L"Yesterday"));
+    CHECK_EQ(rows[3].Second, std::wstring(L"Needs you"));
+    // One that waits for its turn is at work too, after those that are.
+    given.Conversations.push_back(Conversation(L"q", 1, 9, L"queued"));
+    CHECK_EQ(given.Order(true), std::wstring(L"c q "));
+    CHECK_EQ(given.Rows(true)[1].Second, std::wstring(L"Waiting for its turn"));
+    given.Conversations.pop_back();
+    // Only a row of icons, for what is going on.
+    CHECK_EQ(given.Order(true), std::wstring(L"c "));
+}
+
+TEST(Main_SaysWhatThePhoneCanReach)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"b", 1, 2) };
+    given.Conversations[0].Set(L"phone", L"on");
+    auto rows = given.Rows();
+    CHECK_EQ(rows[1].Labels.size(), size_t{ 1 });
+    CHECK_EQ(rows[1].Labels[0], std::wstring(L"Phone"));
+    CHECK(rows[2].Labels.empty());
+}
+
+TEST(Main_GitOnTheLeft)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 1) };
+    given.Conversations[0].Set(L"worktree", L"agentur/a");
+    given.Model.SetFiles({ { 1, 3 }, { 2, 0 } });
+    auto rows = given.Rows();
+    CHECK(rows[0].Files.find(L"3") != std::wstring::npos);
+    CHECK_EQ(rows[1].Labels.size(), size_t{ 1 });
+    for (auto const& row : rows)
+        if (row.Id == L"2") CHECK(row.Files.empty());
+}
+
+TEST(Main_FiveAndThenMore)
+{
+    Given given;
+    for (int i = 0; i < 9; ++i) given.Conversations.push_back(Conversation(std::to_wstring(i), 1, i));
+    given.Conversations[8] = Conversation(L"8", 1, 8, L"working");
+    CHECK_EQ(given.Order(), std::wstring(L"#1 0 1 2 3 4 8 +1 "));
+    CHECK_EQ(given.Rows().back().Title, std::wstring(L"3 more"));
+    given.Model.Select(L"6");
+    CHECK_EQ(given.Order(), std::wstring(L"#1 0 1 2 3 4 6 8 +1 "));
+    given.Model.ShowMore(1);
+    CHECK_EQ(given.Order(), std::wstring(L"#1 0 1 2 3 4 5 6 7 8 "));
+}
+
+TEST(Main_OldProjectsAreFoldedAway)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"b", 2, 31) };
+    CHECK_EQ(given.Order(), std::wstring(L"#1 a ~projects "));
+    given.Model.ToggleOldProjects();
+    CHECK_EQ(given.Order(), std::wstring(L"#1 a ~projects #2 b "));
+    given.Model.ToggleOldProjects();
+    // Placed by hand, chosen, or something going on in it: never old.
+    given.Projects[1].Position = 1;
+    CHECK_EQ(given.Order(), std::wstring(L"#1 a #2 b "));
+    given.Projects[1].Position = 0;
+    given.Model.Select(L"b");
+    CHECK_EQ(given.Order(), std::wstring(L"#1 a #2 b "));
+}
+
+TEST(Main_AnAddedProjectIsShownThoughEmpty)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 0) };
+    CHECK_EQ(given.Order(), std::wstring(L"#1 a "));
+    given.Projects[1].Position = Project::Kept;
+    CHECK_EQ(given.Order(), std::wstring(L"#1 a #2 "));
+    // Once used it is like the others, and before those that were placed.
+    given.Conversations.push_back(Conversation(L"b", 2, -1));
+    CHECK_EQ(given.Order(), std::wstring(L"#2 b #1 a "));
+    given.Projects[0].Position = 1;
+    CHECK_EQ(given.Order(), std::wstring(L"#2 b #1 a "));
+}
+
+TEST(Main_WhereADraggedProjectLands)
+{
+    std::vector<MainModel::Block> blocks{ { 1, 0, 100 }, { 2, 100, 140 }, { 3, 140, 300 } };
+    CHECK(MainModel::Landing(blocks, 20, 3) == (std::pair{ 1ll, 0.0 }));
+    CHECK(MainModel::Landing(blocks, 80, 3) == (std::pair{ 2ll, 100.0 }));
+    CHECK(MainModel::Landing(blocks, 250, 1) == (std::pair{ 0ll, 300.0 }));
+    // Before itself or just after is where it is.
+    CHECK(!MainModel::Landing(blocks, 80, 2) && !MainModel::Landing(blocks, 130, 2));
+    // One of the old projects has no place among these yet.
+    CHECK(MainModel::Landing(blocks, 900, 9) == (std::pair{ 0ll, 300.0 }));
+    CHECK(!MainModel::Landing({}, 10, 1));
+
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"b", 2, 2) };
+    given.Rows();
+    CHECK(given.Model.Moved(1, 0, Now) == (std::vector<long long>{ 2, 1 }));
+    CHECK(given.Model.Moved(2, 1, Now) == (std::vector<long long>{ 2, 1 }));
+}
+
+TEST(Main_HiddenOnesAreGone)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"b", 2, 1), Conversation(L"c", 2, 2) };
+    given.Projects[0].Hidden = true;
+    given.Conversations[1].Set(L"hidden", true);
+    CHECK_EQ(given.Order(), std::wstring(L"#2 c "));
+    given.Conversations[2].Set(L"hidden", true);
+    CHECK_EQ(given.Order(), std::wstring(L""));
+}
+
+TEST(Main_AllOfAProjectWithTheHiddenOnesLast)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 3), Conversation(L"b", 1, 2), Conversation(L"c", 1, 1), Conversation(L"d", 2, 1), Conversation(L"e", 1, 1), Conversation(L"f", 1, 1) };
+    given.Conversations[1].Set(L"hidden", true);
+    // Its agent has it no more.
+    given.Conversations[4].Set(L"hidden", true);
+    given.Conversations[4].Set(L"lost", true);
+    // Nothing has been said in it.
+    given.Conversations[5].Set(L"title", L"");
+    given.Rows();
+    auto list = [&](long long project)
+    {
+        std::wstring all;
+        auto groups = given.Model.List(project, Now, Recording::English().Say);
+        for (auto const& group : groups.Items())
+        {
+            all += L"[" + Json::TextOf(group, L"name") + L"] ";
+            for (auto const& row : group.Find(L"rows")->Items())
+            {
+                all += Json::TextOf(row, L"key") + L" (";
+                for (auto const& tool : row.Find(L"tools")->Items()) all += Json::TextOf(tool, L"key") + L"; ";
+                all += L") ";
+            }
+        }
+        return all;
+    };
+    CHECK_EQ(list(1), std::wstring(L"[] c (hide c; delete c; ) a (hide a; delete a; ) [Hidden] b (show b; delete b; ) "));
+    CHECK_EQ(list(2), std::wstring(L"[] d (hide d; delete d; ) "));
+    CHECK_EQ(list(3), std::wstring(L""));
+}
+
+TEST(Main_AClosedProjectSaysWhoWaits)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 1, L"waiting") };
+    CHECK_EQ(given.Rows()[0].Waiting, 0);
+    given.Projects[0].Closed = true;
+    auto row = given.Rows()[0];
+    CHECK_EQ(row.Waiting, 1);
+    CHECK_EQ(row.Spoken, std::wstring(L"One, 1 needs you"));
+    // And has nothing under it.
+    CHECK(given.Rows().size() == 1 || given.Rows()[1].Is != Agentur::Core::Ui::Row::Kind::Conversation);
+}
+
+TEST(Main_WordsAndBold)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 0, L"working"), Conversation(L"b", 1, 1), Conversation(L"c", 1, 2) };
+    given.Conversations[0].Set(L"doing", L"Reading Strings.cpp");
+    given.Conversations[1].Set(L"unread", true);
+    given.Conversations[2].Set(L"failed", true);
+    // Which agent, only where there are several.
+    auto alone = given.Rows();
+    CHECK(alone[1].Labels.empty() && alone[2].Labels.empty());
+    given.Conversations[1].Set(L"agent", L"copilot");
+    auto rows = given.Rows();
+    CHECK_EQ(rows[1].Second, std::wstring(L"Reading Strings.cpp"));
+    CHECK_EQ(rows[1].Tip, std::wstring(L"About a\nReading Strings.cpp\n"));
+    CHECK_EQ(rows[1].When, std::wstring(L"now"));
+    CHECK_EQ(rows[2].When, std::wstring(L"1d"));
+    CHECK(rows[2].Bold && !rows[1].Bold);
+    CHECK_EQ(rows[2].Labels.at(0), std::wstring(L"Copilot"));
+    CHECK_EQ(rows[2].Spoken, std::wstring(L"About b, new answer, Yesterday, Copilot"));
+    CHECK_EQ(rows[1].Labels.at(0), std::wstring(L"Claude"));
+    CHECK(rows[3].State == Showing::Failed);
+}
+
+TEST(Main_ProjectsAreMoved)
+{
+    Given given;
+    given.Projects.push_back({ 3, L"C:\\Dev\\Three" });
+    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"b", 2, 2), Conversation(L"c", 3, 3) };
+    given.Rows();
+    using Ids = std::vector<long long>;
+    CHECK(given.Model.Moved(3, 1, Now) == (Ids{ 3, 1, 2 }));
+    CHECK(given.Model.Moved(1, 0, Now) == (Ids{ 2, 3, 1 }));
+    CHECK(given.Model.Nudged(2, -1, Now) == (Ids{ 2, 1, 3 }));
+    CHECK(given.Model.Nudged(1, -1, Now) == (Ids{ 1, 2, 3 }));
+}

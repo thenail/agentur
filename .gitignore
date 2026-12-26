@@ -1,0 +1,20 @@
+# Build output
+build/
+x64/
+ARM64/
+**/Generated Files/
+
+# NuGet packages (restored by build.ps1)
+packages/
+tools/nuget.exe
+
+# Visual Studio
+.vs/
+*.user
+
+# The icon tool
+node_modules/
+tools/InnoSetup/
+site/dist/
+site/static/download/
+__pycache__/

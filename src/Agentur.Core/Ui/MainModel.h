@@ -1,0 +1,137 @@
+#pragma once
+
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+#include "Chat/Words.h"
+#include "Json.h"
+
+/// What the left side of the window shows, and why (DESIGN.md section 8). The
+/// window only draws it.
+namespace Agentur::Core::Ui
+{
+    struct Project
+    {
+        long long Id{ 0 };
+        std::wstring Folder;
+        /// 1 and up as the user placed them; 0 by when it was used.
+        int Position{ 0 };
+        /// As 0, but shown also when nothing is in it: the user added it.
+        static constexpr int Kept = -1;
+        bool Closed{ false };
+        bool Hidden{ false };
+        /// The folder is not there any more.
+        bool Gone{ false };
+        /// As in the store's ProjectRecord.
+        int CpuLimit{ 0 }, MemoryLimit{ 0 };
+        bool FullSpeed{ false };
+
+        Json::Value ToJson() const;
+        static Project FromJson(Json::Value const& value);
+    };
+
+    /// The states of section 5, those that need the user first.
+    enum class Showing { Waiting, Working, Queued, Failed, Background, Idle };
+
+    struct Row
+    {
+        enum class Kind { Project, Conversation, More, MoreProjects };
+        Kind Is{ Kind::Conversation };
+        /// The conversation's id; the project's number for the others.
+        std::wstring Id;
+        /// The project it is under; 0 for a project itself, or when flat.
+        long long Under{ 0 };
+        std::wstring Title;
+        /// What is going on, in words; when it was used for one that is idle.
+        std::wstring Second;
+        /// How long ago, at the end of the row.
+        std::wstring When;
+        std::wstring Tip;
+        /// Which agent, when the project has conversations with several.
+        std::vector<std::wstring> Labels;
+        /// A project that takes much of the PC: how much.
+        std::wstring Takes;
+        /// A project under git: "3 files", when some are not committed.
+        std::wstring Files;
+        Showing State{ Showing::Idle };
+        bool Bold{ false };
+        bool Pinned{ false };
+        /// Project: open. MoreProjects: they are shown.
+        bool Open{ false };
+        bool Gone{ false };
+        /// A closed project: how many need the user.
+        int Waiting{ 0 };
+        /// What Narrator says.
+        std::wstring Spoken;
+        bool operator==(Row const&) const = default;
+    };
+
+    class MainModel
+    {
+    public:
+        static constexpr int First = 5, More = 20;
+        /// A project with nothing newer is under "More projects".
+        static constexpr double Recent = 30.0 * 24 * 60 * 60 * 1000;
+
+        /// The conversations as the host tells of them (Conversations::Status).
+        void SetConversations(std::vector<Json::Value> const& conversations) { m_conversations = &conversations; }
+        void SetProjects(std::vector<Project> projects) { m_projects = std::move(projects); }
+
+        /// The projects that take much of the PC (Usage::Labels).
+        void SetTakes(std::map<long long, std::wstring> takes) { m_takes = std::move(takes); }
+
+        /// How many files are changed and not committed.
+        void SetFiles(std::map<long long, int> files) { m_files = std::move(files); }
+
+        /// Shown whatever else is: it is in the chat.
+        void Select(std::wstring id) { m_selected = std::move(id); }
+        void ShowMore(long long project) { m_more[project] += More; }
+        void ToggleOldProjects() { m_old = !m_old; }
+
+        /// compact: only a row of icons, for what is going on.
+        std::vector<Row> Rows(bool compact, double now, Chat::Say const& say, std::wstring const& language) const;
+
+        /// All of a project's, for the page Chat\list.js: those on the left
+        /// side, the latest first, and then those that are hidden. Each can
+        /// be hidden or shown, and deleted.
+        Json::Value List(long long project, double now, Chat::Say const& say) const;
+
+        /// The projects' ids in the order to keep when one is moved: before
+        /// another, or last with 0.
+        std::vector<long long> Moved(long long project, long long before, double now) const;
+        /// Where a project stands, with its conversations, in the window.
+        struct Block
+        {
+            long long Id{ 0 };
+            double Top{ 0 }, Bottom{ 0 };
+        };
+        /// The one that a project dragged to this height would land before (0
+        /// is last), and where the line that says so goes. Nothing when it
+        /// would stay where it is.
+        static std::optional<std::pair<long long, double>> Landing(std::vector<Block> const& blocks, double y, long long dragged);
+        /// Up or down by one.
+        std::vector<long long> Nudged(long long project, int by, double now) const;
+
+        static Showing StateOf(Json::Value const& conversation);
+
+    private:
+        struct Sorted
+        {
+            Project const* Project;
+            std::vector<Json::Value const*> Conversations;
+            double Latest{ 0 };
+            bool Old{ false };
+        };
+        std::vector<Sorted> Sort(double now) const;
+
+        std::vector<Json::Value> const* m_conversations{};
+        std::vector<Project> m_projects;
+        std::map<long long, int> m_more;
+        std::map<long long, std::wstring> m_takes;
+        std::map<long long, int> m_files;
+        std::wstring m_selected;
+        bool m_old{ false };
+    };
+}

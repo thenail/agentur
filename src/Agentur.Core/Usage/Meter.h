@@ -1,0 +1,117 @@
+#pragma once
+
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+#include "Chat/Words.h"
+#include "Json.h"
+
+/// How much of the PC the agents take (DESIGN.md section 8, "Resource use"),
+/// from two readings of Windows' own figures. Native/Usage does the reading.
+namespace Agentur::Core::Usage
+{
+    struct Process
+    {
+        unsigned long Id{ 0 };
+        /// When it started; ids are used again.
+        long long Began{ 0 };
+        /// What the user knows it as; never its command line.
+        std::wstring Program;
+        /// Processor time since it started.
+        double Seconds{ 0 };
+        /// In bytes. Reserved is what a memory limit counts.
+        double Memory{ 0 }, Reserved{ 0 };
+        /// The percentage of each of the graphics card's engines.
+        std::map<std::wstring, double> Engines;
+    };
+
+    /// All that one conversation's agent runs, or Agentur itself.
+    struct Group
+    {
+        /// The conversation; empty for Agentur.
+        std::wstring Id;
+        long long Project{ 0 };
+        /// Which of the conversation's agents: one may have ended since.
+        int Run{ 0 };
+        /// Of the ended ones too; below 0 when only the processes tell.
+        double Seconds{ -1 };
+        std::vector<Process> Processes;
+    };
+
+    struct Reading
+    {
+        /// Seconds, on a clock that never goes back.
+        double At{ 0 };
+        int Processors{ 1 };
+        /// Whether Windows told about the graphics card.
+        bool Gpu{ false };
+        std::vector<Group> Groups;
+    };
+
+    /// Percent of the whole PC, and bytes. Below 0 is not known.
+    struct Use
+    {
+        double Cpu{ -1 }, Memory{ 0 }, Reserved{ 0 }, Gpu{ -1 };
+    };
+
+    struct Program
+    {
+        /// Empty for those that have ended.
+        std::wstring Name;
+        int Count{ 0 };
+        Use Takes;
+    };
+
+    struct Part
+    {
+        std::wstring Id;
+        long long Project{ 0 };
+        Use Takes;
+        std::vector<Program> Programs;
+    };
+
+    struct Shares
+    {
+        std::vector<Part> Conversations;
+        std::map<long long, Use> Projects;
+        std::optional<Use> Own;
+
+        Json::Value ToJson() const;
+        static Shares FromJson(Json::Value const& value);
+    };
+
+    /// Without an earlier reading, the CPU is not known.
+    Shares Between(Reading const* before, Reading const& now);
+
+    /// The engine in the name of a "GPU Engine" counter, and whose it is:
+    /// "pid_123_luid_0x0_0x1_phys_0_eng_3_engtype_3D".
+    std::optional<std::pair<unsigned long, std::wstring>> EngineIn(std::wstring_view counter);
+
+    /// Which projects take so much that the left side says so: at two checks
+    /// in a row, until two in a row are below.
+    class Labels
+    {
+    public:
+        void Check(Shares const& shares, double memoryOfPc);
+        void Clear() { m_projects.clear(); }
+        /// By project, as "8 GB" or "CPU 70 %".
+        std::map<long long, std::wstring> Text() const;
+
+    private:
+        struct State
+        {
+            bool Shown{ false };
+            int Other{ 0 }; // checks in a row that say otherwise
+            std::wstring Text;
+        };
+        std::map<long long, State> m_projects;
+    };
+
+    std::wstring Percent(double value);
+    /// "350 MB", "2.1 GB", "16 GB", as Windows writes numbers.
+    std::wstring Bytes(double value);
+    /// For a tooltip: "CPU 34 % · Memory 2.1 GB · GPU 0 %", as far as known.
+    std::wstring Line(Use const& use, Chat::Say const& say);
+}

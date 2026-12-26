@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The main window, laid out as Windows 11 Settings is, and as Kabelpost
+    (DESIGN.md section 8): the search box centred in the title bar, projects
+    and their conversations down the left, Settings at the foot.
+-->
+<Window
+    x:Class="Agentur.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Agentur"
+    Title="Agentur">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="OnNewAccelerator" />
+            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnSearchAccelerator" />
+            <KeyboardAccelerator Key="W" Modifiers="Control" Invoked="OnKey" />
+            <KeyboardAccelerator Key="Number1" Modifiers="Control" Invoked="OnKey" />
+            <KeyboardAccelerator Key="Number2" Modifiers="Control" Invoked="OnKey" />
+            <KeyboardAccelerator Key="Number3" Modifiers="Control" Invoked="OnKey" />
+            <KeyboardAccelerator Key="Number4" Modifiers="Control" Invoked="OnKey" />
+            <KeyboardAccelerator Key="F6" Invoked="OnKey" />
+            <KeyboardAccelerator Key="G" Modifiers="Control,Shift" Invoked="OnKey" />
+        </Grid.KeyboardAccelerators>
+
+        <!--
+            WinUI's own title bar control: it keeps the search box clickable
+            while the rest of the bar drags the window, and shows the pane
+            button when the window is too narrow for the list of projects.
+            As in Windows Settings: a back arrow and the name in small type,
+            no icon, and a wide rounded search box with its magnifier on the
+            left.
+        -->
+        <TitleBar x:Name="AppTitleBar"
+                  Title="Agentur"
+                  IsBackButtonVisible="True"
+                  IsBackButtonEnabled="False"
+                  BackRequested="OnBack"
+                  IsPaneToggleButtonVisible="True"
+                  PaneToggleRequested="OnPaneToggle">
+            <TitleBar.Content>
+                <Grid x:Name="SearchArea" Width="480" VerticalAlignment="Center">
+                    <AutoSuggestBox x:Name="SearchBox"
+                                    x:Uid="SearchBox"
+                                    UpdateTextOnSelect="False"
+                                    MaxSuggestionListHeight="560"
+                                    TextChanged="OnSearchChanged"
+                                    QuerySubmitted="OnSearchChosen"
+                                    CornerRadius="16"
+                                    VerticalAlignment="Center">
+                        <AutoSuggestBox.Resources>
+                            <ResourceDictionary>
+                                <!-- Room on the left for the magnifier -->
+                                <Thickness x:Key="TextControlThemePadding">40,5,12,6</Thickness>
+                                <!-- An even edge all round, not a text box's darker bottom line; the
+                                     accent, thin, all round while it is typed in -->
+                                <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+                                <ResourceDictionary.ThemeDictionaries>
+                                    <ResourceDictionary x:Key="Default">
+                                        <StaticResource x:Key="TextControlBorderBrush" ResourceKey="ControlStrokeColorDefaultBrush" />
+                                        <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="ControlStrokeColorDefaultBrush" />
+                                        <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="AccentFillColorDefaultBrush" />
+                                    </ResourceDictionary>
+                                    <ResourceDictionary x:Key="HighContrast">
+                                        <StaticResource x:Key="TextControlBorderBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                                        <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="SystemColorHighlightColorBrush" />
+                                        <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="SystemColorHighlightColorBrush" />
+                                    </ResourceDictionary>
+                                </ResourceDictionary.ThemeDictionaries>
+                            </ResourceDictionary>
+                        </AutoSuggestBox.Resources>
+                    </AutoSuggestBox>
+                    <ImageIcon Width="16"
+                               Height="16"
+                               Margin="14,0,0,0"
+                               HorizontalAlignment="Left"
+                               VerticalAlignment="Center"
+                               IsHitTestVisible="False">
+                        <ImageIcon.Source>
+                            <SvgImageSource UriSource="ms-appx:///Chat/icons/search.svg" />
+                        </ImageIcon.Source>
+                    </ImageIcon>
+                </Grid>
+            </TitleBar.Content>
+        </TitleBar>
+
+        <NavigationView x:Name="Nav"
+                        Grid.Row="1"
+                        PaneDisplayMode="Auto"
+                        CompactModeThresholdWidth="0"
+                        DisplayModeChanged="OnPaneMoved"
+                        IsBackButtonVisible="Collapsed"
+                        IsPaneToggleButtonVisible="False"
+                        IsSettingsVisible="False"
+                        IsTitleBarAutoPaddingEnabled="False"
+                        OpenPaneLength="300"
+                        SelectionChanged="OnSelectionChanged"
+                        ItemInvoked="OnItemInvoked">
+            <NavigationView.Resources>
+                <ResourceDictionary>
+                <ResourceDictionary.ThemeDictionaries>
+                    <!-- Found here and not in App.xaml, where the brushes are -->
+                    <ResourceDictionary x:Key="Light">
+                        <StaticResource x:Key="NavigationViewExpandedPaneBackground" ResourceKey="SideBackground" />
+                        <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="SideOverBackground" />
+                    </ResourceDictionary>
+                    <ResourceDictionary x:Key="Dark">
+                        <StaticResource x:Key="NavigationViewExpandedPaneBackground" ResourceKey="SideBackground" />
+                        <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="SideOverBackground" />
+                    </ResourceDictionary>
+                </ResourceDictionary.ThemeDictionaries>
+                <!-- No layer behind the content: Windows Settings has none -->
+                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                <!-- The background tells which is chosen; the bar gets lost when rows change places. -->
+                <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="Transparent" />
+                </ResourceDictionary>
+            </NavigationView.Resources>
+
+            <NavigationView.FooterMenuItems>
+                <!-- Only when a project has some -->
+                <NavigationViewItem x:Name="NavAdd" x:Uid="NavAdd" SelectsOnInvoked="False" />
+                <NavigationViewItem x:Name="NavSettings" x:Uid="NavSettings">
+                    <NavigationViewItem.Icon>
+                        <ImageIcon>
+                            <ImageIcon.Source>
+                                <SvgImageSource UriSource="ms-appx:///Chat/icons/settings.svg" RasterizePixelWidth="60" RasterizePixelHeight="60" />
+                            </ImageIcon.Source>
+                        </ImageIcon>
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
+
+            <Grid>
+                <Grid x:Name="ChatsPage" SizeChanged="OnChatsSized">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition x:Name="ChangesColumn" Width="0" />
+                    </Grid.ColumnDefinitions>
+                    <!-- What has changed, made when it is first asked for -->
+                    <Border x:Name="ChangesPlace" Grid.RowSpan="2" Grid.Column="1" Visibility="Collapsed" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    <!-- When there is not room for all of them -->
+                    <SelectorBar x:Name="Tabs" Margin="8,0,8,0" Visibility="Collapsed" SelectionChanged="OnTabChanged" />
+                    <!-- One to four chats, put here in code -->
+                    <Grid x:Name="Chats" Grid.Row="1" />
+                    <Border x:Name="DropZone" Grid.Row="1" Width="220" HorizontalAlignment="Right" Margin="8" CornerRadius="8" BorderThickness="2" Visibility="Collapsed"
+                            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}">
+                        <TextBlock x:Uid="DropBesideText" TextAlignment="Center" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12" />
+                    </Border>
+                </Grid>
+
+                <ScrollViewer x:Name="SettingsPage" Visibility="Collapsed">
+                    <StackPanel Margin="36,8,36,24">
+                        <TextBlock x:Uid="SettingsTitle" Style="{StaticResource PageTitle}" />
+                        <ComboBox x:Name="TextSizeBox" x:Uid="TextSizeBox" HorizontalAlignment="Left" MinWidth="160" Margin="0,16,0,0" SelectionChanged="OnTextSizeChanged" />
+                        <!-- What Windows has and the themes there are, as tiles made in code.
+                             The arrows only move between them: each one changes the whole window. -->
+                        <GridView x:Name="ThemeBox" x:Uid="ThemeBox" HorizontalAlignment="Left" MaxWidth="800" Margin="0,16,0,0" SelectionMode="Single" SingleSelectionFollowsFocus="False"
+                                  ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" SelectionChanged="OnThemeChanged">
+                            <GridView.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" FontSize="{ThemeResource BodySize}" Margin="0,0,0,8" />
+                                </DataTemplate>
+                            </GridView.HeaderTemplate>
+                        </GridView>
+                        <TextBlock x:Uid="AgentsHeader" Style="{StaticResource GroupHeader}" />
+                        <!-- A line for each, made in code -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MaxWidth="560" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel x:Name="AgentList" Spacing="16" />
+                        </Grid>
+                        <TextBlock x:Uid="ConversationsHeader" Style="{StaticResource GroupHeader}" />
+                        <NumberBox x:Name="MostWorking" x:Uid="MostWorking" Minimum="1" Maximum="16" SmallChange="1" SpinButtonPlacementMode="Inline" HorizontalAlignment="Left" MinWidth="160"
+                                   ValueChanged="OnMostWorkingChanged" />
+                        <TextBlock x:Uid="MostWorkingText" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Margin="0,6,0,20" />
+                        <ToggleSwitch x:Name="CommandsSwitch" x:Uid="CommandsSwitch" Toggled="OnSwitched" />
+                        <HyperlinkButton x:Name="PermissionLink" Margin="-11,8,0,0" Click="OnShowPermissions" />
+                        <HyperlinkButton x:Name="TokensLink" Margin="-11,0,0,0" Click="OnShowTokens" />
+                        <HyperlinkButton x:Uid="DeleteLink" Margin="-11,0,0,0" Click="OnDeleteStored" />
+                        <TextBlock x:Uid="TaskbarHeader" Style="{StaticResource GroupHeader}" />
+                        <ToggleSwitch x:Name="StartSwitch" x:Uid="StartSwitch" Margin="0" Toggled="OnStartSwitched" />
+                        <TextBlock x:Name="StartRefused" Visibility="Collapsed" x:Uid="StartRefused" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                        <!-- Empty: there is none -->
+                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,12,0,0">
+                            <TextBox x:Name="QuickKeys" x:Uid="QuickKeys" IsReadOnly="True" MinWidth="240" PreviewKeyDown="OnQuickKey" />
+                            <Button x:Name="QuickClear" Style="{StaticResource SubtleButton}" Width="32" Height="32" VerticalAlignment="Bottom" Visibility="Collapsed" Click="OnQuickCleared">
+                                <FontIcon Glyph="&#xE711;" FontSize="12" />
+                            </Button>
+                        </StackPanel>
+                        <TextBlock x:Name="QuickTaken" Visibility="Collapsed" x:Uid="QuickTaken" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                        <TextBlock x:Uid="NotifyHeader" Style="{StaticResource GroupHeader}" />
+                        <ToggleSwitch x:Name="NeedsYouSwitch" x:Uid="NeedsYouSwitch" Margin="0" Toggled="OnSwitched" />
+                        <ToggleSwitch x:Name="DoneSwitch" x:Uid="DoneSwitch" Margin="0,12,0,0" Toggled="OnSwitched" />
+                        <TextBlock x:Uid="UseHeader" Style="{StaticResource GroupHeader}" />
+                        <ToggleSwitch x:Name="AwakeSwitch" x:Uid="AwakeSwitch" Margin="0" Toggled="OnSwitched" />
+                        <HyperlinkButton x:Uid="UseLink" Margin="-11,8,0,0" Click="OnShowUse" />
+                        <TextBlock x:Uid="AboutHeader" Style="{StaticResource GroupHeader}" />
+                        <TextBlock x:Name="VersionText" Style="{StaticResource SecondaryText}" />
+                        <HyperlinkButton x:Uid="NoticesLink" Margin="-11,8,0,0" Click="OnShowNotices" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- The tasks or the permission history, made when it is asked for -->
+                <Border x:Name="ListPlace" Visibility="Collapsed" />
+
+                <!-- What the agents take of the PC; its lines are made in code -->
+                <ScrollViewer x:Name="UsePage" Visibility="Collapsed">
+                    <Grid Margin="36,8,36,24">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MaxWidth="860" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <Grid x:Name="UseHead" Margin="0,0,0,4">
+                                <TextBlock x:Uid="UseTitle" Style="{StaticResource PageTitle}" />
+                                <TextBlock x:Name="UseCpuHead" Text="CPU" Style="{StaticResource SecondaryCaption}" />
+                                <TextBlock x:Name="UseMemoryHead" x:Uid="UseMemoryHeader" Style="{StaticResource SecondaryCaption}" />
+                                <TextBlock x:Name="UseGpuHead" Text="GPU" Style="{StaticResource SecondaryCaption}" />
+                            </Grid>
+                            <TextBlock x:Name="UseNothing" x:Uid="UseNothing" Style="{StaticResource SecondaryText}" Margin="8,8,0,8" Visibility="Collapsed" />
+                            <StackPanel x:Name="UseList" />
+                            <TextBlock x:Uid="UseNote" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" Margin="8,20,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </NavigationView>
+        <!-- Where a dragged project will be -->
+        <Rectangle x:Name="DropLine" Grid.Row="1" Height="3" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" VerticalAlignment="Top"
+                   Fill="{ThemeResource AccentFillColorDefaultBrush}" IsHitTestVisible="False" Visibility="Collapsed" />
+    </Grid>
+</Window>

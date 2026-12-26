@@ -1,0 +1,292 @@
+#include "pch.h"
+#include "Ui/MainModel.h"
+#include "Agents/Agent.h"
+#include "Times.h"
+#include <algorithm>
+
+namespace Agentur::Core::Ui
+{
+    using Json::IsSet;
+    using Json::TextOf;
+    using Json::Value;
+
+    namespace
+    {
+        double Number(Value const& object, wchar_t const* name)
+        {
+            auto value = object.Find(name);
+            return value ? value->AsNumber().value_or(0) : 0;
+        }
+
+        std::wstring Name(std::wstring const& folder)
+        {
+            auto name = Chat::FileName(folder);
+            return name.empty() ? folder : name; // C:\ itself
+        }
+    }
+
+    Value Project::ToJson() const
+    {
+        auto value = Value::MakeObject();
+        value.Set(L"id", static_cast<double>(Id));
+        value.Set(L"folder", Folder);
+        value.Set(L"position", Position);
+        value.Set(L"closed", Closed);
+        value.Set(L"hidden", Hidden);
+        value.Set(L"gone", Gone);
+        value.Set(L"cpuLimit", CpuLimit);
+        value.Set(L"memoryLimit", MemoryLimit);
+        value.Set(L"fullSpeed", FullSpeed);
+        return value;
+    }
+
+    Project Project::FromJson(Value const& value)
+    {
+        return { static_cast<long long>(Number(value, L"id")), TextOf(value, L"folder"), static_cast<int>(Number(value, L"position")),
+                 IsSet(value, L"closed"), IsSet(value, L"hidden"), IsSet(value, L"gone"),
+                 static_cast<int>(Number(value, L"cpuLimit")), static_cast<int>(Number(value, L"memoryLimit")), IsSet(value, L"fullSpeed") };
+    }
+
+    Showing MainModel::StateOf(Value const& conversation)
+    {
+        auto state = TextOf(conversation, L"state");
+        if (state == L"waiting") return Showing::Waiting;
+        if (state == L"working") return Showing::Working;
+        if (state == L"queued") return Showing::Queued;
+        if (IsSet(conversation, L"failed")) return Showing::Failed;
+        if (state == L"background") return Showing::Background;
+        return Showing::Idle;
+    }
+
+    std::vector<MainModel::Sorted> MainModel::Sort(double now) const
+    {
+        std::vector<Sorted> all;
+        for (auto const& project : m_projects)
+        {
+            if (project.Hidden) continue;
+            Sorted sorted{ &project };
+            if (m_conversations)
+                for (auto const& each : *m_conversations)
+                    if (static_cast<long long>(Number(each, L"project")) == project.Id && !IsSet(each, L"hidden") && !TextOf(each, L"title").empty())
+                    {
+                        sorted.Conversations.push_back(&each);
+                        sorted.Latest = (std::max)(sorted.Latest, Number(each, L"used"));
+                    }
+            bool selected = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return TextOf(*c, L"id") == m_selected; });
+            bool busy = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return StateOf(*c) != Showing::Idle || IsSet(*c, L"pinned"); });
+            sorted.Old = !selected && !busy && !project.Position && now - sorted.Latest > Recent;
+            // Nothing to show, and nobody asked for it.
+            if (sorted.Conversations.empty() && !project.Position) continue;
+            // One just added is what the user is about to use.
+            if (sorted.Conversations.empty() && project.Position == Project::Kept) sorted.Latest = now;
+            std::stable_sort(sorted.Conversations.begin(), sorted.Conversations.end(), [](auto a, auto b)
+            {
+                auto order = [](Value const& c) { return StateOf(c) == Showing::Waiting ? 0 : IsSet(c, L"pinned") ? 1 : 2; };
+                if (order(*a) != order(*b)) return order(*a) < order(*b);
+                return Number(*a, L"used") > Number(*b, L"used");
+            });
+            all.push_back(std::move(sorted));
+        }
+        // Those the user has not placed come first: they are new.
+        std::stable_sort(all.begin(), all.end(), [](Sorted const& a, Sorted const& b)
+        {
+            auto place = [](Sorted const& each) { return (std::max)(each.Project->Position, 0); };
+            if (place(a) != place(b)) return place(a) < place(b);
+            return a.Latest > b.Latest;
+        });
+        return all;
+    }
+
+    std::vector<Row> MainModel::Rows(bool compact, double now, Chat::Say const& say, std::wstring const& language) const
+    {
+        std::vector<Row> rows;
+        auto make = [&](Value const& each, long long under, bool several)
+        {
+            Row row;
+            row.Id = TextOf(each, L"id");
+            row.Under = under;
+            row.Title = TextOf(each, L"title");
+            row.State = StateOf(each);
+            row.Pinned = IsSet(each, L"pinned");
+            row.Bold = IsSet(each, L"unread") && row.State != Showing::Working && row.State != Showing::Waiting && row.State != Showing::Queued;
+            auto doing = TextOf(each, L"doing");
+            switch (row.State)
+            {
+            case Showing::Waiting: row.Second = say(L"StateWaiting", {}); break;
+            case Showing::Working: row.Second = doing.empty() ? say(L"StateWorking", {}) : doing; break;
+            case Showing::Queued: row.Second = say(L"StateQueued", {}); break;
+            case Showing::Failed: row.Second = say(L"StateFailed", {}); break;
+            case Showing::Background: row.Second = say(L"StateBackground", {}); break;
+            case Showing::Idle:
+                row.Second = IsSet(each, L"elsewhere") ? say(L"StateElsewhere", {}) : Time::Ago(Number(each, L"used"), now, say, language);
+                break;
+            }
+            if (several) row.Labels.push_back(Agents::Of(TextOf(each, L"agent")).Short);
+            if (!TextOf(each, L"worktree").empty()) row.Labels.push_back(say(L"WorktreeLabel", {}));
+            if (!TextOf(each, L"phone").empty()) row.Labels.push_back(say(L"PhoneLabel", {}));
+            row.When = Time::Short(Number(each, L"used"), now, say);
+            row.Tip = row.Title + L"\n" + (row.Bold ? say(L"UnreadAnswer", {}) + L" \x00B7 " : L"") + row.Second + L"\n" + TextOf(each, L"folder");
+            row.Spoken = row.Title + L", " + (row.Bold ? say(L"SpokenUnread", {}) + L", " : L"") + row.Second;
+            for (auto const& label : row.Labels) row.Spoken += L", " + label;
+            return row;
+        };
+
+        auto sorted = Sort(now);
+        if (compact)
+        {
+            for (auto state : { Showing::Waiting, Showing::Working, Showing::Queued })
+                for (auto const& project : sorted)
+                    for (auto each : project.Conversations)
+                        if (StateOf(*each) == state) rows.push_back(make(*each, 0, false));
+            return rows;
+        }
+
+        bool old = false;
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            for (auto const& project : sorted)
+            {
+                if (project.Old != (pass == 1)) continue;
+                if (pass == 1 && !std::exchange(old, true))
+                {
+                    Row more;
+                    more.Is = Row::Kind::MoreProjects;
+                    more.Id = L"projects";
+                    more.Open = m_old;
+                    more.Title = more.Spoken = say(m_old ? L"FewerProjects" : L"MoreProjects", {});
+                    rows.push_back(more);
+                }
+                if (pass == 1 && !m_old) break;
+
+                Row row;
+                row.Is = Row::Kind::Project;
+                row.Id = std::to_wstring(project.Project->Id);
+                row.Title = Name(project.Project->Folder);
+                row.Tip = project.Project->Folder;
+                row.Open = !project.Project->Closed;
+                row.Gone = project.Project->Gone;
+                for (auto each : project.Conversations) row.Waiting += StateOf(*each) == Showing::Waiting;
+                if (row.Open) row.Waiting = 0;
+                row.Spoken = row.Title;
+                if (row.Gone) row.Spoken += L", " + say(L"ProjectGone", {});
+                if (auto takes = m_takes.find(project.Project->Id); takes != m_takes.end())
+                {
+                    row.Takes = takes->second;
+                    row.Spoken += L", " + row.Takes;
+                }
+                if (auto files = m_files.find(project.Project->Id); files != m_files.end() && files->second > 0)
+                {
+                    row.Files = say(files->second == 1 ? L"FilesOne" : L"FilesMany", { std::to_wstring(files->second) });
+                    row.Spoken += L", " + say(files->second == 1 ? L"ChangedOne" : L"ChangedMany", { std::to_wstring(files->second) });
+                }
+                if (row.Waiting) row.Spoken += L", " + say(row.Waiting == 1 ? L"NeedOne" : L"NeedMany", { std::to_wstring(row.Waiting) });
+                rows.push_back(row);
+                if (!row.Open) continue;
+
+                auto more = m_more.find(project.Project->Id);
+                bool several = std::any_of(project.Conversations.begin(), project.Conversations.end(),
+                                           [&](auto c) { return TextOf(*c, L"agent") != TextOf(*project.Conversations.front(), L"agent"); });
+                int most = First + (more == m_more.end() ? 0 : more->second), shown = 0, left = 0;
+                for (auto each : project.Conversations)
+                {
+                    bool always = TextOf(*each, L"id") == m_selected || StateOf(*each) <= Showing::Queued;
+                    if (shown < most || always)
+                    {
+                        rows.push_back(make(*each, project.Project->Id, several));
+                        rows.back().Gone = row.Gone;
+                        ++shown;
+                    }
+                    else ++left;
+                }
+                if (left)
+                {
+                    Row rest;
+                    rest.Is = Row::Kind::More;
+                    rest.Id = row.Id;
+                    rest.Under = project.Project->Id;
+                    rest.Title = rest.Spoken = say(L"MoreConversations", { std::to_wstring(left) });
+                    rows.push_back(rest);
+                }
+            }
+        }
+        return rows;
+    }
+
+    Json::Value MainModel::List(long long project, double now, Chat::Say const& say) const
+    {
+        std::vector<Json::Value const*> all;
+        if (m_conversations)
+            for (auto const& each : *m_conversations)
+                if (static_cast<long long>(Number(each, L"project")) == project && !IsSet(each, L"lost") && !TextOf(each, L"title").empty()) all.push_back(&each);
+        std::stable_sort(all.begin(), all.end(), [](auto a, auto b) { return Number(*a, L"used") > Number(*b, L"used"); });
+
+        auto groups = Json::Value::MakeArray();
+        for (bool hidden : { false, true })
+        {
+            auto rows = Json::Value::MakeArray();
+            for (auto each : all)
+            {
+                if (IsSet(*each, L"hidden") != hidden) continue;
+                auto id = TextOf(*each, L"id");
+                auto tools = Json::Value::MakeArray();
+                auto tool = [&](wchar_t const* sign, wchar_t const* text)
+                {
+                    auto one = Json::Value::MakeObject();
+                    one.Set(L"key", std::wstring(sign) + L" " + id);
+                    one.Set(L"sign", sign);
+                    one.Set(L"text", say(text, {}));
+                    tools.Append(one);
+                };
+                if (hidden) tool(L"show", L"ShowOnLeft");
+                else tool(L"hide", L"MenuHide");
+                tool(L"delete", L"DeleteYes");
+                auto row = Json::Value::MakeObject();
+                row.Set(L"key", id);
+                row.Set(L"title", TextOf(*each, L"title"));
+                row.Set(L"end", Time::Short(Number(*each, L"used"), now, say));
+                row.Set(L"goes", true);
+                row.Set(L"tools", tools);
+                rows.Append(row);
+            }
+            if (rows.Items().empty()) continue;
+            auto group = Json::Value::MakeObject();
+            if (hidden) group.Set(L"name", say(L"HiddenOnes", {}));
+            group.Set(L"rows", rows);
+            groups.Append(group);
+        }
+        return groups;
+    }
+
+    std::vector<long long> MainModel::Moved(long long project, long long before, double now) const
+    {
+        std::vector<long long> order;
+        for (auto const& each : Sort(now))
+            if (!each.Old && each.Project->Id != project) order.push_back(each.Project->Id);
+        auto at = std::find(order.begin(), order.end(), before);
+        order.insert(at, project);
+        return order;
+    }
+
+    std::optional<std::pair<long long, double>> MainModel::Landing(std::vector<Block> const& blocks, double y, long long dragged)
+    {
+        if (blocks.empty()) return std::nullopt;
+        size_t at = 0;
+        while (at < blocks.size() && y >= (blocks[at].Top + blocks[at].Bottom) / 2) ++at;
+        if ((at < blocks.size() && blocks[at].Id == dragged) || (at && blocks[at - 1].Id == dragged)) return std::nullopt;
+        if (at == blocks.size()) return std::pair{ 0ll, blocks.back().Bottom };
+        return std::pair{ blocks[at].Id, blocks[at].Top };
+    }
+
+    std::vector<long long> MainModel::Nudged(long long project, int by, double now) const
+    {
+        std::vector<long long> order;
+        for (auto const& each : Sort(now))
+            if (!each.Old) order.push_back(each.Project->Id);
+        auto at = std::find(order.begin(), order.end(), project);
+        if (at == order.end()) return order;
+        auto index = static_cast<int>(at - order.begin()), to = std::clamp(index + by, 0, static_cast<int>(order.size()) - 1);
+        order.erase(at);
+        order.insert(order.begin() + to, project);
+        return order;
+    }
+}

@@ -1,0 +1,10 @@
+namespace Agentur
+{
+    /// One chat: its heading, the conversation, and the box to write in
+    /// (DESIGN.md section 8). There will be up to four side by side (M4).
+    [default_interface]
+    runtimeclass ChatPanel : Microsoft.UI.Xaml.Controls.UserControl
+    {
+        ChatPanel();
+    }
+}

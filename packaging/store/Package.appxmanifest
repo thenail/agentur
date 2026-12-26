@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Microsoft Store package: the same files the installer and the zip take,
+  packed as an MSIX by build.ps1 -Store, which fills in $Version$ and
+  $Architecture$. See README.md beside this file.
+
+  Identity Name, Publisher and PublisherDisplayName must be exactly the values
+  Partner Center gives the app (Product management > Product identity). The
+  publisher's are the account's own, as for Kabelpost. The NAME IS A GUESS
+  until "Agentur" is reserved there: check it before the first upload.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap desktop rescap">
+
+  <Identity
+    Name="10870thenail.Agentur"
+    Publisher="CN=29C2969E-723A-4E87-9379-787C2F8BA50C"
+    Version="$Version$"
+    ProcessorArchitecture="$Architecture$" />
+
+  <Properties>
+    <DisplayName>Agentur</DisplayName>
+    <PublisherDisplayName>thenail</PublisherDisplayName>
+    <Logo>Images\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="da" />
+    <Resource Language="de" />
+    <Resource Language="es" />
+    <Resource Language="fi" />
+    <Resource Language="fr" />
+    <Resource Language="it" />
+    <Resource Language="ja" />
+    <Resource Language="ko" />
+    <Resource Language="nb" />
+    <Resource Language="nl" />
+    <Resource Language="pl" />
+    <Resource Language="pt-BR" />
+    <Resource Language="pt-PT" />
+    <Resource Language="ru" />
+    <Resource Language="sv" />
+    <Resource Language="tr" />
+    <Resource Language="zh-Hans" />
+    <Resource Language="zh-Hant" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Agentur" Executable="Agentur.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Agentur"
+        Description="Your coding agents, side by side."
+        BackgroundColor="transparent"
+        Square150x150Logo="Images\Square150x150Logo.png"
+        Square44x44Logo="Images\Square44x44Logo.png" />
+
+      <Extensions>
+        <!-- Start with Windows, in the tray (Native\Shell.cpp): off until it is
+             turned on in Settings. -->
+        <desktop:Extension Category="windows.startupTask" Executable="Agentur.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="Agentur" Enabled="false" DisplayName="Agentur" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- It runs the user's own agents, which are ordinary programs. Agentur
+         itself makes no network connections. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

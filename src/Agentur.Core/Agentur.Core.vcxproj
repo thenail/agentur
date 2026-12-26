@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Everything that is logic rather than UI or Windows plumbing: the settings
+  file, the agents' protocols, what the chat shows and how it is worded, and -
+  from M2 - the store and search. Plain C++ with no WinRT, so the tests can link it without a XAML
+  runtime.
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|ARM64">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{C2F04A68-1E9B-4D73-8B5A-90D7E3A1B642}</ProjectGuid>
+    <RootNamespace>AgenturCore</RootNamespace>
+    <RepoRoot>$(MSBuildThisFileDirectory)..\..\</RepoRoot>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' &gt;= '18.0'">v145</PlatformToolset>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' &lt; '18.0'">v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(RepoRoot)build\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(RepoRoot)build\obj\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <WarningLevel>Level4</WarningLevel>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>%(AdditionalOptions) /utf-8</AdditionalOptions>
+      <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(RepoRoot)third_party\sqlite;$(RepoRoot)third_party\md4c;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- FTS5 for search (M2); no extension loading; double-quoted strings are identifiers only. -->
+      <PreprocessorDefinitions>SQLITE_ENABLE_FTS5;SQLITE_DQS=0;SQLITE_OMIT_LOAD_EXTENSION;SQLITE_DEFAULT_WAL_SYNCHRONOUS=1;SQLITE_THREADSAFE=2;MD4C_USE_UTF16;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="Json.h" />
+    <ClInclude Include="Settings.h" />
+    <ClInclude Include="WindowsTheme.h" />
+    <ClInclude Include="Palette.h" />
+    <ClInclude Include="FlyoutPlacement.h" />
+    <ClInclude Include="Lines.h" />
+    <ClInclude Include="Programs.h" />
+    <ClInclude Include="Agents\Agent.h" />
+    <ClInclude Include="Agents\Message.h" />
+    <ClInclude Include="Agents\Turns.h" />
+    <ClInclude Include="Chat\Mentions.h" />
+    <ClInclude Include="Ui\Arrangement.h" />
+    <ClInclude Include="Ui\UsageRows.h" />
+    <ClInclude Include="Ui\Taskbar.h" />
+    <ClInclude Include="Shortcut.h" />
+    <ClInclude Include="Git\Git.h" />
+    <ClInclude Include="Git\View.h" />
+    <ClInclude Include="Chat\HandOver.h" />
+    <ClInclude Include="Chat\Progress.h" />
+    <ClInclude Include="Usage\Tokens.h" />
+    <ClInclude Include="Chat\Permissions.h" />
+    <ClInclude Include="Chat\Shorten.h" />
+    <ClInclude Include="Tasks\Backlog.h" />
+    <ClInclude Include="Tasks\Net.h" />
+    <ClInclude Include="Tasks\View.h" />
+    <ClInclude Include="Usage\Meter.h" />
+    <ClInclude Include="Agents\Session.h" />
+    <ClInclude Include="Agents\Acp\Listing.h" />
+    <ClInclude Include="Agents\Acp\Session.h" />
+    <ClInclude Include="Agents\Acp\Tools.h" />
+    <ClInclude Include="Chat\Form.h" />
+    <ClInclude Include="Agents\Claude\Control.h" />
+    <ClInclude Include="Agents\Claude\Session.h" />
+    <ClInclude Include="Agents\Claude\Transcript.h" />
+    <ClInclude Include="Chat\Context.h" />
+    <ClInclude Include="Chat\Item.h" />
+    <ClInclude Include="Chat\Runs.h" />
+    <ClInclude Include="Store\Query.h" />
+    <ClInclude Include="Store\Store.h" />
+    <ClInclude Include="Times.h" />
+    <ClInclude Include="Ui\MainModel.h" />
+    <ClInclude Include="Chat\Words.h" />
+    <ClInclude Include="Chat\Describe.h" />
+    <ClInclude Include="Render\Diff.h" />
+    <ClInclude Include="Render\Markdown.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Json.cpp" />
+    <ClCompile Include="Settings.cpp" />
+    <ClCompile Include="WindowsTheme.cpp" />
+    <ClCompile Include="Palette.cpp" />
+    <ClCompile Include="FlyoutPlacement.cpp" />
+    <ClCompile Include="Lines.cpp" />
+    <ClCompile Include="Programs.cpp" />
+    <ClCompile Include="Agents\Agent.cpp" />
+    <ClCompile Include="Agents\Message.cpp" />
+    <ClCompile Include="Agents\Turns.cpp" />
+    <ClCompile Include="Chat\Mentions.cpp" />
+    <ClCompile Include="Ui\Arrangement.cpp" />
+    <ClCompile Include="Ui\UsageRows.cpp" />
+    <ClCompile Include="Ui\Taskbar.cpp" />
+    <ClCompile Include="Git\Git.cpp" />
+    <ClCompile Include="Git\View.cpp" />
+    <ClCompile Include="Chat\HandOver.cpp" />
+    <ClCompile Include="Chat\Progress.cpp" />
+    <ClCompile Include="Usage\Tokens.cpp" />
+    <ClCompile Include="Chat\Permissions.cpp" />
+    <ClCompile Include="Chat\Shorten.cpp" />
+    <ClCompile Include="Tasks\Backlog.cpp" />
+    <ClCompile Include="Tasks\Net.cpp" />
+    <ClCompile Include="Tasks\View.cpp">
+      <!-- Git has a View.cpp too. -->
+      <ObjectFileName>$(IntDir)Tasks\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Shortcut.cpp" />
+    <ClCompile Include="Usage\Meter.cpp" />
+    <ClCompile Include="Agents\Session.cpp">
+      <ObjectFileName>$(IntDir)Agents\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Agents\Acp\Listing.cpp" />
+    <ClCompile Include="Agents\Acp\Session.cpp">
+      <ObjectFileName>$(IntDir)Acp\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Agents\Acp\Tools.cpp" />
+    <ClCompile Include="Chat\Form.cpp" />
+    <ClCompile Include="Agents\Claude\Control.cpp" />
+    <ClCompile Include="Agents\Claude\Session.cpp" />
+    <ClCompile Include="Agents\Claude\Transcript.cpp" />
+    <ClCompile Include="Chat\Context.cpp" />
+    <ClCompile Include="Chat\Item.cpp" />
+    <ClCompile Include="Chat\Runs.cpp" />
+    <ClCompile Include="Store\Query.cpp" />
+    <ClCompile Include="Store\Store.cpp" />
+    <ClCompile Include="Times.cpp" />
+    <ClCompile Include="Ui\MainModel.cpp" />
+    <ClCompile Include="Chat\Words.cpp" />
+    <ClCompile Include="Chat\Describe.cpp" />
+    <ClCompile Include="Render\Diff.cpp" />
+    <ClCompile Include="Render\Markdown.cpp" />
+    <!-- md4c, vendored (third_party\md4c): the Markdown parser. -->
+    <ClCompile Include="$(RepoRoot)third_party\md4c\md4c.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <CompileAs>CompileAsC</CompileAs>
+      <LanguageStandard_C>Default</LanguageStandard_C>
+    </ClCompile>
+    <!-- SQLite, vendored (third_party\sqlite): C, no precompiled header, its own warnings. -->
+    <ClCompile Include="$(RepoRoot)third_party\sqlite\sqlite3.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <CompileAs>CompileAsC</CompileAs>
+      <LanguageStandard_C>Default</LanguageStandard_C>
+      <Optimization>MaxSpeed</Optimization>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <SupportJustMyCode>false</SupportJustMyCode>
+    </ClCompile>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

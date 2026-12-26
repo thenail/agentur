@@ -1,0 +1,200 @@
+#include "pch.h"
+#include "MainWindow.xaml.h"
+#include "Link.h"
+#include "Strings.h"
+#include "Native/Credentials.h"
+
+#include <commdlg.h>
+#pragma comment(lib, "comdlg32.lib")
+
+// The agents in Settings (DESIGN.md section 12): what each has, and the one
+// thing that is missing, if any. And deleting what Agentur keeps.
+
+using namespace winrt;
+using namespace Microsoft::UI::Xaml;
+using namespace Microsoft::UI::Xaml::Controls;
+using ::Agentur::Core::Json::IsSet;
+using ::Agentur::Core::Json::TextOf;
+using ::Agentur::Core::Json::Value;
+namespace Agents = ::Agentur::Core::Agents;
+namespace Credentials = ::Agentur::Native::Credentials;
+namespace Link = ::Agentur::Link;
+namespace Strings = ::Agentur::Strings;
+
+namespace winrt::Agentur::implementation
+{
+    namespace
+    {
+        Microsoft::UI::Xaml::Style Look(wchar_t const* name) { return Application::Current().Resources().Lookup(box_value(name)).as<Microsoft::UI::Xaml::Style>(); }
+
+        std::wstring StateOf(Value const& agent)
+        {
+            auto state = TextOf(agent, L"state");
+            if (state == L"looking") return Strings::Get(L"AgentLooking");
+            if (state == L"missing") return Strings::Get(L"AgentMissing");
+            auto text = Strings::Format(L"AgentVersion", { TextOf(agent, L"version") });
+            auto add = [&](wchar_t const* key) { text += L" \x00B7 " + Strings::Get(key); };
+            if (auto key = TextOf(agent, L"key"); key == L"own") add(L"AgentOwnKey");
+            else if (key == L"windows") add(L"AgentWindowsKey");
+            else if (agent.Find(L"signedIn")) add(IsSet(agent, L"signedIn") ? L"AgentSignedIn" : L"AgentSignedOut");
+            return text;
+        }
+    }
+
+    void MainWindow::FillAgents()
+    {
+        // Only when it differs: a button would lose the focus.
+        auto all = Value::MakeArray();
+        for (auto const& each : m_services->Agents) all.Append(each);
+        if (auto now = ::Agentur::Core::Json::WriteCompact(all); std::exchange(m_agentsDrawn, now) == now) return;
+        AgentList().Children().Clear();
+        for (auto const& each : m_services->Agents)
+        {
+            auto const& agent = Agents::Of(TextOf(each, L"id"));
+            auto state = TextOf(each, L"state"), key = TextOf(each, L"key");
+            bool there = state == L"there", missing = state == L"missing";
+
+            Grid row;
+            row.ColumnSpacing(16);
+            ColumnDefinition wide, narrow;
+            narrow.Width(GridLengthHelper::Auto());
+            row.ColumnDefinitions().Append(wide);
+            row.ColumnDefinitions().Append(narrow);
+            StackPanel words;
+            TextBlock name;
+            name.Text(agent.Names.Agent);
+            TextBlock about;
+            about.Text(StateOf(each));
+            about.TextWrapping(TextWrapping::Wrap);
+            about.Style(Look(L"SecondaryCaption"));
+            words.Children().Append(name);
+            words.Children().Append(about);
+            row.Children().Append(words);
+
+            auto button = [&](wchar_t const* text, std::function<void()> work)
+            {
+                Button made;
+                made.Content(box_value(Strings::Get(text)));
+                // All of them look alike to who cannot see the row.
+                Automation::AutomationProperties::SetName(made, Strings::Get(text) + L", " + agent.Names.Agent);
+                made.VerticalAlignment(VerticalAlignment::Center);
+                made.Click([work = std::move(work)](auto&&, auto&&) { work(); });
+                Grid::SetColumn(made, 1);
+                row.Children().Append(made);
+            };
+            auto link = [&](wchar_t const* text, std::function<void()> work)
+            {
+                HyperlinkButton made;
+                made.Content(box_value(Strings::Get(text)));
+                Automation::AutomationProperties::SetName(made, Strings::Get(text) + L", " + agent.Names.Agent);
+                made.Margin(Thickness{ -11, 2, 0, 0 });
+                made.Click([work = std::move(work)](auto&&, auto&&) { work(); });
+                words.Children().Append(made);
+            };
+            auto ask = [this, id = agent.Id](wchar_t const* what) { return [this, id, what] { Ask(Link::Type::SetUpAgent, { { L"agent", id }, { L"what", what } }); }; };
+            if (missing)
+            {
+                button(L"AgentInstall", ask(L"install"));
+                link(L"AgentChoose", [this, id = agent.Id] { ChooseProgram(id); });
+            }
+            // One that cannot say whether it is signed in can always be asked to.
+            else if (there && key.empty() && !IsSet(each, L"signedIn")) button(L"AgentSignIn", ask(L"signIn"));
+            if (there && !agent.KeyVariable.empty())
+            {
+                if (key == L"own") link(L"KeyRemove", [this, id = agent.Id, ask]
+                {
+                    Credentials::Remove(id);
+                    ask(L"key")();
+                });
+                else link(L"KeyUse", [this, id = agent.Id] { KeyAsync(id); });
+            }
+            AgentList().Children().Append(row);
+        }
+    }
+
+    void MainWindow::ChooseProgram(std::wstring const& id)
+    {
+        auto const& agent = Agents::Of(id);
+        wchar_t path[1024]{};
+        auto filter = agent.Program + L'\0' + agent.Program + L'\0' + L'\0';
+        OPENFILENAMEW dialog{ sizeof(dialog) };
+        dialog.hwndOwner = Microsoft::UI::GetWindowFromWindowId(AppWindow().Id());
+        dialog.lpstrFilter = filter.c_str();
+        dialog.lpstrFile = path;
+        dialog.nMaxFile = ARRAYSIZE(path);
+        dialog.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
+        if (!GetOpenFileNameW(&dialog)) return;
+        m_services->Settings.Programs[id] = path;
+        m_services->SaveSettings();
+        Ask(Link::Type::LookAtAgents);
+    }
+
+    fire_and_forget MainWindow::KeyAsync(std::wstring id)
+    {
+        if (m_asking) co_return;
+        m_asking = true;
+        auto strong = get_strong();
+        TextBlock about;
+        about.Text(Strings::Format(L"KeyText", { Agents::Of(id).Names.Agent }));
+        about.TextWrapping(TextWrapping::Wrap);
+        PasswordBox key;
+        key.Header(box_value(Strings::Get(L"KeyHeader")));
+        InfoBar problem;
+        problem.Severity(InfoBarSeverity::Error);
+        problem.IsClosable(false);
+        problem.Message(Strings::Get(L"KeyFailed"));
+        StackPanel all;
+        all.Spacing(16);
+        all.Children().Append(about);
+        all.Children().Append(key);
+        all.Children().Append(problem);
+        ContentDialog dialog;
+        dialog.XamlRoot(Root().XamlRoot());
+        dialog.RequestedTheme(Root().ActualTheme());
+        dialog.Title(box_value(Strings::Get(L"KeyTitle")));
+        dialog.Content(all);
+        dialog.PrimaryButtonText(Strings::Get(L"KeySave"));
+        dialog.CloseButtonText(Strings::Get(L"Cancel"));
+        dialog.DefaultButton(ContentDialogButton::Primary);
+        dialog.IsPrimaryButtonEnabled(false);
+        // Copied from a page, it often has a space or a line ending with it.
+        auto written = [key]
+        {
+            std::wstring text(key.Password());
+            std::erase_if(text, [](wchar_t c) { return iswspace(c) != 0; });
+            return text;
+        };
+        key.PasswordChanged([dialog, written](auto&&, auto&&) { dialog.IsPrimaryButtonEnabled(!written().empty()); });
+        dialog.PrimaryButtonClick([this, written, problem, id](auto&&, ContentDialogButtonClickEventArgs const& e)
+        {
+            // It goes to Windows from here, and not through a message.
+            if (Credentials::Save(id, written())) return Ask(Link::Type::SetUpAgent, { { L"agent", id }, { L"what", L"key" } });
+            problem.IsOpen(true);
+            e.Cancel(true);
+        });
+        co_await dialog.ShowAsync();
+        key.Password(L"");
+        m_asking = false;
+    }
+
+    fire_and_forget MainWindow::OnDeleteStored(IInspectable const&, RoutedEventArgs const&)
+    {
+        if (m_asking || !m_services) co_return;
+        m_asking = true;
+        auto strong = get_strong();
+        TextBlock about;
+        about.Text(Strings::Get(L"DeleteText"));
+        about.TextWrapping(TextWrapping::Wrap);
+        ContentDialog dialog;
+        dialog.XamlRoot(Root().XamlRoot());
+        dialog.RequestedTheme(Root().ActualTheme());
+        dialog.Title(box_value(Strings::Get(L"DeleteTitle")));
+        dialog.Content(about);
+        dialog.PrimaryButtonText(Strings::Get(L"DeleteYes"));
+        dialog.CloseButtonText(Strings::Get(L"Cancel"));
+        dialog.DefaultButton(ContentDialogButton::Close);
+        auto chosen = co_await dialog.ShowAsync();
+        m_asking = false;
+        if (chosen == ContentDialogResult::Primary) Ask(Link::Type::DeleteStored);
+    }
+}

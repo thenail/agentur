@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Agentur.ChatPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid x:Name="Root" AllowDrop="True" DragOver="OnDraggedOver" Drop="OnDropped" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <!-- As tall as the page above while the chat is empty, so that the
+                 message box is in the middle -->
+            <RowDefinition x:Name="Below" Height="0" />
+        </Grid.RowDefinitions>
+
+        <!-- Only with several side by side: a line that tells them apart -->
+        <Grid x:Name="Heading" Padding="24,4,8,4" ColumnSpacing="12" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="TitleText" Style="{StaticResource ChatTitle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center"
+                       AutomationProperties.HeadingLevel="Level1" />
+            <Button x:Name="CloseButton" Grid.Column="1" Style="{StaticResource SubtleButton}" Width="32" Height="32" Click="OnClose">
+                <FontIcon Glyph="&#xE8BB;" FontSize="10" Style="{StaticResource SecondaryIcon}" />
+            </Button>
+        </Grid>
+
+        <InfoBar x:Name="Problem" Grid.Row="1" Severity="Warning" IsClosable="False" Margin="24,8,24,8" />
+
+        <WebView2 x:Name="Page" Grid.Row="2" />
+
+        <StackPanel x:Name="Greeting" Grid.Row="2" VerticalAlignment="Bottom" Margin="24,0,24,20" Spacing="4" Visibility="Collapsed" IsHitTestVisible="False">
+            <TextBlock x:Name="GreetingText" Style="{StaticResource Welcome}" TextAlignment="Center" TextWrapping="Wrap"
+                       AutomationProperties.HeadingLevel="Level1" />
+        </StackPanel>
+
+        <!-- Another agent works where this one would -->
+        <InfoBar x:Name="Suggestion" Grid.Row="1" Severity="Informational" Margin="24,8,24,8" CloseButtonClick="OnSuggestionClosed">
+            <InfoBar.ActionButton>
+                <Button x:Name="SuggestionButton" Click="OnSuggestionTaken" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+
+        <!-- Said, and waiting for their turn -->
+        <StackPanel x:Name="Waits" Grid.Row="3" Margin="24,0,24,8" MaxWidth="812" Spacing="4" Visibility="Collapsed">
+            <TextBlock x:Name="WaitsText" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" Margin="4,0,4,0" />
+        </StackPanel>
+
+        <Border x:Name="Box" Grid.Row="4" Margin="24,0,24,12" MaxWidth="812" CornerRadius="16" BorderThickness="1"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ScrollViewer x:Name="AttachedArea" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled" Visibility="Collapsed">
+                    <StackPanel x:Name="Attached" Orientation="Horizontal" Spacing="8" Padding="12,12,12,2" />
+                </ScrollViewer>
+                <TextBox x:Name="Composer" Grid.Row="1" x:Uid="ComposerBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="220" MinHeight="44"
+                         BorderThickness="0" Padding="14,13,14,6" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         TextChanged="OnTextChanged" SelectionChanged="OnCaretMoved" LostFocus="OnComposerLeft" PreviewKeyDown="OnComposerKey">
+                    <TextBox.Resources>
+                        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
+                        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                    </TextBox.Resources>
+                </TextBox>
+                <Grid Grid.Row="2" Padding="8,0,8,8" ColumnSpacing="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="AttachButton" Width="32" Height="32" Padding="0" Background="Transparent" BorderBrush="Transparent" Click="OnAttach">
+                        <ImageIcon Width="18" Height="18">
+                            <ImageIcon.Source>
+                                <SvgImageSource UriSource="ms-appx:///Chat/icons/attach.svg" RasterizePixelWidth="60" RasterizePixelHeight="60" />
+                            </ImageIcon.Source>
+                        </ImageIcon>
+                    </Button>
+                    <!-- Only until the first message: a conversation stays where it is -->
+                    <StackPanel x:Name="StartButtons" Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                        <DropDownButton x:Name="AgentButton" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed">
+                            <DropDownButton.Flyout>
+                                <MenuFlyout x:Name="AgentMenu" Placement="Top" />
+                            </DropDownButton.Flyout>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ImageIcon Width="16" Height="16">
+                                    <ImageIcon.Source>
+                                        <SvgImageSource UriSource="ms-appx:///Chat/icons/agent.svg" RasterizePixelWidth="60" RasterizePixelHeight="60" />
+                                    </ImageIcon.Source>
+                                </ImageIcon>
+                                <TextBlock x:Name="AgentText" />
+                            </StackPanel>
+                        </DropDownButton>
+                    </StackPanel>
+                    <!-- What the agent asks about -->
+                    <DropDownButton x:Name="ModeButton" Grid.Column="2" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed">
+                        <DropDownButton.Flyout>
+                            <Flyout x:Name="ModeMenu" Placement="TopEdgeAlignedLeft">
+                                <Flyout.FlyoutPresenterStyle>
+                                    <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+                                        <Setter Property="Padding" Value="0,8,0,4" />
+                                        <Setter Property="MaxWidth" Value="420" />
+                                    </Style>
+                                </Flyout.FlyoutPresenterStyle>
+                                <StackPanel Width="380">
+                                    <Grid Margin="16,4,16,6">
+                                        <TextBlock x:Name="ModeTitle" x:Uid="ModeHeading" Style="{StaticResource SecondaryCaption}" />
+                                        <TextBlock x:Uid="ModeSwitchText" HorizontalAlignment="Right" Style="{StaticResource SecondaryCaption}" />
+                                    </Grid>
+                                    <ListView x:Name="ModeList" SelectionMode="Single" IsItemClickEnabled="True" ItemClick="OnModeClicked"
+                                              AutomationProperties.LabeledBy="{x:Bind ModeTitle}">
+                                        <ListView.Resources>
+                                            <x:Boolean x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>
+                                        </ListView.Resources>
+                                        <ListView.ItemContainerStyle>
+                                            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                <Setter Property="Padding" Value="12,8,12,8" />
+                                            </Style>
+                                        </ListView.ItemContainerStyle>
+                                    </ListView>
+                                </StackPanel>
+                            </Flyout>
+                        </DropDownButton.Flyout>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ImageIcon x:Name="ModeIcon" Width="16" Height="16" />
+                            <TextBlock x:Name="ModeText" />
+                        </StackPanel>
+                    </DropDownButton>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                        <!-- All that the models have written in the conversation -->
+                        <Button x:Name="TokensButton" Style="{StaticResource SubtleButton}" Width="Auto" MinWidth="32" Height="Auto" MinHeight="32" Padding="8,0,8,0" Click="OnTokens" Visibility="Collapsed">
+                            <TextBlock x:Name="TokensText" Style="{StaticResource SecondaryCaption}" />
+                        </Button>
+                        <!-- Minutes until the service forgets the conversation; faded when it has -->
+                        <StackPanel x:Name="CacheLeft" Orientation="Horizontal" Spacing="6" Padding="8,0,8,0" Background="Transparent" Visibility="Collapsed">
+                            <ImageIcon x:Name="CacheIcon" Width="16" Height="16">
+                                <ImageIcon.Source>
+                                    <SvgImageSource UriSource="ms-appx:///Chat/icons/background.svg" RasterizePixelWidth="60" RasterizePixelHeight="60" />
+                                </ImageIcon.Source>
+                            </ImageIcon>
+                            <TextBlock x:Name="CacheMinutes" Style="{StaticResource SecondaryCaption}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+                    <DropDownButton x:Name="ModelButton" Grid.Column="4" Background="Transparent" BorderBrush="Transparent">
+                        <DropDownButton.Flyout>
+                            <MenuFlyout x:Name="ModelMenu" Placement="Top" />
+                        </DropDownButton.Flyout>
+                        <TextBlock x:Name="ModelText" TextTrimming="CharacterEllipsis" />
+                    </DropDownButton>
+                    <!-- How much of the model's context the conversation takes up -->
+                    <Button x:Name="ContextButton" Grid.Column="5" Width="32" Height="32" Padding="0" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed">
+                        <Button.Flyout>
+                            <Flyout Placement="Top">
+                                <Grid Width="280" RowSpacing="4" ColumnSpacing="12">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Uid="ContextHeading" Style="{StaticResource StrongText}" />
+                                    <TextBlock x:Name="ContextPercent" Grid.Column="1" />
+                                    <TextBlock x:Name="ContextAmount" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource SecondaryText}" />
+                                    <TextBlock x:Name="ContextUntilText" x:Uid="ContextUntilText" Grid.Row="2" Margin="0,8,0,0" />
+                                    <TextBlock x:Name="ContextUntil" Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" />
+                                    <TextBlock x:Uid="ContextFullText" Grid.Row="3" Grid.ColumnSpan="2" TextWrapping="Wrap" Style="{StaticResource SecondaryCaption}" />
+                                </Grid>
+                            </Flyout>
+                        </Button.Flyout>
+                        <ProgressRing x:Name="ContextRing" IsIndeterminate="False" Width="16" Height="16" MinWidth="16" MinHeight="16"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" Background="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                    </Button>
+                    <Button x:Name="SendButton" Grid.Column="6" Width="36" Height="32" Padding="0" Background="Transparent" BorderBrush="Transparent" Click="OnSend">
+                        <Button.Resources>
+                            <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                            <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                        </Button.Resources>
+                    </Button>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- Commands after "/" and files after "@". The focus stays in the message box -->
+        <Popup x:Name="Suggest" PlacementTarget="{x:Bind Box}" DesiredPlacement="TopEdgeAlignedLeft">
+            <Border x:Name="SuggestBox" Margin="0,0,0,6" CornerRadius="8" BorderThickness="1" Padding="0,4,0,4"
+                    Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" BorderBrush="{ThemeResource SurfaceStrokeColorFlyoutBrush}">
+                <ListView x:Name="SuggestList" MaxHeight="280" SelectionMode="Single" IsItemClickEnabled="True" ItemClick="OnSuggestionClicked" AllowFocusOnInteraction="False" IsTabStop="False">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                            <Setter Property="AllowFocusOnInteraction" Value="False" />
+                            <Setter Property="IsTabStop" Value="False" />
+                            <Setter Property="MinHeight" Value="34" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection />
+                    </ListView.ItemContainerTransitions>
+                </ListView>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

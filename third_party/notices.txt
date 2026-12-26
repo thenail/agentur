@@ -1,0 +1,4 @@
+Agentur is made with the work of others. These are their notices and licenses.
+
+The themes Midnight and Daylight: Colors based on Primer by GitHub. Not affiliated with or endorsed by GitHub.
+SQLite, which keeps the conversations, is in the public domain.

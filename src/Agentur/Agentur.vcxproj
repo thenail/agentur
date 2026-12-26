@@ -1,0 +1,383 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Based on Visual Studio's "WinUI Blank App (C++/WinRT)" template, changed to
+  run UNPACKAGED (a plain .exe, no MSIX), as Kabelpost does: the same build
+  goes into the zip, the installer and - packed by build.ps1 - the Store.
+-->
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <PackagesDir>$(MSBuildThisFileDirectory)..\..\packages\</PackagesDir>
+  </PropertyGroup>
+  <Import Project="$(PackagesDir)Microsoft.Windows.CppWinRT.3.0.260818.1\build\native\Microsoft.Windows.CppWinRT.props" Condition="Exists('$(PackagesDir)Microsoft.Windows.CppWinRT.3.0.260818.1\build\native\Microsoft.Windows.CppWinRT.props')" />
+  <Import Project="$(PackagesDir)Microsoft.Windows.SDK.BuildTools.10.0.28000.2705\build\Microsoft.Windows.SDK.BuildTools.props" Condition="Exists('$(PackagesDir)Microsoft.Windows.SDK.BuildTools.10.0.28000.2705\build\Microsoft.Windows.SDK.BuildTools.props')" />
+  <Import Project="$(PackagesDir)Microsoft.Windows.SDK.BuildTools.MSIX.1.7.251221100\build\Microsoft.Windows.SDK.BuildTools.MSIX.props" Condition="Exists('$(PackagesDir)Microsoft.Windows.SDK.BuildTools.MSIX.1.7.251221100\build\Microsoft.Windows.SDK.BuildTools.MSIX.props')" />
+  <Import Project="$(PackagesDir)Microsoft.WindowsAppSDK.Base.2.0.4\build\native\Microsoft.WindowsAppSDK.Base.props" Condition="Exists('$(PackagesDir)Microsoft.WindowsAppSDK.Base.2.0.4\build\native\Microsoft.WindowsAppSDK.Base.props')" />
+  <Import Project="$(PackagesDir)Microsoft.WindowsAppSDK.Foundation.2.3.12\build\native\Microsoft.WindowsAppSDK.Foundation.props" Condition="Exists('$(PackagesDir)Microsoft.WindowsAppSDK.Foundation.2.3.12\build\native\Microsoft.WindowsAppSDK.Foundation.props')" />
+  <Import Project="$(PackagesDir)Microsoft.WindowsAppSDK.InteractiveExperiences.2.1.9\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props" Condition="Exists('$(PackagesDir)Microsoft.WindowsAppSDK.InteractiveExperiences.2.1.9\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props')" />
+  <Import Project="$(PackagesDir)Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.props" Condition="Exists('$(PackagesDir)Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.props')" />
+  <PropertyGroup Label="Globals">
+    <CppWinRTOptimized>true</CppWinRTOptimized>
+    <CppWinRTRootNamespaceAutoMerge>true</CppWinRTRootNamespaceAutoMerge>
+    <MinimalCoreWin>true</MinimalCoreWin>
+    <ProjectGuid>{7B1D9E34-52A6-4F0C-9A3B-61C8D2E7F405}</ProjectGuid>
+    <ProjectName>Agentur</ProjectName>
+    <RootNamespace>Agentur</RootNamespace>
+    <TargetName>$(RootNamespace)</TargetName>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <MinimumVisualStudioVersion>16.0</MinimumVisualStudioVersion>
+    <AppContainerApplication>false</AppContainerApplication>
+    <AppxPackage>false</AppxPackage>
+    <ApplicationType>Windows Store</ApplicationType>
+    <ApplicationTypeRevision>10.0</ApplicationTypeRevision>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <!-- Windows 10 1809. -->
+    <WindowsTargetPlatformMinVersion>10.0.17763.0</WindowsTargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <WinUISDKReferences>false</WinUISDKReferences>
+    <!-- A plain .exe rather than an MSIX package. -->
+    <WindowsPackageType>None</WindowsPackageType>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|ARM64">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' &gt;= '18.0'">v145</PlatformToolset>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' &lt; '18.0'">v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <DesktopCompatible>true</DesktopCompatible>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <LinkIncremental>true</LinkIncremental>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <!-- Beside the other projects' output, in a folder of its own: a WinUI
+         app ships a folder of runtime files, not one exe. -->
+    <OutDir>$(MSBuildThisFileDirectory)..\..\build\$(Platform)\$(Configuration)\Agentur\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)..\..\build\obj\Agentur\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <WarningLevel>Level4</WarningLevel>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>%(AdditionalOptions) /bigobj /utf-8</AdditionalOptions>
+      <!-- Main.cpp decides between the tray host and the XAML UI, and
+           starts XAML itself for the UI. -->
+      <PreprocessorDefinitions>DISABLE_XAML_GENERATED_MAIN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\Agentur.Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>d2d1.lib;dwrite.lib;oleaut32.lib;ole32.lib;dwmapi.lib;shell32.lib;shcore.lib;gdi32.lib;user32.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <Manifest Include="app.manifest" />
+  </ItemGroup>
+  <!--
+    Translations, one folder per language, generated from Strings\strings.csv
+    by tools\strings.ps1. Windows picks from the user's display-language
+    list; en-US is the fallback (DefaultLanguage above).
+  -->
+  <ItemGroup>
+    <PRIResource Include="Strings\en-US\Resources.resw" />
+    <PRIResource Include="Strings\sv\Resources.resw" />
+    <PRIResource Include="Strings\de\Resources.resw" />
+    <PRIResource Include="Strings\fr\Resources.resw" />
+    <PRIResource Include="Strings\es\Resources.resw" />
+    <PRIResource Include="Strings\it\Resources.resw" />
+    <PRIResource Include="Strings\nl\Resources.resw" />
+    <PRIResource Include="Strings\da\Resources.resw" />
+    <PRIResource Include="Strings\nb\Resources.resw" />
+    <PRIResource Include="Strings\fi\Resources.resw" />
+    <PRIResource Include="Strings\pl\Resources.resw" />
+    <PRIResource Include="Strings\pt-BR\Resources.resw" />
+    <PRIResource Include="Strings\pt-PT\Resources.resw" />
+    <PRIResource Include="Strings\tr\Resources.resw" />
+    <PRIResource Include="Strings\ja\Resources.resw" />
+    <PRIResource Include="Strings\ko\Resources.resw" />
+    <PRIResource Include="Strings\ru\Resources.resw" />
+    <PRIResource Include="Strings\zh-Hans\Resources.resw" />
+    <PRIResource Include="Strings\zh-Hant\Resources.resw" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Agentur.rc" />
+    <ClInclude Include="AppIcon.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="CommandLine.h" />
+    <ClInclude Include="Event.h" />
+    <ClInclude Include="ChatProbe.h" />
+    <ClInclude Include="Conversations.h" />
+    <ClInclude Include="Host.h" />
+    <ClInclude Include="Icons.h" />
+    <ClInclude Include="Library.h" />
+    <ClInclude Include="Repositories.h" />
+    <ClInclude Include="WebPage.h" />
+    <ClInclude Include="Look.h" />
+    <ClInclude Include="Backdrop.h" />
+    <ClInclude Include="Worktrees.h" />
+    <ClInclude Include="Native\Git.h" />
+    <ClInclude Include="Native\Credentials.h" />
+    <ClInclude Include="ChangesPanel.xaml.h">
+      <DependentUpon>ChangesPanel.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Resources.h" />
+    <ClInclude Include="Native\Job.h" />
+    <ClInclude Include="Native\Gauge.h" />
+    <ClInclude Include="Link.h" />
+    <ClInclude Include="Probes.h" />
+    <ClInclude Include="Services.h" />
+    <ClInclude Include="Strings.h" />
+    <ClInclude Include="Trace.h" />
+    <ClInclude Include="TrayIcon.h" />
+    <ClInclude Include="Native\ChildProcess.h" />
+    <ClInclude Include="Native\Crash.h" />
+    <ClInclude Include="Native\Editor.h" />
+    <ClInclude Include="Native\Files.h" />
+    <ClInclude Include="Native\Pictures.h" />
+    <ClInclude Include="Native\Shell.h" />
+    <ClInclude Include="Native\TextScale.h" />
+    <ClInclude Include="Native\Tools.h" />
+    <ClInclude Include="App.xaml.h">
+      <DependentUpon>App.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="ChatPanel.xaml.h">
+      <DependentUpon>ChatPanel.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="ListPage.xaml.h">
+      <DependentUpon>ListPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Phone.h" />
+    <ClInclude Include="QuickWindow.xaml.h">
+      <DependentUpon>QuickWindow.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="MainWindow.xaml.h">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml" />
+    <Page Include="ChangesPanel.xaml" />
+    <Page Include="ChatPanel.xaml" />
+    <Page Include="ListPage.xaml" />
+    <Page Include="MainWindow.xaml" />
+    <Page Include="QuickWindow.xaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="ChatProbe.cpp" />
+    <ClCompile Include="Conversations.cpp" />
+    <ClCompile Include="Host.cpp" />
+    <ClCompile Include="Icons.cpp" />
+    <ClCompile Include="Library.cpp" />
+    <ClCompile Include="Conversations.Git.cpp" />
+    <ClCompile Include="Conversations.Agents.cpp" />
+    <ClCompile Include="MainWindow.Agents.cpp" />
+    <ClCompile Include="Native\Credentials.cpp" />
+    <ClCompile Include="MainWindow.Git.cpp" />
+    <ClCompile Include="MainWindow.Lists.cpp" />
+    <ClCompile Include="ListPage.xaml.cpp">
+      <DependentUpon>ListPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Repositories.cpp" />
+    <ClCompile Include="WebPage.cpp" />
+    <ClCompile Include="Look.cpp" />
+    <ClCompile Include="Backdrop.cpp" />
+    <ClCompile Include="Worktrees.cpp" />
+    <ClCompile Include="Native\Git.cpp" />
+    <ClCompile Include="ChangesPanel.xaml.cpp">
+      <DependentUpon>ChangesPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Resources.cpp" />
+    <ClCompile Include="MainWindow.Use.cpp" />
+    <ClCompile Include="Native\Job.cpp" />
+    <ClCompile Include="Native\Gauge.cpp" />
+    <ClCompile Include="Link.cpp" />
+    <ClCompile Include="Main.cpp" />
+    <ClCompile Include="Probes.cpp" />
+    <ClCompile Include="Strings.cpp" />
+    <ClCompile Include="TrayIcon.cpp" />
+    <ClCompile Include="Native\ChildProcess.cpp" />
+    <ClCompile Include="Native\Crash.cpp" />
+    <ClCompile Include="Native\Editor.cpp" />
+    <ClCompile Include="Native\Files.cpp" />
+    <ClCompile Include="Native\Pictures.cpp" />
+    <ClCompile Include="Native\Shell.cpp" />
+    <ClCompile Include="Native\Toasts.cpp" />
+    <ClCompile Include="Panel\PanelAccess.cpp" />
+    <ClCompile Include="Panel\PanelProbe.cpp" />
+    <ClCompile Include="Panel\PanelView.cpp" />
+    <ClCompile Include="Panel\PanelWindow.cpp" />
+    <ClCompile Include="Phone.cpp" />
+    <ClCompile Include="Native\Tools.cpp" />
+    <ClCompile Include="App.xaml.cpp">
+      <DependentUpon>App.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="ChatPanel.xaml.cpp">
+      <DependentUpon>ChatPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="MainWindow.xaml.cpp">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="QuickWindow.xaml.cpp">
+      <DependentUpon>QuickWindow.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <Midl Include="ChangesPanel.idl">
+      <SubType>Code</SubType>
+      <DependentUpon>ChangesPanel.xaml</DependentUpon>
+    </Midl>
+    <Midl Include="ChatPanel.idl">
+      <SubType>Code</SubType>
+      <DependentUpon>ChatPanel.xaml</DependentUpon>
+    </Midl>
+    <Midl Include="QuickWindow.idl">
+      <SubType>Code</SubType>
+      <DependentUpon>QuickWindow.xaml</DependentUpon>
+    </Midl>
+    <Midl Include="ListPage.idl">
+      <SubType>Code</SubType>
+      <DependentUpon>ListPage.xaml</DependentUpon>
+    </Midl>
+    <Midl Include="MainWindow.idl">
+      <SubType>Code</SubType>
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Midl>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+    <!-- The chat page, served to the web view from beside the exe. -->
+    <CopyFileToFolders Include="Chat\chat.html;Chat\chat.css;Chat\chat.js;Chat\blocks.js;Chat\git.html;Chat\git.css;Chat\git.js;Chat\list.html;Chat\list.css;Chat\list.js;..\..\third_party\highlight\highlight.min.js;..\..\third_party\highlight\powershell.min.js;..\..\third_party\highlight\dos.min.js">
+      <DestinationFolders>$(OutDir)Chat</DestinationFolders>
+    </CopyFileToFolders>
+    <!-- Both the page's and the window's. -->
+    <CopyFileToFolders Include="..\..\third_party\fluent-icons\icons\*.svg">
+      <DestinationFolders>$(OutDir)Chat\icons</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\third_party\fluent-icons\LICENSE">
+      <DestinationFolders>$(OutDir)licenses\FluentIcons</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\third_party\highlight\LICENSE">
+      <DestinationFolders>$(OutDir)licenses\highlight.js</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\third_party\md4c\LICENSE.md">
+      <DestinationFolders>$(OutDir)licenses\md4c</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\third_party\primer\LICENSE">
+      <DestinationFolders>$(OutDir)licenses\Primer</DestinationFolders>
+    </CopyFileToFolders>
+    <!--
+      Licence notices, shipped with the binaries as the licences require:
+      ours for the Fluent UI gear, and each bundled package's own,
+      copied from the package itself so they cannot drift from its version.
+    -->
+    <CopyFileToFolders Include="$(PackagesDir)Microsoft.WindowsAppSDK.WinUI.2.3.9\license.txt;$(PackagesDir)Microsoft.WindowsAppSDK.WinUI.2.3.9\NOTICE.txt">
+      <DestinationFolders>$(OutDir)licenses\WindowsAppSDK</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="$(PackagesDir)Microsoft.Web.WebView2.1.0.3719.77\LICENSE.txt;$(PackagesDir)Microsoft.Web.WebView2.1.0.3719.77\NOTICE.txt">
+      <DestinationFolders>$(OutDir)licenses\WebView2</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="$(PackagesDir)Microsoft.Windows.CppWinRT.3.0.260818.1\LICENSE">
+      <DestinationFolders>$(OutDir)licenses\CppWinRT</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="$(PackagesDir)Microsoft.Windows.ImplementationLibrary.1.0.260126.7\LICENSE;$(PackagesDir)Microsoft.Windows.ImplementationLibrary.1.0.260126.7\ThirdPartyNotices.txt">
+      <DestinationFolders>$(OutDir)licenses\WIL</DestinationFolders>
+    </CopyFileToFolders>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Agentur.Core\Agentur.Core.vcxproj">
+      <Project>{C2F04A68-1E9B-4D73-8B5A-90D7E3A1B642}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <!-- All of them again in one file, which About in Settings opens. -->
+  <ItemGroup>
+    <Notice Include="..\..\third_party\notices.txt" />
+    <Notice Include="..\..\third_party\primer\LICENSE" Title="Primer: the colors of the themes Midnight and Daylight" />
+    <Notice Include="..\..\third_party\fluent-icons\LICENSE" Title="Fluent UI System Icons" />
+    <Notice Include="..\..\third_party\highlight\LICENSE" Title="highlight.js" />
+    <Notice Include="..\..\third_party\md4c\LICENSE.md" Title="md4c" />
+    <Notice Include="$(PackagesDir)Microsoft.WindowsAppSDK.WinUI.2.3.9\license.txt" Title="Windows App SDK" />
+    <Notice Include="$(PackagesDir)Microsoft.WindowsAppSDK.WinUI.2.3.9\NOTICE.txt" Title="Windows App SDK: notices for WinUI" />
+    <Notice Include="$(PackagesDir)Microsoft.WindowsAppSDK.Base.2.0.4\NOTICE.txt" Title="Windows App SDK: notices for its base" />
+    <Notice Include="$(PackagesDir)Microsoft.Web.WebView2.1.0.3719.77\LICENSE.txt" Title="WebView2" />
+    <Notice Include="$(PackagesDir)Microsoft.Web.WebView2.1.0.3719.77\NOTICE.txt" Title="WebView2: notices" />
+    <Notice Include="$(PackagesDir)Microsoft.Windows.CppWinRT.3.0.260818.1\LICENSE" Title="C++/WinRT" />
+    <Notice Include="$(PackagesDir)Microsoft.Windows.ImplementationLibrary.1.0.260126.7\LICENSE" Title="Windows Implementation Library" />
+    <Notice Include="$(PackagesDir)Microsoft.Windows.ImplementationLibrary.1.0.260126.7\ThirdPartyNotices.txt" Title="Windows Implementation Library: notices" />
+  </ItemGroup>
+  <Target Name="ThirdPartyNotices" AfterTargets="Build" Inputs="@(Notice);$(MSBuildProjectFullPath)" Outputs="$(OutDir)licenses\ThirdPartyNotices.txt">
+    <ItemGroup>
+      <Notice Condition="'%(Notice.Title)' != ''">
+        <Head>%0D%0A%0D%0A================================================================%0D%0A%(Notice.Title)%0D%0A================================================================%0D%0A%0D%0A</Head>
+      </Notice>
+      <!-- Escaped: a semicolon would begin another line. -->
+      <NoticeLine Include="all">
+        <Text>%(Notice.Head)$([MSBuild]::Escape($([System.IO.File]::ReadAllText('%(Notice.FullPath)'))))</Text>
+      </NoticeLine>
+    </ItemGroup>
+    <WriteLinesToFile File="$(OutDir)licenses\ThirdPartyNotices.txt" Lines="@(NoticeLine->'%(Text)')" Overwrite="true" Encoding="utf-8" />
+  </Target>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="$(PackagesDir)Microsoft.Web.WebView2.1.0.3719.77\build\native\Microsoft.Web.WebView2.targets" Condition="Exists('$(PackagesDir)Microsoft.Web.WebView2.1.0.3719.77\build\native\Microsoft.Web.WebView2.targets')" />
+    <Import Project="$(PackagesDir)Microsoft.Windows.CppWinRT.3.0.260818.1\build\native\Microsoft.Windows.CppWinRT.targets" Condition="Exists('$(PackagesDir)Microsoft.Windows.CppWinRT.3.0.260818.1\build\native\Microsoft.Windows.CppWinRT.targets')" />
+    <Import Project="$(PackagesDir)Microsoft.Windows.ImplementationLibrary.1.0.260126.7\build\native\Microsoft.Windows.ImplementationLibrary.targets" Condition="Exists('$(PackagesDir)Microsoft.Windows.ImplementationLibrary.1.0.260126.7\build\native\Microsoft.Windows.ImplementationLibrary.targets')" />
+    <Import Project="$(PackagesDir)Microsoft.Windows.SDK.BuildTools.10.0.28000.2705\build\Microsoft.Windows.SDK.BuildTools.targets" Condition="Exists('$(PackagesDir)Microsoft.Windows.SDK.BuildTools.10.0.28000.2705\build\Microsoft.Windows.SDK.BuildTools.targets')" />
+    <Import Project="$(PackagesDir)Microsoft.Windows.SDK.BuildTools.MSIX.1.7.251221100\build\Microsoft.Windows.SDK.BuildTools.MSIX.targets" Condition="Exists('$(PackagesDir)Microsoft.Windows.SDK.BuildTools.MSIX.1.7.251221100\build\Microsoft.Windows.SDK.BuildTools.MSIX.targets')" />
+    <Import Project="$(PackagesDir)Microsoft.WindowsAppSDK.Base.2.0.4\build\native\Microsoft.WindowsAppSDK.Base.targets" Condition="Exists('$(PackagesDir)Microsoft.WindowsAppSDK.Base.2.0.4\build\native\Microsoft.WindowsAppSDK.Base.targets')" />
+    <Import Project="$(PackagesDir)Microsoft.WindowsAppSDK.Foundation.2.3.12\build\native\Microsoft.WindowsAppSDK.Foundation.targets" Condition="Exists('$(PackagesDir)Microsoft.WindowsAppSDK.Foundation.2.3.12\build\native\Microsoft.WindowsAppSDK.Foundation.targets')" />
+    <Import Project="$(PackagesDir)Microsoft.WindowsAppSDK.InteractiveExperiences.2.1.9\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets" Condition="Exists('$(PackagesDir)Microsoft.WindowsAppSDK.InteractiveExperiences.2.1.9\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets')" />
+    <Import Project="$(PackagesDir)Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.targets" Condition="Exists('$(PackagesDir)Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.targets')" />
+  </ImportGroup>
+</Project>

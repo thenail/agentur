@@ -1,0 +1,73 @@
+#pragma once
+
+#include <optional>
+#include <string>
+#include <vector>
+#include "Agents/Session.h"
+#include "Json.h"
+
+/// Claude Code's control messages. They are typed in Anthropic's Agent SDK
+/// (sdk.d.ts) but not documented, and may change: everything that knows their
+/// form is in this file (DESIGN.md section 6).
+namespace Agentur::Core::Agents::Claude::Control
+{
+    /// The arguments Claude Code is started with, to speak JSON both ways.
+    /// The permission mode ("manual", "acceptEdits", ...) is always given:
+    /// left out, Claude Code takes the user's own default for its terminal,
+    /// which can be to ask about nothing. An empty one becomes "manual".
+    /// model and effort may be empty, for the user's own; resume is the id of a
+    /// conversation to go on with, or empty; fork leaves that one as it is and
+    /// goes on in a copy.
+    std::vector<std::wstring> Arguments(std::wstring_view permissionMode, std::wstring_view model = {},
+                                        std::wstring_view resume = {}, std::wstring_view effort = {}, bool fork = false);
+
+    /// Set for the process: without it, version 2.1.337 leaves out the task
+    /// list when it is not run in a terminal.
+    inline constexpr wchar_t TaskListVariable[] = L"CLAUDE_CODE_ENABLE_TODO_TOOLS";
+
+    /// From what `claude auth status` writes. Nothing else in it is read: it
+    /// has the user's address too.
+    std::optional<bool> SignedIn(std::string_view answer);
+
+    /// A request of ours: { subtype, ... }.
+    std::string Request(std::wstring_view requestId, Json::Value request);
+
+    /// Changes the effort of a running process; empty is the model's own.
+    /// Tested with 2.1.337: it holds at once, without a restart.
+    Json::Value SetEffort(std::wstring_view level);
+
+    /// The level in use, from the answer to a get_settings request. Nothing
+    /// else in it is read: it holds all of the user's settings.
+    std::wstring EffortIn(Json::Value const& settings);
+
+    /// The answer to a request of Claude Code's.
+    std::string Reply(std::wstring_view requestId, Json::Value response);
+    std::string ReplyError(std::wstring_view requestId, std::wstring_view error);
+
+    /// What the user wrote.
+    std::string UserMessage(Message const& message);
+
+    /// The first line sent; answered with what the session can do. Says too
+    /// that background tasks can be stopped one by one here, so that stopping
+    /// a turn leaves them running.
+    std::string Initialize(std::wstring_view requestId);
+
+    using Agents::Model;
+
+    struct Session
+    {
+        std::wstring Version;
+        std::wstring PermissionMode;
+        std::vector<Model> Models;
+        std::vector<Chat::Command> Commands;
+        /// Whether Remote Control can be turned on (section 6).
+        bool RemoteAvailable{ false };
+    };
+
+    /// Its slash commands, less those that are only its own.
+    std::vector<Chat::Command> CommandsIn(Json::Value const& holder);
+
+    /// The answer to Initialize, or nothing when the line is something else
+    /// or the answer is an error.
+    std::optional<Session> ParseInitialized(std::string_view line, std::wstring_view requestId);
+}

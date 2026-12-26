@@ -1,0 +1,321 @@
+#include "Test.h"
+#include "Recording.h"
+#include "Agents/Claude/Session.h"
+#include <algorithm>
+#include <memory>
+
+using namespace Agentur::Core;
+using Chat::Item;
+using Chat::Kind;
+using Chat::State;
+using Json::TextOf;
+using Json::Value;
+using Session = Agents::Claude::Session;
+
+namespace
+{
+    struct Played
+    {
+        std::vector<std::string> Sent;
+        std::unique_ptr<Agents::Session> Of = std::make_unique<Session>([this](std::string const& line) { Sent.push_back(line); return true; },
+                                                               [] { return 1000.0; });
+
+        std::vector<Item> All(Kind kind, std::wstring const& name = {}) const
+        {
+            std::vector<Item> found;
+            for (auto const& item : Of->Items())
+                if (item.Kind == kind && !item.Removed && (name.empty() || item.Name == name)) found.push_back(item);
+            return found;
+        }
+        void Say(std::string const& line) { Of->Receive(line); }
+        Value Last() const { return *Json::Parse(Json::FromUtf8(Sent.back())); }
+    };
+
+    std::unique_ptr<Played> Play(std::wstring const& name)
+    {
+        auto played = std::make_unique<Played>();
+        if (name.find(L'/') != std::wstring::npos)
+            played->Of = Recording::SessionFor(name, [raw = played.get()](std::string const& line) { raw->Sent.push_back(line); return true; });
+        Recording::Play(Recording::Load(name), *played->Of, played->Sent);
+        return played;
+    }
+
+    /// A session past its handshake, with one turn running.
+    std::unique_ptr<Played> Working()
+    {
+        auto played = std::make_unique<Played>();
+        played->Of->Start();
+        auto id = Json::ToUtf8(TextOf(played->Last(), L"request_id"));
+        played->Say(R"({"type":"control_response","response":{"subtype":"success","request_id":")" + id + R"(","response":{"models":[],"commands":[]}}})");
+        played->Of->Say(L"go");
+        return played;
+    }
+
+    Value Choice(wchar_t const* choice)
+    {
+        auto answer = Value::MakeObject();
+        answer.Set(L"choice", choice);
+        return answer;
+    }
+}
+
+TEST(Session_EveryRecordingEndsQuiet)
+{
+    for (auto const& name : Recording::Names())
+    {
+        auto played = Play(name);
+        CHECK(played->Of->Ready());
+        CHECK(!played->Of->Working());
+        CHECK(!played->Of->Waiting());
+        CHECK(!played->Of->HasTasks());
+        CHECK(!played->Of->Id().empty());
+        for (auto const& item : played->Of->Items()) CHECK(item.State != State::Running && item.State != State::Open);
+        // Nothing in them is of a kind the session does not know.
+        CHECK(played->All(Kind::Notice, L"other").empty());
+        CHECK_EQ(size_t(name == L"copilot/error"), played->All(Kind::Notice, L"failed").size());
+    }
+}
+
+TEST(Session_Work)
+{
+    auto played = Play(L"work");
+    CHECK_EQ(size_t(1), played->All(Kind::User).size());
+    CHECK_EQ(size_t(1), played->All(Kind::Activity, L"Edit").size());
+    auto commands = played->All(Kind::Activity, L"Bash");
+    CHECK_EQ(size_t(2), commands.size());
+    CHECK(commands[0].State == State::Done && commands[1].State == State::Failed);
+    CHECK_EQ(size_t(3), played->All(Kind::Request).size());
+    // Streamed answers and the whole ones after them are the same item.
+    std::vector<std::wstring> texts;
+    for (auto const& answer : played->All(Kind::Answer))
+    {
+        CHECK(std::find(texts.begin(), texts.end(), answer.Text) == texts.end());
+        texts.push_back(answer.Text);
+    }
+    CHECK(texts.back().starts_with(L"## "));
+}
+
+TEST(Session_StoppingIsNotFailing)
+{
+    auto played = Play(L"stop");
+    CHECK_EQ(size_t(1), played->All(Kind::Notice, L"stopped").size());
+    CHECK_EQ(size_t(1), played->All(Kind::Notice).size());
+    CHECK_EQ(std::wstring(L"hello"), played->All(Kind::Answer).back().Text);
+}
+
+TEST(Session_BackgroundTaskAndSubAgent)
+{
+    auto played = Play(L"background");
+    auto tasks = played->All(Kind::Task);
+    CHECK_EQ(size_t(1), tasks.size());
+    CHECK(tasks[0].State == State::Done);
+    auto agent = played->All(Kind::Activity, L"Agent");
+    CHECK_EQ(size_t(1), agent.size());
+    int inside = 0;
+    for (auto const& item : played->Of->Items()) inside += item.Parent == agent[0].Id;
+    CHECK(inside >= 1);
+}
+
+TEST(Session_ContinuingByItselfSaysWhy)
+{
+    auto played = Play(L"background");
+    auto notices = played->All(Kind::Notice, L"continued");
+    CHECK_EQ(size_t(1), notices.size());
+    CHECK_EQ(std::wstring(L"Print six ticks with one-second pauses"), TextOf(notices[0].Input, L"task"));
+    CHECK(Play(L"work")->All(Kind::Notice, L"continued").empty());
+}
+
+namespace
+{
+    int Count(Played const& played, std::string_view what)
+    {
+        return static_cast<int>(std::count_if(played.Sent.begin(), played.Sent.end(), [&](auto const& s) { return s.find(what) != std::string::npos; }));
+    }
+    std::string Ready(Played const& played)
+    {
+        auto id = Json::ToUtf8(TextOf(played.Last(), L"request_id"));
+        return R"({"type":"control_response","response":{"subtype":"success","request_id":")" + id +
+               R"(","response":{"commands":[],"models":[{"value":"a","supportsEffort":true,"supportedEffortLevels":["low","high"]},{"value":"b"}]}}})";
+    }
+}
+
+TEST(Session_WhatIsChosenWhileStartingIsSent)
+{
+    Played played;
+    played.Of->Start();
+    auto ready = Ready(played);
+    played.Of->SetModel(L"a");
+    played.Of->SetEffort(L"high");
+    played.Of->SetMode(L"plan");
+    played.Of->Say(L"go");
+    CHECK_EQ(size_t(1), played.Sent.size());
+    played.Say(ready);
+    CHECK_EQ(1, Count(played, "\"set_model\""));
+    CHECK_EQ(1, Count(played, "\"effortLevel\":\"high\""));
+    CHECK_EQ(1, Count(played, "\"set_permission_mode\""));
+    // And before the message they are for.
+    CHECK_EQ(std::wstring(L"user"), TextOf(played.Last(), L"type"));
+}
+
+TEST(Session_TheModeIsWhatTheAgentSaysItIs)
+{
+    Played played;
+    played.Of->Start();
+    played.Say(Ready(played));
+    auto modes = played.Of->Modes();
+    CHECK(std::find(modes.begin(), modes.end(), Agents::Mode{ L"bypassPermissions", {} }) != modes.end());
+    auto answer = [&](std::wstring const& id, std::string const& rest)
+    { played.Say(R"({"type":"control_response","response":{"request_id":")" + Json::ToUtf8(id) + R"(",)" + rest + "}}"); };
+
+    // At once, also while it works.
+    played.Of->Say(L"go");
+    played.Of->SetMode(L"acceptEdits");
+    CHECK_EQ(1, Count(played, "\"set_permission_mode\""));
+    auto first = TextOf(played.Last(), L"request_id");
+    played.Of->SetMode(L"plan");
+    auto second = TextOf(played.Last(), L"request_id");
+    // The answer to the first does not undo the second.
+    answer(first, R"("subtype":"success","response":{"mode":"acceptEdits"})");
+    played.Say(R"({"type":"system","subtype":"status","permissionMode":"acceptEdits"})");
+    CHECK_EQ(std::wstring(L"plan"), played.Of->Mode());
+    // Refused: it is as it was.
+    answer(second, R"("subtype":"error","error":"not here")");
+    CHECK_EQ(std::wstring(L"acceptEdits"), played.Of->Mode());
+    played.Say(R"({"type":"system","subtype":"status","permissionMode":"default"})");
+    CHECK_EQ(std::wstring(L"default"), played.Of->Mode());
+}
+
+TEST(Session_ModelAndEffortWaitForTheTurn)
+{
+    Played played;
+    played.Of->Start();
+    played.Say(Ready(played));
+    played.Of->SetModel(L"a");
+    played.Of->SetEffort(L"high");
+    CHECK_EQ(1, Count(played, "\"effortLevel\":\"high\""));
+    played.Of->Say(L"go");
+    // b has no levels.
+    played.Of->SetModel(L"b");
+    CHECK_EQ(1, Count(played, "\"set_model\""));
+    CHECK(played.Of->Effort().empty());
+    played.Say(R"({"type":"result","subtype":"success","result":"ok"})");
+    CHECK_EQ(2, Count(played, "\"set_model\""));
+    CHECK_EQ(1, Count(played, "\"effortLevel\":null"));
+}
+
+TEST(Session_LostWorkIsNamed)
+{
+    auto played = Working();
+    played->Say(R"({"type":"system","subtype":"task_started","task_id":"t","description":"Dev server","is_backgrounded":true})");
+    played->Say(R"({"type":"result","subtype":"success","result":"ok"})");
+    CHECK(played->Of->HasWork());
+    played->Of->Ended({});
+    CHECK(!played->Of->HasWork());
+    auto lost = played->All(Kind::Notice, L"lost");
+    CHECK_EQ(size_t(1), lost.size());
+    CHECK_EQ(std::wstring(L"Ended together with Claude Code: Dev server"), TextOf(Chat::Describe(lost[0], Recording::English()), L"line"));
+}
+
+TEST(Session_TaskListIsOneItem)
+{
+    auto played = Play(L"tasks");
+    auto lists = played->All(Kind::Todo);
+    CHECK_EQ(size_t(1), lists.size());
+    CHECK_EQ(size_t(3), lists[0].Input.Items().size());
+    CHECK_EQ(std::wstring(L"Read the notes"), TextOf(lists[0].Input.Items()[0], L"content"));
+    CHECK(played->All(Kind::Activity).empty());
+}
+
+TEST(Session_TaskListOfTheOtherKind)
+{
+    // TaskCreate and TaskUpdate: in the SDK's types, not offered by the
+    // version recorded.
+    auto played = Working();
+    played->Say(R"({"type":"assistant","message":{"id":"m","content":[{"type":"tool_use","id":"t1","name":"TaskCreate","input":{"subject":"One","description":"d"}}]}})");
+    played->Say(R"({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]},"tool_use_result":{"task":{"id":"7","subject":"One"}}})");
+    played->Say(R"({"type":"assistant","message":{"id":"m","content":[{"type":"tool_use","id":"t2","name":"TaskUpdate","input":{"taskId":"7","status":"completed"}}]}})");
+    auto lists = played->All(Kind::Todo);
+    CHECK_EQ(size_t(1), lists.size());
+    CHECK_EQ(std::wstring(L"completed"), TextOf(lists[0].Input.Items()[0], L"status"));
+}
+
+TEST(Session_SaysNothingBeforeItIsReady)
+{
+    Played played;
+    played.Of->Start();
+    played.Of->Say(L"early");
+    CHECK_EQ(size_t(1), played.Sent.size());
+    auto id = Json::ToUtf8(TextOf(played.Last(), L"request_id"));
+    played.Say(R"({"type":"control_response","response":{"subtype":"success","request_id":")" + id + R"(","response":{}}})");
+    CHECK_EQ(std::string(R"({"type":"user","message":{"role":"user","content":"early"}})"), played.Sent.back());
+}
+
+TEST(Session_AlwaysSendsBackWhatWasSuggested)
+{
+    auto played = Working();
+    played->Say(R"({"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Bash","tool_use_id":"t","input":{"command":"ls"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"ls"}],"behavior":"allow","destination":"localSettings"}]}})");
+    CHECK(played->Of->Waiting());
+    CHECK(!played->Of->Answer(L"request:q", Choice(L"whatever")));
+    CHECK(played->Of->Waiting());
+    CHECK(played->Of->Answer(L"request:q", Choice(L"always")));
+    auto response = *played->Last().Find(L"response")->Find(L"response");
+    CHECK_EQ(std::wstring(L"allow"), TextOf(response, L"behavior"));
+    CHECK_EQ(std::wstring(L"ls"), TextOf(*response.Find(L"updatedInput"), L"command"));
+    CHECK_EQ(size_t(1), response.Find(L"updatedPermissions")->Items().size());
+    // Once.
+    CHECK(!played->Of->Answer(L"request:q", Choice(L"allow")));
+}
+
+TEST(Session_WithdrawnRequestCannotBeAnswered)
+{
+    auto played = Working();
+    played->Say(R"({"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Bash","tool_use_id":"t","input":{"command":"ls"}}})");
+    played->Say(R"({"type":"control_cancel_request","request_id":"q"})");
+    auto sent = played->Sent.size();
+    CHECK(!played->Of->Answer(L"request:q", Choice(L"allow")));
+    CHECK_EQ(sent, played->Sent.size());
+    CHECK(played->All(Kind::Request)[0].State == State::Withdrawn);
+}
+
+TEST(Session_QuestionsNeedEveryAnswer)
+{
+    auto played = Working();
+    played->Say(R"({"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","tool_use_id":"t","input":{"questions":[{"question":"A?","header":"A","options":[{"label":"x"},{"label":"y"}],"multiSelect":true},{"question":"B?","header":"B","options":[{"label":"z"}]}]}}})");
+    CHECK(!played->Of->Answer(L"request:q", *Json::Parse(LR"({"answers":[{"chosen":["x"]}]})")));
+    CHECK(!played->Of->Answer(L"request:q", *Json::Parse(LR"({"answers":[{"chosen":["x"]},{"chosen":[],"other":""}]})")));
+    CHECK(played->Of->Answer(L"request:q", *Json::Parse(LR"({"answers":[{"chosen":["x","y"]},{"chosen":[],"other":"mine"}]})")));
+    auto answers = *played->Last().Find(L"response")->Find(L"response")->Find(L"updatedInput")->Find(L"answers");
+    CHECK_EQ(std::wstring(L"x, y"), TextOf(answers, L"A?"));
+    CHECK_EQ(std::wstring(L"mine"), TextOf(answers, L"B?"));
+}
+
+TEST(Session_EndingInTheMiddle)
+{
+    auto played = Working();
+    played->Say(R"({"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"Bash","tool_use_id":"t","input":{"command":"ls"}}})");
+    played->Of->Ended(L"out of memory");
+    CHECK(!played->Of->Working() && !played->Of->Waiting() && !played->Of->Ready());
+    CHECK_EQ(size_t(1), played->All(Kind::Notice, L"ended").size());
+}
+
+TEST(Session_BrokenLinesDoNoHarm)
+{
+    auto played = Working();
+    for (auto line : { "", "not json", "[]", "{}", R"({"type":5})", R"({"type":"assistant"})", R"({"type":"assistant","message":{"content":"x"}})",
+                       R"({"type":"stream_event","event":{"type":"content_block_delta","index":-4,"delta":{"type":"text_delta","text":"x"}}})",
+                       R"({"type":"stream_event","event":{"type":"content_block_start","index":2000000000,"content_block":{"type":"text"}}})",
+                       R"({"type":"user","message":{"content":[{"type":"tool_result"}]}})", R"({"type":"control_request"})",
+                       R"({"type":"control_response"})", R"({"type":"system","subtype":"task_updated"})" })
+        played->Say(line);
+    CHECK(played->Of->Working());
+}
+
+TEST(Session_ItemsSurviveTheLink)
+{
+    for (auto const& name : Recording::Names())
+    {
+        auto played = Play(name);
+        for (auto const& item : played->Of->Items())
+            CHECK_EQ(Json::WriteCompact(item.ToJson()), Json::WriteCompact(Item::FromJson(item.ToJson()).ToJson()));
+    }
+}

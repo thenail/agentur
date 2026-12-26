@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Agentur.ListPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <!-- Where Settings has its own -->
+        <TextBlock x:Name="TitleText" Style="{StaticResource PageTitle}" Margin="36,12,36,8" />
+        <WebView2 x:Name="Page" Grid.Row="1" />
+    </Grid>
+</UserControl>

@@ -1,0 +1,457 @@
+#include "pch.h"
+#include "ChangesPanel.xaml.h"
+#if __has_include("ChangesPanel.g.cpp")
+#include "ChangesPanel.g.cpp"
+#endif
+#include <winrt/Microsoft.Web.WebView2.Core.h>
+#include "Git/View.h"
+#include "Link.h"
+#include "Strings.h"
+#include "Native/TextScale.h"
+#include "Times.h"
+#include "Trace.h"
+#include "WebPage.h"
+#include "Native/Editor.h"
+
+using namespace winrt;
+using namespace Microsoft::UI::Xaml;
+using namespace Microsoft::UI::Xaml::Controls;
+namespace Core = ::Agentur::Core;
+namespace Link = ::Agentur::Link;
+namespace Strings = ::Agentur::Strings;
+using Core::Json::TextOf;
+using ::Agentur::Repositories;
+
+namespace winrt::Agentur::implementation
+{
+    namespace
+    {
+        constexpr wchar_t const* PageTexts[]{ L"PageShowAll", L"GitOpenFile", L"GitStaged", L"Close", L"PageSideBySide" };
+
+        Core::Chat::Say Say()
+        {
+            return [](wchar_t const* key, std::initializer_list<std::wstring_view> values) { return Strings::Format(key, values); };
+        }
+
+        Core::Git::File const* FileIn(std::vector<Core::Git::File> const& files, std::wstring const& path)
+        {
+            auto there = std::find_if(files.begin(), files.end(), [&](auto const& each) { return each.Path == path; });
+            return there == files.end() ? nullptr : &*there;
+        }
+    }
+
+    void ChangesPanel::InitializeComponent()
+    {
+        ChangesPanelT::InitializeComponent();
+        ActualThemeChanged([this](auto&&, auto&&) { ::Agentur::WebPage::Paint(Page(), ActualTheme() == ElementTheme::Dark); });
+        KeyDown([this](auto&&, Input::KeyRoutedEventArgs const& e)
+        {
+            if (e.Key() != Windows::System::VirtualKey::Escape || !Close) return;
+            e.Handled(true);
+            Close();
+        });
+        auto name = [](FrameworkElement const& element, wchar_t const* key)
+        {
+            ToolTipService::SetToolTip(element, box_value(Strings::Get(key)));
+            Automation::AutomationProperties::SetName(element, Strings::Get(key));
+        };
+        name(CloseButton(), L"CloseChanges");
+        name(RefreshButton(), L"Refresh");
+        auto queue = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+        m_soon = queue.CreateTimer();
+        m_soon.Interval(std::chrono::seconds(1));
+        m_soon.IsRepeating(false);
+        m_soon.Tick([this](auto&&, auto&&) { m_editsKnown = m_sinceKnown = false; Fetch(); });
+        // For what is changed by something else than an agent.
+        m_rounds = queue.CreateTimer();
+        m_rounds.Interval(std::chrono::seconds(10));
+        m_rounds.Tick([this](auto&&, auto&&)
+        {
+            if (m_services->Settings.Trusts(m_folder)) m_services->Git->Look(m_folder, Repositories::Why::Step);
+        });
+        // White until it has been drawn, otherwise.
+        ::Agentur::WebPage::Paint(Page(), ActualTheme() == ElementTheme::Dark);
+        StartPage();
+    }
+
+    fire_and_forget ChangesPanel::StartPage()
+    {
+        auto strong = get_strong();
+        using namespace Microsoft::Web::WebView2::Core;
+        if (!co_await ::Agentur::WebPage::StartAsync(Page(), [this] { return m_services && m_heard.empty(); })) co_return;
+        auto core = Page().CoreWebView2();
+        core.WebMessageReceived([weak = get_weak()](CoreWebView2 const&, CoreWebView2WebMessageReceivedEventArgs const& args)
+        {
+            auto self = weak.get();
+            if (self && std::wstring_view(args.Source()).starts_with(::Agentur::WebPage::Origin)) self->OnPageMessage(std::wstring(args.WebMessageAsJson()));
+        });
+        core.ContextMenuRequested([](CoreWebView2 const&, CoreWebView2ContextMenuRequestedEventArgs const& args)
+        {
+            auto items = args.MenuItems();
+            for (uint32_t i = items.Size(); i-- > 0;)
+                if (auto name = items.GetAt(i).Name(); name != L"copy" && name != L"selectAll") items.RemoveAt(i);
+            if (!items.Size()) args.Handled(true);
+        });
+        core.ProcessFailed([weak = get_weak()](CoreWebView2 const& sender, CoreWebView2ProcessFailedEventArgs const& args)
+        {
+            ::Agentur::Trace::Log(L"changes: the page failed (" + std::to_wstring(static_cast<int>(args.ProcessFailedKind())) + L")");
+            if (args.ProcessFailedKind() != CoreWebView2ProcessFailedKind::RenderProcessExited) return;
+            if (auto self = weak.get()) self->m_pageReady = false;
+            sender.Reload();
+        });
+        ::Agentur::WebPage::Paint(Page(), ActualTheme() == ElementTheme::Dark);
+        core.Navigate(std::wstring(::Agentur::WebPage::Origin) + L"git.html");
+    }
+
+    void ChangesPanel::Use(::Agentur::Services* services)
+    {
+        m_services = services;
+        m_heard = { m_services->Git->Changed.Add([this](std::wstring const& folder)
+                    {
+                        if (folder != m_folder) return;
+                        m_sinceKnown = false;
+                        Fetch();
+                        Draw();
+                    }),
+                    m_services->EditsArrived.Add([this](Value const& message) { OnEdits(message); }),
+                    m_services->ConversationChanged.Add([this](std::wstring const& id, bool)
+                    {
+                        auto status = id == m_conversation ? Status() : nullptr;
+                        if (!status) return;
+                        auto did = TextOf(*status, L"state") + L"\n" + TextOf(*status, L"doing");
+                        if (std::exchange(m_did, did) != did) m_soon.Start();
+                    }) };
+    }
+
+    void ChangesPanel::Leave()
+    {
+        m_soon.Stop();
+        m_rounds.Stop();
+        m_services->Git->Changed.Remove(m_heard[0]);
+        m_services->EditsArrived.Remove(m_heard[1]);
+        m_services->ConversationChanged.Remove(m_heard[2]);
+        m_heard.clear();
+        m_services->Git->SetDetailed({});
+        m_pageReady = false;
+        Page().Close();
+        Close = nullptr;
+        Cover = nullptr;
+        Key = nullptr;
+    }
+
+    Core::Json::Value const* ChangesPanel::Status() const
+    {
+        for (auto const& conversation : m_services->Conversations)
+            if (!m_conversation.empty() && TextOf(conversation, L"id") == m_conversation) return &conversation;
+        return nullptr;
+    }
+
+    std::wstring ChangesPanel::Base() const
+    {
+        auto status = Status();
+        return status && InGit() ? TextOf(*status, L"base") : std::wstring();
+    }
+
+    bool ChangesPanel::InGit() const
+    {
+        auto repository = m_services->Git->Of(m_folder);
+        return repository && repository->Git;
+    }
+
+    void ChangesPanel::Show(std::wstring const& folder, std::wstring const& conversation, std::wstring const& project)
+    {
+        bool same = folder == m_folder && conversation == m_conversation;
+        m_project = project;
+        if (!same)
+        {
+            if (folder != m_folder)
+            {
+                m_commits.clear();
+                m_inCommit.clear();
+                m_commitsKnown = false;
+            }
+            m_folder = folder;
+            m_conversation = conversation;
+            m_since.clear();
+            m_edits.clear();
+            m_sinceKnown = m_editsKnown = false;
+            if (conversation.empty() && m_tab == L"conversation") m_tab = L"now";
+        }
+        if (m_services->Settings.Trusts(m_folder))
+        {
+            m_services->Git->SetDetailed(m_folder);
+            m_services->Git->Look(m_folder, Repositories::Why::Now);
+        }
+        m_rounds.Start();
+        Fetch();
+        Draw();
+    }
+
+    void ChangesPanel::OnRefresh(IInspectable const&, RoutedEventArgs const&) { m_services->Git->Look(m_folder, Repositories::Why::Asked); }
+
+    void ChangesPanel::Choose(std::wstring const& tab)
+    {
+        m_tab = tab;
+        Fetch();
+        Draw();
+    }
+
+    void ChangesPanel::Fetch()
+    {
+        auto repository = m_services->Git->Of(m_folder);
+        auto key = ViewKey();
+        auto weak = get_weak();
+        bool conversation = m_tab == L"conversation" || (repository && !repository->Git);
+        if (conversation && !m_conversation.empty())
+        {
+            if (auto base = Base(); !base.empty())
+            {
+                if (std::exchange(m_sinceKnown, true)) return;
+                m_services->Git->Since(m_folder, base, [weak, key](std::vector<File> const& files)
+                {
+                    auto self = weak.get();
+                    if (!self || self->m_heard.empty() || self->ViewKey() != key) return;
+                    self->m_since = files;
+                    self->Draw();
+                });
+            }
+            else if (!std::exchange(m_editsKnown, true))
+            {
+                auto message = Link::Make(Link::Type::Edits);
+                message.Set(L"id", m_conversation);
+                m_services->Send(message);
+            }
+        }
+        else if (m_tab == L"commits" && repository && repository->Git)
+        {
+            auto now = std::pair{ repository->Now.Commit, repository->Now.Ahead };
+            if (m_commitsKnown && m_commitsOf == now) return;
+            m_commitsKnown = true;
+            m_commitsOf = now;
+            m_services->Git->Commits(m_folder, [weak, folder = m_folder](std::vector<Core::Git::Commit> const& commits)
+            {
+                auto self = weak.get();
+                if (!self || self->m_heard.empty() || self->m_folder != folder) return;
+                self->m_commits = commits;
+                self->Draw();
+            });
+        }
+    }
+
+    void ChangesPanel::OnEdits(Value const& message)
+    {
+        if (TextOf(message, L"id") != m_conversation) return;
+        if (auto blocks = message.Find(L"blocks"))
+        {
+            auto out = Value::MakeObject();
+            out.Set(L"type", L"file");
+            out.Set(L"key", ViewKey());
+            out.Set(L"id", TextOf(message, L"path"));
+            out.Set(L"commit", L"");
+            out.Set(L"blocks", *blocks);
+            if (TextOf(message, L"path") == m_wholeOf)
+            {
+                m_wholeOf.clear();
+                out.Set(L"whole", true);
+            }
+            Post(out);
+            return;
+        }
+        m_edits.clear();
+        if (auto files = message.Find(L"files"))
+            for (auto const& each : files->Items())
+            {
+                auto number = [&](wchar_t const* name) { auto value = each.Find(name); return value ? value->AsInt().value_or(0) : 0; };
+                m_edits.push_back({ TextOf(each, L"path"), Core::Json::IsSet(each, L"new"), number(L"added"), number(L"removed") });
+            }
+        Draw();
+    }
+
+    void ChangesPanel::Draw()
+    {
+        if (!m_services || m_folder.empty()) return;
+        auto say = Say();
+        auto repository = m_services->Git->Of(m_folder);
+        bool git = repository && repository->Git;
+        bool trusted = m_services->Settings.Trusts(m_folder);
+        bool known = repository || !trusted;
+
+        TitleText().Text(m_project.empty() ? Strings::Get(L"Changes") : Strings::Format(L"ChangesIn", { m_project }));
+        std::wstring branch, tip;
+        if (git)
+        {
+            branch = repository->Now.Branch.empty() ? Strings::Get(L"GitDetached") : Core::Chat::Visible(repository->Now.Branch);
+            if (auto sync = Core::Git::SyncText(repository->Now, say); !sync.empty())
+            {
+                branch += L" \x00B7 " + sync;
+                tip = Strings::Get(L"GitAsOfFetch");
+            }
+        }
+        BranchText().Text(branch);
+        BranchText().Visibility(branch.empty() ? Visibility::Collapsed : Visibility::Visible);
+        ToolTipService::SetToolTip(BranchText(), tip.empty() ? nullptr : box_value(tip));
+        RefreshButton().Visibility(git && repository->Slow() ? Visibility::Visible : Visibility::Collapsed);
+
+        // Without git there is only what the agent has told.
+        auto tab = !known || git ? m_tab : std::wstring(L"conversation");
+        if (tab == L"conversation" && m_conversation.empty()) tab = L"now";
+        auto view = Value::MakeObject();
+        if (tab == L"now" && git)
+        {
+            auto const& now = repository->Now;
+            view = Core::Git::FileRows(now.Files, now.Total, repository->Within, say);
+            view.Set(L"counting", !repository->Counted);
+            if (now.Files.empty()) view.Set(L"nothing", Strings::Get(L"NothingChanged"));
+        }
+        else if (tab == L"commits" && git)
+        {
+            view.Set(L"commits", Core::Git::CommitRows(m_commits, Core::Time::Now(), say, Strings::Language()));
+            if (repository->Now.Commit.empty()) view.Set(L"nothing", Strings::Get(L"NoCommits"));
+        }
+        else if (tab == L"conversation")
+        {
+            bool copy = !Base().empty();
+            view = copy ? Core::Git::FileRows(m_since, 0, repository->Within, say) : Core::Git::EditRows(m_edits, m_folder, say);
+            if (copy ? m_since.empty() : m_edits.empty()) view.Set(L"nothing", Strings::Get(copy ? L"NothingChangedHere" : L"NothingReported"));
+            else if (!copy) view.Set(L"note", Strings::Get(L"OnlyReported"));
+        }
+        else if (known) view.Set(L"nothing", Strings::Get(L"NoGit"));
+        view.Set(L"type", L"view");
+        view.Set(L"key", ViewKey());
+        auto tabs = Value::MakeArray();
+        if (git)
+            for (auto id : { L"now", L"conversation", L"commits" })
+            {
+                if (std::wstring_view(id) == L"conversation" && m_conversation.empty()) continue;
+                auto each = Value::MakeObject();
+                each.Set(L"id", id);
+                each.Set(L"text", Strings::Get((std::wstring(L"GitTab_") + id).c_str()));
+                each.Set(L"on", tab == id);
+                tabs.Append(each);
+            }
+        view.Set(L"tabs", tabs);
+        Post(view);
+    }
+
+    void ChangesPanel::ShowSize()
+    {
+        if (m_pageReady) Post(::Agentur::Native::TextScale::Message(XamlRoot()));
+    }
+
+    void ChangesPanel::Post(Value const& message)
+    {
+        if (m_pageReady) Page().CoreWebView2().PostWebMessageAsJson(Core::Json::WriteCompact(message));
+    }
+
+    void ChangesPanel::SetCover(bool on)
+    {
+        if (std::exchange(m_covers, on) == on) return;
+        Heading().Visibility(on ? Visibility::Collapsed : Visibility::Visible);
+        if (Cover) Cover(on);
+    }
+
+    void ChangesPanel::CloseFile()
+    {
+        if (!m_covers) return;
+        auto message = Value::MakeObject();
+        message.Set(L"type", L"shut");
+        Post(message);
+        SetCover(false);
+    }
+
+    void ChangesPanel::OpenFile(std::wstring const& key, std::wstring const& commit, bool whole)
+    {
+        auto then = [weak = get_weak(), view = ViewKey(), key, commit, whole](Value const& blocks)
+        {
+            auto self = weak.get();
+            if (!self || self->m_heard.empty()) return;
+            auto message = Value::MakeObject();
+            message.Set(L"type", L"file");
+            message.Set(L"key", view);
+            message.Set(L"id", key);
+            message.Set(L"commit", commit);
+            message.Set(L"blocks", blocks);
+            message.Set(L"whole", whole);
+            self->Post(message);
+        };
+        if (!commit.empty())
+        {
+            if (auto file = FileIn(m_inCommit[commit], key)) m_services->Git->DiffIn(m_folder, commit, *file, then, whole);
+        }
+        else if (m_tab == L"now" && InGit())
+        {
+            if (auto file = FileIn(m_services->Git->Of(m_folder)->Now.Files, key)) m_services->Git->Diff(m_folder, *file, then, whole);
+        }
+        else if (auto base = Base(); !base.empty())
+        {
+            if (auto file = FileIn(m_since, key)) m_services->Git->DiffSince(m_folder, base, *file, then, whole);
+        }
+        else
+        {
+            auto message = Link::Make(Link::Type::Edits);
+            message.Set(L"id", m_conversation);
+            message.Set(L"path", key);
+            if (whole) m_wholeOf = key;
+            m_services->Send(message);
+        }
+    }
+
+    void ChangesPanel::OnPageMessage(std::wstring const& json)
+    {
+        auto message = Core::Json::Parse(json);
+        if (!message || m_heard.empty()) return;
+        auto type = TextOf(*message, L"type"), id = TextOf(*message, L"id");
+        if (type == L"ready")
+        {
+            m_pageReady = true;
+            // After a failure it begins again, with nothing open.
+            SetCover(false);
+            auto texts = Value::MakeObject();
+            for (auto key : PageTexts) texts.Set(key, Strings::Get(key));
+            auto hello = Value::MakeObject();
+            hello.Set(L"type", L"texts");
+            hello.Set(L"texts", texts);
+            hello.Set(L"lang", Strings::Language());
+            ::Agentur::Native::TextScale::Tell(hello, XamlRoot());
+            Post(hello);
+            Draw();
+        }
+        else if (type == L"tab") Choose(id);
+        else if (type == L"open") OpenFile(id, TextOf(*message, L"commit"));
+        else if (type == L"whole")
+        {
+            SetCover(true);
+            OpenFile(id, TextOf(*message, L"commit"), true);
+        }
+        else if (type == L"shut") SetCover(false);
+        else if (type == L"commit")
+        {
+            // Only one that is on the list.
+            if (std::none_of(m_commits.begin(), m_commits.end(), [&](auto const& each) { return each.Id == id; })) return;
+            m_services->Git->FilesIn(m_folder, id, [weak = get_weak(), key = ViewKey(), id](std::vector<File> const& files)
+            {
+                auto self = weak.get();
+                if (!self || self->m_heard.empty() || self->ViewKey() != key) return;
+                self->m_inCommit[id] = files;
+                auto out = Core::Git::FileRows(files, 0, {}, Say());
+                out.Set(L"type", L"commit");
+                out.Set(L"key", key);
+                out.Set(L"id", id);
+                self->Post(out);
+            });
+        }
+        else if (type == L"file")
+        {
+            auto path = TextOf(*message, L"path");
+            auto repository = m_services->Git->Of(m_folder);
+            if (repository && repository->Git && path.find(L':') == std::wstring::npos) path = repository->Top + L"/" + path;
+            std::replace(path.begin(), path.end(), L'/', L'\\');
+            ::Agentur::Native::Editor::Open(path, m_folder);
+        }
+        else if (type == L"close")
+        {
+            if (Close) Close();
+        }
+        else if (type == L"key" && Key) Key(TextOf(*message, L"key"));
+    }
+}

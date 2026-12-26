@@ -1,0 +1,10 @@
+namespace Agentur
+{
+    /// Lines in groups, each of which opens (DESIGN.md section 8): the Tasks
+    /// page and the permission history.
+    [default_interface]
+    runtimeclass ListPage : Microsoft.UI.Xaml.Controls.UserControl
+    {
+        ListPage();
+    }
+}

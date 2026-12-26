@@ -1,0 +1,350 @@
+#pragma once
+
+#include "MainWindow.g.h"
+#include "ChangesPanel.xaml.h"
+#include "ChatPanel.xaml.h"
+#include "ListPage.xaml.h"
+#include "Look.h"
+#include "Services.h"
+#include "Tasks/Backlog.h"
+#include "Chat/Permissions.h"
+#include "Usage/Tokens.h"
+#include "Ui/MainModel.h"
+#include "Ui/UsageRows.h"
+
+namespace winrt::Agentur::implementation
+{
+    /// The main window. It draws; what the left side shows, and why, is
+    /// Core's MainModel (DESIGN.md section 8).
+    struct MainWindow : MainWindowT<MainWindow>
+    {
+        MainWindow() = default;
+        void InitializeComponent();
+
+        void Use(::Agentur::Services* services);
+        /// The conversations are here: shows the one last looked at, or an
+        /// empty chat.
+        void Begin();
+        /// Shows a conversation, at a place that a search gave.
+        void Open(std::wstring const& id, std::wstring const& at = {});
+        /// The active chat.
+        com_ptr<implementation::ChatPanel> Panel() const { return m_panels[m_active]; }
+        std::vector<com_ptr<implementation::ChatPanel>> const& Panels() const { return m_panels; }
+        /// Shows a conversation in a chat of its own beside the others, if it
+        /// is not there already; "" is a new one.
+        void OpenBeside(std::wstring const& id);
+        void Choose(size_t index);
+        void ClosePanel(size_t index);
+        /// It is closed; the process may go on.
+        void Leave();
+        void RestoreAndActivate();
+        void ShowSettings();
+        /// To the page before this one, and in the end to the chats.
+        void GoBack();
+        /// An empty chat, to write in.
+        /// In the folder; without one, in the last used.
+        void NewConversation(std::wstring const& folder = {});
+        /// The folder of the active chat.
+        std::wstring Here() const;
+        /// With no folder, the user is asked for one.
+        void AddProject(std::wstring const& folder = {}) { BeginInAsync(folder, true); }
+
+        /// With a conversation's programs, or a project's conversations.
+        void ShowUse(std::wstring const& conversation = {}, std::wstring const& project = {});
+        void ChangeLimits(long long project) { LimitAsync(project); }
+
+        // Tasks and the permission history (MainWindow.Lists.cpp)
+        void ShowPermissions();
+        /// Of a conversation, of a project, or of all.
+        /// With `tasks` the project's page opens on its tasks.
+        void ShowTokens(std::wstring const& id = {}, long long project = 0, bool tasks = false);
+        /// The tabs of a project's page: what is left to do, its tokens and
+        /// limits, and what is done.
+        enum class ProjectTab { Tasks, Tokens, History, Conversations };
+        void ShowProjectTab(ProjectTab tab);
+        /// A press on a project on the left, that is open or not.
+        void PressProject(long long id, bool open);
+        /// Over a conversation on the left: its cross is in the place of the time.
+        void PointAt(std::wstring const& id, bool on);
+        com_ptr<implementation::ListPage> const& List() const { return m_list; }
+        /// A new conversation with another agent, begun with what this one
+        /// was about.
+        void ContinueWith(std::wstring const& id, std::wstring const& agent);
+
+        // Git (MainWindow.Git.cpp)
+        /// Beside the chat, or away again when it is there: of the project,
+        /// or of the active chat when none is given.
+        void ToggleChanges(std::wstring const& project = {});
+        com_ptr<implementation::ChangesPanel> const& Changes() const { return m_changes; }
+        /// Asks for a name, and has a working copy made with it.
+        fire_and_forget NewCopyAsync(std::wstring project, std::wstring name = {});
+        fire_and_forget RemoveCopyAsync(std::wstring id);
+
+        /// For the probe (ChatProbe).
+        void OpenTitled(std::wstring const& title);
+        fire_and_forget SearchFor(std::wstring text);
+
+        void OnSelectionChanged(Microsoft::UI::Xaml::Controls::NavigationView const&,
+                                Microsoft::UI::Xaml::Controls::NavigationViewSelectionChangedEventArgs const&);
+
+        void OnItemInvoked(Microsoft::UI::Xaml::Controls::NavigationView const&,
+                           Microsoft::UI::Xaml::Controls::NavigationViewItemInvokedEventArgs const&);
+        void OnNewAccelerator(Microsoft::UI::Xaml::Input::KeyboardAccelerator const&,
+                              Microsoft::UI::Xaml::Input::KeyboardAcceleratorInvokedEventArgs const& e);
+
+        void OnSearchAccelerator(Microsoft::UI::Xaml::Input::KeyboardAccelerator const&,
+                                 Microsoft::UI::Xaml::Input::KeyboardAcceleratorInvokedEventArgs const& e);
+        void OnSearchChanged(Microsoft::UI::Xaml::Controls::AutoSuggestBox const&, Microsoft::UI::Xaml::Controls::AutoSuggestBoxTextChangedEventArgs const& e);
+        void OnSearchChosen(Microsoft::UI::Xaml::Controls::AutoSuggestBox const&, Microsoft::UI::Xaml::Controls::AutoSuggestBoxQuerySubmittedEventArgs const& e);
+        void OnKey(Microsoft::UI::Xaml::Input::KeyboardAccelerator const& sender, Microsoft::UI::Xaml::Input::KeyboardAcceleratorInvokedEventArgs const& e);
+        void OnChatsSized(IInspectable const&, Microsoft::UI::Xaml::SizeChangedEventArgs const&) { PlaceChats(); }
+        void OnTabChanged(Microsoft::UI::Xaml::Controls::SelectorBar const&, Microsoft::UI::Xaml::Controls::SelectorBarSelectionChangedEventArgs const&);
+        void OnMostWorkingChanged(Microsoft::UI::Xaml::Controls::NumberBox const&, Microsoft::UI::Xaml::Controls::NumberBoxValueChangedEventArgs const&);
+        void OnThemeChanged(IInspectable const&, Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
+        void OnTextSizeChanged(IInspectable const&, Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
+        void OnShowNotices(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnShowUse(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { ShowUse(); }
+        void OnShowPermissions(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { ShowPermissions(); }
+        void OnShowTokens(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { ShowTokens(); }
+        void OnSwitched(IInspectable const& sender, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        fire_and_forget OnDeleteStored(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        fire_and_forget OnStartSwitched(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnQuickCleared(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void SetShortcut(std::wstring const& keys);
+        void OnQuickKey(IInspectable const&, Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const&);
+
+        void OnBack(Microsoft::UI::Xaml::Controls::TitleBar const&, IInspectable const&) { GoBack(); }
+        void OnPaneToggle(Microsoft::UI::Xaml::Controls::TitleBar const&, IInspectable const&);
+        void OnPaneMoved(Microsoft::UI::Xaml::Controls::NavigationView const&, IInspectable const&) { Arrange(); }
+
+        /// For the probe: as if the row was dragged there, and let go.
+        void ProbeDrag(std::wstring const& title, float x, float y, bool letGo);
+
+    private:
+        /// Fits the window to the left side being open, or a row of icons.
+        void Arrange();
+        com_ptr<implementation::ChatPanel> AddPanel(size_t at);
+        /// The chat that has this conversation; "" is the empty chat.
+        std::optional<size_t> PanelOf(std::wstring const& id) const;
+        /// Where they stand, for the room there is.
+        void PlaceChats();
+        /// Which conversations are on show changed: for the host, and for
+        /// the next time.
+        void ChatsChanged();
+        void DoKey(std::wstring const& key);
+        void TellLook();
+        void Reach(std::wstring const& id, bool on);
+        void FillSettings();
+        void FillThemes();
+        /// Those that have a tile. The first is what Windows has.
+        std::vector<::Agentur::Core::WindowsTheme> m_themes;
+        int m_themeShown{ -1 };
+        ::Agentur::Look::Dresser m_dresser;
+        void ShowSize();
+        double m_size{ 0 };
+        void FillAgents();
+        void ChooseProgram(std::wstring const& id);
+        fire_and_forget KeyAsync(std::wstring id);
+        fire_and_forget ReadStartAsync();
+        /// The settings that are only on or off, and their switches.
+        std::vector<std::pair<Microsoft::UI::Xaml::Controls::ToggleSwitch, bool*>> Switches();
+        enum class Shown { Chat, Settings, Use, Permissions, Tokens };
+        void ShowPage(Shown page);
+        /// Shows the conversation nothing has been said in yet, if there is
+        /// one, and otherwise the chat without a folder.
+        void ShowEmpty();
+        /// text: for the message box, once the user has agreed to the folder.
+        fire_and_forget BeginInAsync(std::wstring folder, bool keep = false, std::wstring text = {}, std::wstring agent = {});
+        void OnConversation(std::wstring const& id, bool show);
+
+        using Row = ::Agentur::Core::Ui::Row;
+        struct Drawn
+        {
+            Microsoft::UI::Xaml::Controls::NavigationViewItem Item{ nullptr };
+            Row Shows;
+            bool Compact{ false };
+            /// Of a conversation, one in the place of the other.
+            Microsoft::UI::Xaml::UIElement When{ nullptr }, Cross{ nullptr };
+            bool Over{ false };
+            /// Of a conversation or a project; says what it takes as well.
+            Microsoft::UI::Xaml::Controls::ToolTip Tip{ nullptr };
+        };
+        static std::wstring KeyOf(Row const& row) { return std::to_wstring(static_cast<int>(row.Is)) + L":" + row.Id; }
+        /// A row held down, and from 8 pixels on dragged: a project to its
+        /// place, a conversation to the right edge.
+        struct Dragging
+        {
+            std::wstring Key;
+            Windows::Foundation::Point From{};
+            bool On{ false }, Held{ false }, Beside{ false };
+            /// Which project it lands before; 0 is last.
+            std::optional<long long> Before;
+        };
+        void HearDragging();
+        void OnPressed(Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& e);
+        void OnDragged(Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& e);
+        void OnLetGo(Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& e);
+        void DragTo(Windows::Foundation::Point const& at);
+        void Drop(Dragging const& drag);
+        void EndDrag();
+        /// The left side as the model has it now. Soon: once for all that
+        /// changes at the same time.
+        void DrawSoon();
+        void Draw();
+        void DrawRow(Drawn& drawn, Row const& row, bool compact);
+        void Select();
+        void OpenMenu(Microsoft::UI::Xaml::Controls::NavigationViewItem const& item, Microsoft::UI::Xaml::Input::ContextRequestedEventArgs const& e);
+        fire_and_forget RenameAsync(std::wstring id, std::wstring title);
+        fire_and_forget HideProjectAsync(std::wstring id, std::wstring title);
+        /// It can be shown again from its project's page.
+        void Hide(std::wstring const& id, bool on = true);
+        fire_and_forget DeleteAsync(std::wstring id);
+        void SendOrder(std::vector<long long> const& order);
+        void Ask(wchar_t const* type, std::initializer_list<std::pair<wchar_t const*, ::Agentur::Core::Json::Value>> with = {});
+
+        // Git (MainWindow.Git.cpp)
+        void HearGit();
+        void CloseChanges();
+        /// The one beside follows the active chat.
+        void FollowChanges();
+        void PlaceChanges();
+        /// Reads what is new in the folders that are on show.
+        void LookAtFolders(bool active);
+        void OnDid(std::wstring const& id);
+        std::wstring FolderOf(std::wstring const& id) const;
+
+        // Tasks and the permission history, and a project's page (MainWindow.Lists.cpp)
+        void HearLists();
+        /// Makes the page, or takes it away when neither is on show.
+        void PlaceList();
+        /// The tasks of the project whose page is on show, if it is on them.
+        fire_and_forget ReadTasksAsync();
+        /// The folder of the project whose page is on its tasks or its history, else empty.
+        std::wstring ProjectOfTasks() const;
+        ::Agentur::Core::Json::Value ProjectTabs() const;
+        void DrawTasks();
+        void DrawConversations();
+        void DrawPermissions();
+        void AskTokens();
+        void DrawTokens();
+        void OnPermissions(::Agentur::Core::Json::Value const& message);
+        ::Agentur::Core::Chat::Setting SettingOf(std::wstring const& id) const;
+        /// In the box of the empty chat, after what is written there.
+        void PutInBox(std::wstring const& text);
+
+        // What the agents take (MainWindow.Use.cpp)
+        void DrawUse();
+        void PlaceFigures(Microsoft::UI::Xaml::Controls::Grid const& line, std::array<Microsoft::UI::Xaml::Controls::TextBlock, 3> const& figures);
+        /// The host only measures while something here shows it.
+        void Watch();
+        void OnUse();
+        void SetTip(std::wstring const& key, Drawn& drawn);
+        fire_and_forget EndAgentAsync(std::wstring id);
+        fire_and_forget LimitAsync(long long project);
+        ::Agentur::Core::Json::Value LimitsOf(::Agentur::Core::Ui::Project const& project) const;
+        void SetLimit(std::wstring const& what);
+
+        void ShowFound(::Agentur::Core::Json::Value const& message);
+        ::Agentur::Core::Json::Value const* Status(std::wstring const& id) const;
+
+        std::vector<com_ptr<implementation::ChatPanel>> m_panels;
+        size_t m_active{ 0 };
+
+        ::Agentur::Core::Ui::MainModel m_model;
+        std::map<std::wstring, Drawn> m_drawn;
+        bool m_drawing{ false };
+        bool m_syncing{ false };
+        /// What the left side shows now, in order.
+        std::vector<Row> m_rows;
+        Dragging m_drag;
+        ULONGLONG m_dragEnded{ 0 };
+        Microsoft::UI::Dispatching::DispatcherQueueTimer m_minute{ nullptr };
+        Microsoft::UI::Dispatching::DispatcherQueueTimer m_typed{ nullptr };
+        int m_searched{ 0 };
+        /// What was found, as id and place, in the order it is listed.
+        std::vector<std::pair<std::wstring, std::wstring>> m_found;
+        Microsoft::UI::Xaml::Controls::NavigationViewItem m_newItem{ nullptr };
+        bool m_asking{ false };
+        std::wstring m_agentsDrawn;
+        /// The conversation nothing has been said in yet: not on the left.
+        std::wstring m_empty;
+        /// New conversation was chosen, so no other is shown by itself.
+        bool m_wantsNew{ false };
+        Shown m_page{ Shown::Chat };
+        /// A page, and what it is of.
+        struct Place
+        {
+            Shown Page{ Shown::Chat };
+            std::wstring Of;
+            long long Project{ 0 };
+            ProjectTab Tab{ ProjectTab::Tokens };
+            bool Same(Place const& other) const { return Page == other.Page && Of == other.Of && Project == other.Project; }
+        };
+        /// The page on show, and those that led to it. The chats are always
+        /// the first.
+        Place m_place;
+        std::vector<Place> m_before;
+
+        struct UseLine
+        {
+            ::Agentur::Core::Ui::UsageRow Shows;
+            Microsoft::UI::Xaml::Controls::Grid Whole{ nullptr };
+            Microsoft::UI::Xaml::Controls::Button Turns{ nullptr }, Stops{ nullptr };
+            Microsoft::UI::Xaml::Controls::FontIcon Arrow{ nullptr };
+            Microsoft::UI::Xaml::Controls::TextBlock Title{ nullptr };
+            std::array<Microsoft::UI::Xaml::Controls::TextBlock, 3> Figures{ nullptr, nullptr, nullptr };
+        };
+        std::map<std::wstring, UseLine> m_useLines;
+        std::set<std::wstring> m_useClosed, m_useOpen;
+        /// The row whose tooltip is open.
+        std::wstring m_tip;
+        /// The project whose limits are being set, and where it says what it
+        /// has now.
+        long long m_limiting{ 0 };
+        Microsoft::UI::Xaml::Controls::TextBlock m_limitNow{ nullptr };
+        bool m_watching{ false }, m_seen{ true };
+        bool m_front{ false };
+        std::vector<std::function<void()>> m_forget;
+
+        com_ptr<implementation::ListPage> m_list;
+        struct Board
+        {
+            std::wstring Folder;
+            ::Agentur::Core::Tasks::Board Is;
+        };
+        /// Of the project whose page is on show.
+        std::optional<Board> m_board;
+        bool m_boardKnown{ false };
+        /// Used by one reading at a time, in the background.
+        std::shared_ptr<::Agentur::Core::Tasks::Reader> m_taskReader = std::make_shared<::Agentur::Core::Tasks::Reader>();
+        bool m_readingTasks{ false }, m_readTasksAgain{ false };
+        Microsoft::UI::Dispatching::DispatcherQueueTimer m_taskRounds{ nullptr };
+        std::vector<::Agentur::Core::Chat::Answered> m_permissions;
+        bool m_permissionsKnown{ false }, m_morePermissions{ false };
+        ::Agentur::Core::Usage::TokenPage m_tokens;
+        std::wstring m_tokensOf;
+        long long m_tokensProject{ 0 };
+        ProjectTab m_projectTab{ ProjectTab::Tokens };
+        bool m_tokensKnown{ false };
+
+        com_ptr<implementation::ChangesPanel> m_changes;
+        /// It is of this project, and not of the active chat.
+        std::wstring m_changesOf;
+        /// A file is open in it, over the chats.
+        bool m_changesCover{ false };
+        /// What each conversation did last, and when it was last at work.
+        struct Did { std::wstring What; bool Working{ false }; ULONGLONG At{ 0 }; };
+        std::map<std::wstring, Did> m_did;
+        /// Waits for the host's answer about a working copy.
+        std::function<void(::Agentur::Core::Json::Value const&)> m_copyAnswered;
+
+        ::Agentur::Services* m_services{};
+    };
+}
+
+namespace winrt::Agentur::factory_implementation
+{
+    struct MainWindow : MainWindowT<MainWindow, implementation::MainWindow>
+    {
+    };
+}

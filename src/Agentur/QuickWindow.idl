@@ -1,0 +1,10 @@
+namespace Agentur
+{
+    /// A small window for asking something without leaving what one is doing
+    /// (DESIGN.md section 8).
+    [default_interface]
+    runtimeclass QuickWindow : Microsoft.UI.Xaml.Window
+    {
+        QuickWindow();
+    }
+}

@@ -1,0 +1,39 @@
+#include "pch.h"
+#include "Agents/Agent.h"
+#include "Agents/Acp/Listing.h"
+#include "Agents/Acp/Session.h"
+#include "Agents/Claude/Session.h"
+#include <algorithm>
+
+namespace Agentur::Core::Agents
+{
+    std::vector<Agent> const& All()
+    {
+        static std::vector<Agent> const all{
+            { L"claude", { L"Claude Agent", L"Claude Code" }, L"Claude",
+              L"claude.exe", { LR"(%USERPROFILE%\.local\bin)", LR"(%LOCALAPPDATA%\Microsoft\WinGet\Links)" }, L"Anthropic.ClaudeCode",
+              { L"auth", L"login" }, { L"auth", L"status" }, Claude::Control::SignedIn, L"ANTHROPIC_API_KEY", true, true,
+              [](Session::Sender send) { return std::make_unique<Claude::Session>(std::move(send)); },
+              [](Session const& session, std::wstring const& copyOf)
+              {
+                  return Launch{ Claude::Control::Arguments(session.Mode(), session.Model(), copyOf.empty() ? session.Id() : copyOf, session.Effort(), !copyOf.empty()),
+                                 { { Claude::Control::TaskListVariable, L"1" } } };
+              },
+              {}, {},
+              [](std::wstring const& session) { return std::vector<std::wstring>{ L"--resume", session }; } },
+            { L"copilot", { L"GitHub Copilot", L"Copilot CLI" }, L"Copilot",
+              L"copilot.exe", { LR"(%LOCALAPPDATA%\Microsoft\WinGet\Links)" }, L"GitHub.Copilot", { L"login" }, {}, nullptr, {}, false, false,
+              [](Session::Sender send) { return std::make_unique<Acp::Session>(std::move(send)); },
+              [](Session const&, std::wstring const&) { return Launch{ Acp::Arguments(), { { L"COPILOT_AUTO_UPDATE", L"false" } } }; },
+              [] { return Acp::Marks(); }, [](std::wstring const& session) { return Acp::Changed(session); },
+              [](std::wstring const& session) { return std::vector<std::wstring>{ L"--resume=" + session }; } },
+        };
+        return all;
+    }
+
+    Agent const& Of(std::wstring_view id)
+    {
+        auto found = std::find_if(All().begin(), All().end(), [&](auto const& agent) { return agent.Id == id; });
+        return found == All().end() ? All().front() : *found;
+    }
+}

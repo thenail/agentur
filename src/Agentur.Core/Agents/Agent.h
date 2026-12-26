@@ -1,0 +1,83 @@
+#pragma once
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <windows.h>
+#include "Agents/Session.h"
+#include "Chat/Describe.h"
+
+namespace Agentur::Core::Agents
+{
+    /// How a process of an agent's is started.
+    struct Launch
+    {
+        std::vector<std::wstring> Arguments;
+        std::vector<std::pair<std::wstring, std::wstring>> Environment;
+    };
+
+    /// A process's sign that it has a conversation open.
+    struct Mark
+    {
+        std::wstring Session;
+        unsigned long Process{ 0 };
+        FILETIME Time{};
+    };
+
+    /// An agent that Agentur can talk to, and what is different about it.
+    /// Everything outside this folder asks here, and never which one it is
+    /// (DESIGN.md section 6).
+    struct Agent
+    {
+        /// What the store and the settings know it by.
+        std::wstring Id;
+        Chat::Names Names;
+        /// For a label: "Copilot".
+        std::wstring Short;
+
+        /// Its program, and where that is when it is not in PATH.
+        std::wstring Program;
+        std::vector<std::wstring> Folders;
+        /// What winget knows it by.
+        std::wstring Package;
+        /// How it is asked to sign in, in a terminal.
+        std::vector<std::wstring> SignIn;
+        /// How it is asked whether it is signed in, and what its answer says;
+        /// empty for one that cannot be asked.
+        std::vector<std::wstring> AskSignedIn;
+        std::optional<bool> (*SignedIn)(std::string_view answer){ nullptr };
+
+        /// When this is set, what it does is paid for by use.
+        std::wstring KeyVariable;
+
+        /// Its conversations are read from files of its own
+        /// (Claude/Transcript.h). Otherwise it is asked for them
+        /// (Acp/Listing.h), and tells what is in one when it takes it up.
+        bool HasFiles{ false };
+
+        /// Has an app of its own for the phone (Session::SetRemote).
+        bool Remote{ false };
+
+        std::function<std::unique_ptr<Session>(Session::Sender)> Make;
+        /// copyOf: goes on in a copy of that conversation, for an agent that
+        /// has files.
+        std::function<Launch(Session const&, std::wstring const& copyOf)> Start;
+        /// Those open in any process, by their ids, and the process that says
+        /// so. What it says is old when that process has ended: each file it
+        /// comes from has its time with it. For agents without files.
+        std::function<std::vector<Mark>()> Open;
+        /// When something was last noted in a conversation, in milliseconds
+        /// since 1970, or 0; without reading it. For agents without files.
+        std::function<double(std::wstring const& session)> Changed;
+        /// To go on with a conversation in a terminal.
+        std::function<std::vector<std::wstring>(std::wstring const& session)> InTerminal;
+    };
+
+    std::vector<Agent> const& All();
+    /// The first one when there is none with that id.
+    Agent const& Of(std::wstring_view id);
+}

@@ -1,0 +1,9 @@
+namespace Agentur
+{
+    /// What has changed in a project, beside the chat (DESIGN.md section 11).
+    [default_interface]
+    runtimeclass ChangesPanel : Microsoft.UI.Xaml.Controls.UserControl
+    {
+        ChangesPanel();
+    }
+}
