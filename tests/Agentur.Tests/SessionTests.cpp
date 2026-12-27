@@ -384,3 +384,60 @@ TEST(Session_ServersWithoutConnection)
     CHECK(names.Find(L"servers") && names.Find(L"servers")->Items().size() == 1 && names.Find(L"servers")->Items()[0].AsString() == L"slow");
     CHECK(!played->Of->Working());
 }
+
+TEST(Session_AMessageIntoTheTurn)
+{
+    auto played = Working();
+    CHECK(played->Of->CanGive());
+    auto give = [&](wchar_t const* text)
+    {
+        played->Of->Give(Agents::Message(text));
+        return Json::ToUtf8(TextOf(played->Last(), L"uuid"));
+    };
+    auto step = [&](std::string const& id, char const* state)
+    { played->Say(R"({"type":"command_lifecycle","command_uuid":")" + id + R"(","state":")" + state + R"("})"); };
+    auto init = [&] { played->Say(R"({"type":"system","subtype":"init","session_id":"s"})"); };
+    auto over = [&] { played->Say(R"({"type":"result","subtype":"success","result":""})"); };
+
+    // Read in the turn.
+    auto id = give(L"And this");
+    CHECK_EQ(size_t{ 36 }, id.size());
+    for (auto state : { "queued", "started", "completed" }) step(id, state);
+    CHECK(played->All(Kind::Notice).empty());
+    CHECK_EQ(size_t{ 2 }, played->All(Kind::User).size());
+    over();
+    CHECK(!played->Of->CanGive());
+    init();
+    CHECK_EQ(size_t{ 1 }, played->All(Kind::Notice, L"continued").size());
+    // Too late: it has a turn of its own, which is not the agent's idea.
+    auto late = give(L"Late");
+    step(late, "queued");
+    over();
+    step(late, "started");
+    init();
+    CHECK(played->Of->Working());
+    CHECK_EQ(size_t{ 1 }, played->All(Kind::Notice, L"continued").size());
+    step(late, "completed");
+
+    // Stopped before it was read: it was never said.
+    give(L"Never mind");
+    played->Of->Stop();
+    CHECK_EQ(std::wstring(L"interrupt"), TextOf(*played->Last().Find(L"request"), L"subtype"));
+    auto cancel = *Json::Parse(Json::FromUtf8(played->Sent[played->Sent.size() - 2]));
+    CHECK_EQ(std::wstring(L"cancel_async_message"), TextOf(*cancel.Find(L"request"), L"subtype"));
+    CHECK(!played->Of->CanGive());
+    CHECK(played->Of->TakeUnread().empty());
+    played->Say(R"({"type":"control_response","response":{"subtype":"success","request_id":")" + Json::ToUtf8(TextOf(cancel, L"request_id")) + R"(","response":{"cancelled":true}}})");
+    auto unread = played->Of->TakeUnread();
+    CHECK(unread.size() == 1 && unread[0].Text == L"Never mind");
+    CHECK(played->Of->TakeUnread().empty());
+    CHECK_EQ(size_t{ 3 }, played->All(Kind::User).size());
+    over();
+
+    // Nor when the process went away.
+    played->Of->Say(L"again");
+    give(L"Lost");
+    played->Of->Ended(L"");
+    unread = played->Of->TakeUnread();
+    CHECK(unread.size() == 1 && unread[0].Text == L"Lost");
+}

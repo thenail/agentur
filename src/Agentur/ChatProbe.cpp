@@ -500,6 +500,12 @@ namespace Agentur
                     m_services.Send(Link::Make(Link::Type::DeleteStored));
                     m_wait = 8;
                 }
+                else if (is(L"now:"))
+                {
+                    Trace::Log(m_panel->PressSendNow() ? L"probe: send now" : L"probe: no send now");
+                    m_wait = 1;
+                }
+                else if (is(L"halt:")) tell(Link::Type::Stop, nullptr, {});
                 else if (is(L"end:")) tell(Link::Type::EndAgent, nullptr, {});
                 else if (is(L"rename:")) tell(Link::Type::Rename, L"title", step);
                 else if (is(L"pin:")) tell(Link::Type::Pin, L"on", true);

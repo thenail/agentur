@@ -34,6 +34,8 @@ namespace Agentur::Core::Agents::Claude
 
         void Start() override;
         void Say(Message message) override;
+        bool CanGive() const override { return m_working && m_ready && !m_stopping; }
+        void Give(Message message) override;
         bool Answer(std::wstring const& id, Json::Value const& answer) override;
         void Stop() override;
         void StopTask(std::wstring const& id) override;
@@ -63,6 +65,7 @@ namespace Agentur::Core::Agents::Claude
         };
 
         std::wstring Send(Json::Value request);
+        void TakeBack(std::wstring const& id);
         void Withdraw(std::wstring_view requestId, Chat::State state);
         /// goesOn: sub-agents in the background still wait for their answers.
         void EndTurn(Chat::State state, bool goesOn = false);
@@ -115,6 +118,13 @@ namespace Agentur::Core::Agents::Claude
         /// The items that came of one of Claude Code's messages, by its uuid.
         std::map<std::wstring, std::vector<std::wstring>> m_byMessage;
         std::map<std::wstring, Open> m_requests;
+        struct Given
+        {
+            Message What;
+            std::wstring ItemId;
+        };
+        /// Given to a turn and not read yet, by the ids they were sent with.
+        std::map<std::wstring, Given> m_given;
         /// Those told of, and whether some were still starting.
         std::map<std::wstring, std::wstring> m_serversTold;
         bool m_serversStart{ false };

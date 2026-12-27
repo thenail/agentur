@@ -83,6 +83,12 @@ namespace Agentur::Core::Agents
         virtual void Start() = 0;
         /// Waits for the process to be ready, if it is not.
         virtual void Say(Message message) = 0;
+        /// Whether a message can be given to the turn that is running.
+        virtual bool CanGive() const { return false; }
+        /// The agent reads it after the step it is at.
+        virtual void Give(Message) {}
+        /// Those given that it had not read when it was stopped or ended.
+        std::vector<Message> TakeUnread() { return std::exchange(m_unread, {}); }
         /// The user's answer to an open request, from the chat page. False,
         /// and nothing sent, when the request is no longer open or the answer
         /// is not a whole one. By card:
@@ -199,6 +205,7 @@ namespace Agentur::Core::Agents
         Agents::Remote m_remote;
         Chat::Context m_context;
         std::vector<Usage::Limit> m_limits;
+        std::vector<Message> m_unread;
         std::map<std::wstring, double> m_rooms;
         std::wstring m_folder;
         std::wstring m_id, m_model, m_mode, m_effort, m_effortInUse, m_title;

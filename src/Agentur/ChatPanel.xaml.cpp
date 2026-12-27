@@ -12,6 +12,7 @@
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Microsoft.UI.Content.h>
 #include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
+#include <winrt/Microsoft.UI.Xaml.Automation.Provider.h>
 #include <shobjidl.h>
 #include "Chat/Describe.h"
 #include "Chat/Context.h"
@@ -1433,12 +1434,24 @@ namespace winrt::Agentur::implementation
 
     // --------------------------------------------------- waiting for their turn
 
+    bool ChatPanel::PressSendNow()
+    {
+        if (Waits().Children().Size() < 2) return false;
+        auto buttons = Waits().Children().GetAt(1).as<Border>().Child().as<Grid>().Children().GetAt(1).as<StackPanel>().Children();
+        auto first = buttons.GetAt(0).as<Button>();
+        if (Automation::AutomationProperties::GetName(first) != Strings::Get(L"WaitSendNow")) return false;
+        Automation::Peers::ButtonAutomationPeer(first).Invoke();
+        return true;
+    }
+
     void ChatPanel::ShowWaits(Value const* status)
     {
         auto waits = status ? status->Find(L"waits") : nullptr;
         bool held = status && Core::Json::IsSet(*status, L"held");
+        // The agent can read it in the turn that is running.
+        bool gives = status && Core::Json::IsSet(*status, L"gives");
         auto atWork = status ? status->Find(L"atWork") : nullptr;
-        auto shown = waits ? Core::Json::ToUtf8(Core::Json::WriteCompact(*waits)) + (held ? "h" : "") + (atWork ? std::to_string(atWork->AsInt().value_or(0)) : "") : std::string();
+        auto shown = waits ? Core::Json::ToUtf8(Core::Json::WriteCompact(*waits)) + (held ? "h" : "") + (gives ? "g" : "") + (atWork ? std::to_string(atWork->AsInt().value_or(0)) : "") : std::string();
         if (shown == m_waitsShown) return;
         m_waitsShown = shown;
         while (Waits().Children().Size() > 1) Waits().Children().RemoveAtEnd();
@@ -1472,7 +1485,7 @@ namespace winrt::Agentur::implementation
             line.Children().Append(words);
             StackPanel buttons;
             buttons.Orientation(Orientation::Horizontal);
-            if (held) buttons.Children().Append(Small(L"\xE724", Strings::Get(L"WaitSendNow"), [this, id = message.Id] { Tell(Link::Type::SendWaiting, { { L"message", id } }); }));
+            if (held || gives) buttons.Children().Append(Small(L"\xE724", Strings::Get(L"WaitSendNow"), [this, id = message.Id] { Tell(Link::Type::SendWaiting, { { L"message", id } }); }));
             buttons.Children().Append(Small(L"\xE70F", Strings::Get(L"WaitEdit"), [this, message]
             {
                 Tell(Link::Type::TakeBack, { { L"message", message.Id }, { L"keep", true } });

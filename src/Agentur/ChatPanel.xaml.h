@@ -96,6 +96,8 @@ namespace winrt::Agentur::implementation
         void Write(std::wstring const& text) { Composer().Text(text); Submit(); }
         void WriteDraft(std::wstring const& text) { Composer().Text(text); Composer().SelectionStart(static_cast<int>(text.size())); ShowSuggestions(); }
         void Pick() { ChooseSuggestion(SuggestList().SelectedIndex()); }
+        /// "Send now" on the first message that waits; false when it has none.
+        bool PressSendNow();
         void OpenModels() { ModelMenu().ShowAt(ModelButton()); }
         void OpenModes() { ModeMenu().ShowAt(ModeButton()); }
         /// Shift+Tab: all but the one that asks about nothing.

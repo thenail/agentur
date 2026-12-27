@@ -776,6 +776,19 @@ namespace Agentur
             else
             {
                 if (conversation.Elsewhere) return true;
+                if (conversation.With && conversation.With->CanGive())
+                {
+                    auto given = std::move(*one);
+                    waits.erase(one);
+                    // Its files stay until the next start: it may come back.
+                    for (auto& file : given.Files) file.Load();
+                    conversation.With->Give(std::move(given));
+                    KeepWaits(conversation);
+                    if (conversation.Shown && !conversation.AtEnd) Safely([&] { SendTail(conversation); });
+                    Tell(conversation);
+                    Later();
+                    return true;
+                }
                 std::rotate(waits.begin(), one, one + 1);
                 conversation.Held = false;
                 if (ToolOf(conversation).Path.empty()) FindTool(is.Agent);
@@ -944,6 +957,7 @@ namespace Agentur
             for (auto const& each : conversation.Waits) waits.Append(each.ToJson());
             status.Set(L"waits", waits);
             status.Set(L"held", conversation.Held);
+            status.Set(L"gives", session && session->CanGive() && !conversation.Elsewhere);
             if (isQueued && !(session && session->Working())) status.Set(L"atWork", Working());
         }
         status.Set(L"state", !session                ? (isQueued ? L"queued" : L"idle")
@@ -1908,6 +1922,18 @@ namespace Agentur
             if (!conversation.With) continue;
             auto& session = *conversation.With;
             auto& is = conversation.Is;
+            if (auto unread = session.TakeUnread(); !unread.empty())
+            {
+                // As after a stop: kept until the user sends it.
+                for (auto& message : unread)
+                {
+                    message.Id = L"w" + m_run + std::to_wstring(++m_begun);
+                    for (auto& file : message.Files) file.Data.clear();
+                }
+                conversation.Waits.insert(conversation.Waits.begin(), unread.begin(), unread.end());
+                conversation.Held = true;
+                KeepWaits(conversation);
+            }
             auto changed = session.TakeChanged();
             if (conversation.Shown && conversation.AtEnd && !changed.empty()) SendItems(conversation, nullptr, changed);
             for (auto const& item : changed)

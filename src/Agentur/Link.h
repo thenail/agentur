@@ -50,7 +50,7 @@ namespace Agentur::Link
         inline constexpr wchar_t HideProject[] = L"hideProject";         // { project }
         inline constexpr wchar_t Search[] = L"search";                   // { text, number }
         inline constexpr wchar_t Say[] = L"say";                         // { id, text, files? }: at once, or when it is its turn
-        inline constexpr wchar_t SendWaiting[] = L"sendWaiting";         // { id, message }: one that is held
+        inline constexpr wchar_t SendWaiting[] = L"sendWaiting";         // { id, message }: one that is held, or into the turn that is running
         inline constexpr wchar_t TakeBack[] = L"takeBack";               // { id, message, keep? }: keep: its files are still in use
         inline constexpr wchar_t Stop[] = L"stop";                       // { id }
         inline constexpr wchar_t Answer[] = L"answer";                   // { id, item, answer }

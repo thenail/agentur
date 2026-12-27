@@ -46,7 +46,8 @@ namespace Agentur::Core::Agents::Claude::Control
     std::string ReplyError(std::wstring_view requestId, std::wstring_view error);
 
     /// What the user wrote.
-    std::string UserMessage(Message const& message);
+    /// id: Claude Code tells with it when the agent reads it.
+    std::string UserMessage(Message const& message, std::wstring const& id = {});
 
     /// The first line sent; answered with what the session can do. Says too
     /// that background tasks can be stopped one by one here, so that stopping

@@ -347,6 +347,9 @@ claude -p --input-format stream-json --output-format stream-json --verbose
        [--resume <id> | --session-id <uuid>]
 ```
 
+- One sent while a turn runs is read after the step it is at, or has a turn of its own when it came too late. It is
+  sent with a `uuid`, and `command_lifecycle` with `started` says that it is read. `interrupt` does not stop one that is not read:
+  `cancel_async_message` takes it back.
 - The process stays up between turns, and each message is one line on stdin.
 - Models and slash commands come from the answer to the `initialize` request, so
   Agentur keeps no list of its own.
@@ -816,7 +819,8 @@ answers, seen only when its line is opened.
 - `/` lists the agent's own commands, and `@` finds files in the project.
 - Images and files can be pasted, dropped or picked.
 - A message sent while the agent works waits its turn and shows above the box,
-  where it can be changed or taken back.
+  where it can be changed or taken back. With Claude it also has **Send now**: the agent reads it after the step it is
+  at, in the same turn. One that is not read when the agent is stopped goes back above the box. Copilot has no such thing.
 - Below the box: attachments, the permission mode (§10), model with effort, and the context gauge. In an empty chat also
   the agent. The project is not there: the conversation has its project.
 

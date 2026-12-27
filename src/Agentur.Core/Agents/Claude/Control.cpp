@@ -80,7 +80,7 @@ namespace Agentur::Core::Agents::Claude::Control
         return Line(message);
     }
 
-    std::string UserMessage(Message const& said)
+    std::string UserMessage(Message const& said, std::wstring const& id)
     {
         auto inner = Json::Value::MakeObject();
         inner.Set(L"role", L"user");
@@ -112,6 +112,7 @@ namespace Agentur::Core::Agents::Claude::Control
         }
         auto message = Json::Value::MakeObject();
         message.Set(L"type", L"user");
+        if (!id.empty()) message.Set(L"uuid", id);
         message.Set(L"message", std::move(inner));
         return Line(message);
     }

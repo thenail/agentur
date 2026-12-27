@@ -3,6 +3,7 @@
 #include "Chat/Describe.h"
 #include "Chat/Form.h"
 #include "Times.h"
+#include <objbase.h>
 #include <algorithm>
 
 namespace Agentur::Core::Agents::Claude
@@ -68,6 +69,16 @@ namespace Agentur::Core::Agents::Claude
 
     // ------------------------------------------------------- to Claude Code
 
+    static std::wstring NewUuid()
+    {
+        GUID id{};
+        wchar_t name[40]{};
+        if (FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, name, 40)) return {};
+        std::wstring text(name + 1, 36);
+        for (auto& letter : text) letter = static_cast<wchar_t>(std::towlower(letter));
+        return text;
+    }
+
     std::wstring Session::Send(Value request)
     {
         auto id = NewId(L"a");
@@ -99,6 +110,29 @@ namespace Agentur::Core::Agents::Claude
         m_failedAlready = false;
         if (m_ready) m_send(Control::UserMessage(message));
         else m_unsent.push_back(std::move(message));
+    }
+
+    void Session::Give(Message message)
+    {
+        if (!CanGive()) return Say(std::move(message));
+        auto id = NewUuid();
+        AddSaid(message);
+        m_send(Control::UserMessage(message, id));
+        m_given[id] = { std::move(message), m_items.back().Id };
+    }
+
+    /// One that has not been read is not in the conversation.
+    void Session::TakeBack(std::wstring const& id)
+    {
+        auto given = m_given.find(id);
+        if (given == m_given.end()) return;
+        if (auto item = Find(given->second.ItemId))
+        {
+            item->Removed = true;
+            Touch(item->Id);
+        }
+        m_unread.push_back(std::move(given->second.What));
+        m_given.erase(given);
     }
 
     bool Session::Answer(std::wstring const& id, Value const& answer)
@@ -222,6 +256,13 @@ namespace Agentur::Core::Agents::Claude
             Notice(L"stopped");
             EndTurn(State::Stopped);
             return;
+        }
+        // Otherwise Claude Code goes on with those when it has stopped.
+        for (auto const& [id, given] : m_given)
+        {
+            auto request = Subtype(L"cancel_async_message");
+            request.Set(L"message_uuid", id);
+            m_asked[Send(std::move(request))] = L"unread:" + id;
         }
         Send(Subtype(L"interrupt"));
     }
@@ -649,6 +690,12 @@ namespace Agentur::Core::Agents::Claude
             if (auto error = TextOf(message, L"error"); !error.empty()) Notice(L"signIn", error, {}, State::Failed);
         }
         else if (type == L"conversation_reset") Notice(L"cleared");
+        else if (type == L"command_lifecycle")
+        {
+            // What was given is being read. Too late for the turn: then it
+            // has one of its own, which begins here.
+            if (TextOf(message, L"state") == L"started" && m_given.erase(TextOf(message, L"command_uuid"))) m_working = true;
+        }
         else Unknown(type, message);
     }
 
@@ -1332,6 +1379,10 @@ namespace Agentur::Core::Agents::Claude
             auto mode = answer ? TextOf(*answer, L"mode") : L"";
             TakeMode(!mode.empty() ? mode : m_modeInUse.empty() ? L"default" : m_modeInUse);
         }
+        else if (about.starts_with(L"unread:"))
+        {
+            if (answer && Json::IsSet(*answer, L"cancelled")) TakeBack(about.substr(7));
+        }
         else if (about == L"servers")
         {
             if (auto servers = answer ? answer->Find(L"mcpServers") : nullptr) OnServers(*servers);
@@ -1358,6 +1409,7 @@ namespace Agentur::Core::Agents::Claude
         m_remote.Url.clear();
         m_remoteWanted = false;
         m_unsent.clear();
+        while (!m_given.empty()) TakeBack(m_given.begin()->first);
         if (interrupted || (!wasReady && !m_broken)) Notice(wasReady ? L"ended" : L"notStarted", std::wstring(errors), {}, State::Failed);
         auto lost = Value::MakeArray();
         for (auto& item : m_items)
