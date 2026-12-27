@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "MainWindow.xaml.h"
+#include "Native/Editor.h"
 #include "Icons.h"
 #include "Link.h"
 #include "Strings.h"
@@ -50,9 +51,9 @@ namespace winrt::Agentur::implementation
         // The search box and room to move the window by come first.
         double needs = SearchArea().Visibility() == Visibility::Visible ? 770 : 430;
         // The plans stay longer than the PC, which Task Manager has too.
-        needs += 120.0 * m_plans.size();
+        needs += 132.0 * m_plans.size();
         bool plans = !m_plans.empty() && Root().ActualWidth() >= needs;
-        bool meters = Root().ActualWidth() >= needs + 290;
+        bool meters = Root().ActualWidth() >= needs + (HeatMeter().Visibility() == Visibility::Visible ? 420 : 340);
         Plans().Visibility(plans ? Visibility::Visible : Visibility::Collapsed);
         Meters().Visibility(meters ? Visibility::Visible : Visibility::Collapsed);
         PlansEnd().Visibility(plans && meters ? Visibility::Visible : Visibility::Collapsed);
@@ -75,24 +76,31 @@ namespace winrt::Agentur::implementation
                 meter.Whole = StackPanel();
                 meter.Whole.Orientation(Orientation::Horizontal);
                 meter.Whole.Spacing(6);
-                meter.Whole.Height(32);
+                meter.Whole.Height(36);
                 meter.Whole.Padding(Thickness{ 7, 0, 7, 0 });
                 // Or the tip would only come over the ring and the letters.
                 meter.Whole.Background(Media::SolidColorBrush(Windows::UI::Color{}));
                 meter.Ring = ProgressRing();
-                meter.Ring.VerticalAlignment(VerticalAlignment::Center);
+                meter.Number = TextBlock();
+                meter.Number.Style(Look(L"RingNumber"));
+                Automation::AutomationProperties::SetAccessibilityView(meter.Number, Automation::Peers::AccessibilityView::Raw);
+                Grid round;
+                round.VerticalAlignment(VerticalAlignment::Center);
+                round.Children().Append(meter.Ring);
+                round.Children().Append(meter.Number);
                 meter.Label = TextBlock();
                 meter.Label.Style(Look(L"SecondaryCaption"));
                 meter.Label.VerticalAlignment(VerticalAlignment::Center);
                 meter.Tip = ToolTip();
-                meter.Whole.Children().Append(meter.Ring);
+                meter.Whole.Children().Append(round);
                 meter.Whole.Children().Append(meter.Label);
                 ToolTipService::SetToolTip(meter.Whole, meter.Tip);
                 // Always in the same order, whichever answers first.
                 Plans().Children().InsertAt((std::min)(static_cast<uint32_t>(shown.size() - 1), Plans().Children().Size()), meter.Whole);
             }
             meter.Ring.Value(words.Percent);
-            auto look = Look(words.High ? L"RingHigh" : L"Ring");
+            meter.Number.Text(std::to_wstring(std::lround(words.Percent)));
+            auto look = Look(words.High ? L"WideRingHigh" : L"WideRing");
             if (meter.Ring.Style() != look) meter.Ring.Style(look);
             meter.Label.Text(its.Short + L" " + words.Label);
             meter.Tip.Content(box_value(words.Tip));
@@ -116,30 +124,45 @@ namespace winrt::Agentur::implementation
         if (Meters().Visibility() == Visibility::Collapsed || std::exchange(m_measuring, true)) co_return;
         auto strong = get_strong();
         auto pc = m_pc;
+        bool wanted = m_services && m_services->Settings.ShowHeat;
         apartment_context ui;
         co_await resume_background();
-        auto now = pc->Read();
+        auto now = pc->Read(wanted);
         co_await ui;
         m_measuring = false;
         if (!m_seen) co_return;
         std::wstring all;
-        auto show = [&](StackPanel const& meter, ProgressRing const& ring, double percent, std::wstring const& words)
+        auto show = [&](StackPanel const& meter, ProgressRing const& ring, TextBlock const& number, double percent, std::wstring const& words)
         {
             // What Windows does not tell has no ring.
             meter.Visibility(percent < 0 ? Visibility::Collapsed : Visibility::Visible);
             if (percent < 0) return;
-            ring.Value(percent);
-            auto look = Look(percent >= 90 ? L"RingHigh" : L"Ring");
+            ring.Value((std::min)(percent, 100.0));
+            number.Text(std::to_wstring(std::lround(percent)));
+            auto look = Look(percent >= 90 ? L"WideRingHigh" : L"WideRing");
             if (ring.Style() != look) ring.Style(look);
             all += (all.empty() ? L"" : L"\n") + words;
         };
-        show(CpuMeter(), CpuRing(), now.Cpu, L"CPU " + Usage::Percent(now.Cpu));
-        show(MemoryMeter(), MemoryRing(), now.Memory, Say(L"UseMemory", { Usage::Percent(now.Memory) + L" \x00B7 " + Usage::Bytes(now.MemoryUsed) }));
+        show(CpuMeter(), CpuRing(), CpuNumber(), now.Cpu, L"CPU " + Usage::Percent(now.Cpu));
+        std::wstring heat;
+        if (now.Heat)
+        {
+            auto degrees = [](double value) { return std::to_wstring(std::lround(value)) + L" \x00B0" L"C"; };
+            heat = Say(L"CpuHeat", { Say(L"UseOf", { degrees(now.Heat->Hottest), degrees(now.Heat->Most) }) });
+            for (size_t i = 0; i < now.Heat->Cores.size(); ++i)
+                heat += (i % 4 ? L" \x00B7 " : L"\n    ") + Say(L"CoreHeat", { std::to_wstring(i + 1), degrees(now.Heat->Cores[i]) });
+        }
+        bool had = HeatMeter().Visibility() == Visibility::Visible;
+        show(HeatMeter(), HeatRing(), HeatNumber(), now.Heat ? now.Heat->Percent() : -1, heat);
+        if (had != now.Heat.has_value())
+            PlaceMeters();
+        show(MemoryMeter(), MemoryRing(), MemoryNumber(), now.Memory, Say(L"UseMemory", { Usage::Percent(now.Memory) + L" \x00B7 " + Usage::Bytes(now.MemoryUsed) }));
         std::wstring drives;
         for (auto const& drive : now.Drives)
-            drives += (drives.empty() ? L"" : L"\n") + Strings::Get(L"MeterDisk") + L" " + drive.Name + L" " + Say(L"UseOf", { Usage::Bytes(drive.Used), Usage::Bytes(drive.Size) });
-        show(DiskMeter(), DiskRing(), now.Drives.empty() ? -1 : now.Drives.front().Percent, drives);
-        show(GpuMeter(), GpuRing(), now.Gpu, L"GPU " + Usage::Percent(now.Gpu));
+            drives += (drives.empty() ? L"" : L"\n") + Strings::Get(L"MeterDisk") + L" " + drive.Name + L" " + Say(L"DiskFree", { Usage::Bytes(drive.Size - drive.Used), Usage::Bytes(drive.Size) });
+        show(DiskMeter(), DiskRing(), DiskNumber(), now.Drives.empty() ? -1 : now.Drives.front().Percent, drives);
+        show(GpuMeter(), GpuRing(), GpuNumber(), now.Gpu, L"GPU " + Usage::Percent(now.Gpu));
+        if (wanted && !now.Heat) all += L"\n" + Strings::Get(L"HeatNeeds");
         // The same tip each time, or it would close while it is read.
         auto tip = ToolTipService::GetToolTip(Meters()).try_as<ToolTip>();
         if (!tip) ToolTipService::SetToolTip(Meters(), tip = ToolTip());

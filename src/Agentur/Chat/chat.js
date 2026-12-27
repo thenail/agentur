@@ -76,7 +76,7 @@ function card(view, el) {
   el.setAttribute('role', 'group')
   el.setAttribute('aria-label', view.title ?? '')
   if (view.card === 'task') return task(view, el)
-  if (!view.open) {
+  if (!view.open && !view.asked) {
     el.className = ''
     const words = make('div', {}, view.answered
       ? make('dl', { class: 'fields' }, ...view.answered.flatMap((a) => [make('dt', {}, a.name), make('dd', {}, a.text)])) : view.line)
@@ -98,7 +98,11 @@ function card(view, el) {
   const words = (key, tag = 'input') => make(tag, { type: tag === 'input' ? 'text' : undefined, value: draft.text ?? '', placeholder: say(key), 'aria-label': say(key),
     oninput: (e) => { draft.text = e.target.value } })
 
-  if (view.card === 'permission') {
+  if (view.asked) {
+    // Only to be read: it is answered in the program that asks.
+    if (view.card === 'question') question(view, el, top, draft)
+    else el.replaceChildren(top, ...drawBlocks(view.body ?? [], true), make('div', { class: 'label' }, view.line))
+  } else if (view.card === 'permission') {
     const text = words('PageDenyWhy')
     el.replaceChildren(top, ...drawBlocks(view.body, true), make('div', { class: 'buttons' },
       make('button', { class: 'button main', 'data-choice': 'allow', onclick: () => send({ choice: 'allow' }) }, say('PageAllow')),
@@ -207,8 +211,8 @@ function question(view, el, top, draft, send) {
         many && draft.step > 0 && make('button', { class: 'button', onclick: () => { draft.step--; show(true) } }, say('PageBack')),
         many && make('span', { class: 'label' }, say('PageStep', draft.step + 1, view.questions.length)),
         draft.step < view.questions.length - 1
-          ? make('button', { class: 'button main end', 'data-choice': 'next', disabled: !isWhole(mine), onclick: () => { draft.step++; show(true) } }, say('PageNext'))
-          : make('button', { class: 'button main end', 'data-choice': 'send', disabled: !draft.answers.every(isWhole), onclick: () => send({
+          ? make('button', { class: 'button main end', 'data-choice': 'next', disabled: send && !isWhole(mine), onclick: () => { draft.step++; show(true) } }, say('PageNext'))
+          : send && make('button', { class: 'button main end', 'data-choice': 'send', disabled: !draft.answers.every(isWhole), onclick: () => send({
             answers: draft.answers.map((a) => ({ chosen: a.chosen, other: a.own ? a.other.trim() : '' })) }) }, say('PageSend')),
       ].filter(Boolean))
     }
@@ -224,7 +228,7 @@ function question(view, el, top, draft, send) {
       update()
     } })
     const choices = q.options.map((option) => make('label', { class: 'choice', onmouseenter: () => showPreview(option) },
-      make('input', { type: kind, name: view.id, checked: mine.chosen.includes(option.label), onfocus: () => showPreview(option), onchange: (e) => {
+      make('input', { type: kind, name: view.id, disabled: !send, checked: mine.chosen.includes(option.label), onfocus: () => showPreview(option), onchange: (e) => {
         if (!q.multi) { mine.chosen = [option.label]; mine.own = false }
         else mine.chosen = q.options.map((o) => o.label).filter((l) => l === option.label ? e.target.checked : mine.chosen.includes(l))
         showPreview(option)
@@ -238,9 +242,9 @@ function question(view, el, top, draft, send) {
         'aria-selected': String(i === draft.step), onclick: () => { draft.step = i; show(true) } }, each.header))),
       make('div', { id: 'q-' + view.id }, q.question),
       make('div', { class: `options ${previews ? 'previews' : ''}` },
-        make('div', { class: 'choices', role: q.multi ? 'group' : 'radiogroup', 'aria-labelledby': 'q-' + view.id }, ...choices, make('div', { class: 'choice' }, own, other)),
+        make('div', { class: 'choices', role: q.multi ? 'group' : 'radiogroup', 'aria-labelledby': 'q-' + view.id }, ...choices, ...(send ? [make('div', { class: 'choice' }, own, other)] : [])),
         previews && preview),
-      buttons].filter(Boolean).map((e) => { if (e.classList.contains('options')) for (const c of [...e.childNodes]) if (c.nodeType === 3) c.remove(); return e }))
+      buttons, !send && make('div', { class: 'label' }, view.line)].filter(Boolean).map((e) => { if (e.classList.contains('options')) for (const c of [...e.childNodes]) if (c.nodeType === 3) c.remove(); return e }))
     if (focus) el.querySelector('.choice input')?.focus()
   }
   show(false)
@@ -505,8 +509,8 @@ function take(message) {
     }
     views.set(view.id, view)
     if (view.kind === 'todo') { drawTodo(view); continue }
-    if (view.kind === 'card' && !view.open) drafts.delete(view.id)
-    if (view.kind === 'card' && view.open && !known && view.card !== 'task' && !message.reset) spoken.textContent = view.title
+    if (view.kind === 'card' && !view.open && !view.asked) drafts.delete(view.id)
+    if (view.kind === 'card' && (view.open || view.asked) && !known && view.card !== 'task' && !message.reset) spoken.textContent = view.title
     if (known) refresh(view.id)
     else if (view.parent) refresh(view.parent)
     else {

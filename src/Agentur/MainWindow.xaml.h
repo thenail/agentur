@@ -32,10 +32,11 @@ namespace winrt::Agentur::implementation
         /// The active chat.
         com_ptr<implementation::ChatPanel> Panel() const { return m_panels[m_active]; }
         std::vector<com_ptr<implementation::ChatPanel>> const& Panels() const { return m_panels; }
-        /// Shows a conversation in a chat of its own beside the others, if it
-        /// is not there already; "" is a new one.
-        void OpenBeside(std::wstring const& id);
+        /// Gives a conversation a chat of its own on the board, or moves it
+        /// there. On a full board it takes the place of the one at that place.
+        void PinToBoard(std::wstring const& id, std::optional<size_t> at = {});
         void Choose(size_t index);
+        /// Takes it off the board. The last chat is not on it and stays.
         void ClosePanel(size_t index);
         /// It is closed; the process may go on.
         void Leave();
@@ -180,7 +181,9 @@ namespace winrt::Agentur::implementation
         {
             std::wstring Key;
             Windows::Foundation::Point From{};
-            bool On{ false }, Held{ false }, Beside{ false };
+            bool On{ false }, Held{ false };
+            /// The place on the board it lands on.
+            std::optional<size_t> At;
             /// Which project it lands before; 0 is last.
             std::optional<long long> Before;
         };
@@ -190,6 +193,8 @@ namespace winrt::Agentur::implementation
         void OnLetGo(Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& e);
         void DragTo(Windows::Foundation::Point const& at);
         void Drop(Dragging const& drag);
+        void DragOverBoard(std::wstring const& id, Windows::Foundation::Point const& at);
+        void SaveBoard();
         void EndDrag();
         /// The left side as the model has it now. Soon: once for all that
         /// changes at the same time.
@@ -260,7 +265,7 @@ namespace winrt::Agentur::implementation
         {
             Microsoft::UI::Xaml::Controls::StackPanel Whole{ nullptr };
             Microsoft::UI::Xaml::Controls::ProgressRing Ring{ nullptr };
-            Microsoft::UI::Xaml::Controls::TextBlock Label{ nullptr };
+            Microsoft::UI::Xaml::Controls::TextBlock Number{ nullptr }, Label{ nullptr };
             Microsoft::UI::Xaml::Controls::ToolTip Tip{ nullptr };
         };
         std::map<std::wstring, PlanMeter> m_plans;
@@ -277,6 +282,8 @@ namespace winrt::Agentur::implementation
         void ShowFound(::Agentur::Core::Json::Value const& message);
         ::Agentur::Core::Json::Value const* Status(std::wstring const& id) const;
 
+        /// Those pinned to the board, and last the one that shows what is
+        /// chosen on the left.
         std::vector<com_ptr<implementation::ChatPanel>> m_panels;
         size_t m_active{ 0 };
 

@@ -75,7 +75,7 @@ namespace winrt::Agentur::implementation
             ToolTipService::SetToolTip(element, box_value(Strings::Get(key)));
             Automation::AutomationProperties::SetName(element, Strings::Get(key));
         };
-        name(CloseButton(), L"CloseChat");
+        name(CloseButton(), L"BoardOff");
         SuggestionButton().Content(box_value(Strings::Get(L"WorktreeSuggestYes")));
         name(AttachButton(), L"AttachTip");
         Box().GotFocus([this](auto&&, auto&&) { m_focused = true; ShowEdge(); });
@@ -180,7 +180,7 @@ namespace winrt::Agentur::implementation
         m_pageReady = false;
         Page().Close();
         BeginIn = nullptr;
-        Beside = Close = Escape = Grew = Changes = nullptr;
+        Close = Escape = Grew = Changes = nullptr;
         InCopy = nullptr;
         Key = nullptr;
         Reach = nullptr;
@@ -473,11 +473,12 @@ namespace winrt::Agentur::implementation
         if (std::exchange(m_calm, calm) != calm) Arrange();
     }
 
-    void ChatPanel::SetPlace(bool several, bool active, bool left, bool top)
+    void ChatPanel::SetPlace(bool several, bool pinned, bool active, bool left, bool top)
     {
         Root().BorderThickness(Thickness{ left ? 1.0 : 0.0, top ? 1.0 : 0.0, 0, 0 });
-        if (several == m_several && active == m_active) return;
+        if (several == m_several && pinned == m_pinned && active == m_active) return;
         m_several = several;
+        m_pinned = pinned;
         m_active = active;
         Arrange();
     }
@@ -487,6 +488,7 @@ namespace winrt::Agentur::implementation
         bool empty = Empty();
         // The left side has its name already, unless it is one of several.
         Heading().Visibility(m_several ? Visibility::Visible : Visibility::Collapsed);
+        CloseButton().Visibility(m_pinned ? Visibility::Visible : Visibility::Collapsed);
         TitleText().Opacity(m_active ? 1 : 0.62);
         // As wide as the page's column, which grows with its text.
         double wide = (m_calm || empty ? 680.0 : 812.0) * ::Agentur::Native::TextScale::Chosen;

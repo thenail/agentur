@@ -118,7 +118,6 @@ namespace winrt::Agentur::implementation
         };
         panel->Tokens = [this, raw] { DispatcherQueue().TryEnqueue([this, id = raw->Id()] { ShowTokens(id); }); };
         panel->InCopy = [this](std::wstring const& project) { NewCopyAsync(project); };
-        panel->Beside = [this] { OpenBeside({}); };
         panel->Reach = [this, raw](bool on) { Reach(raw->Id(), on); };
         // Not from inside its own event.
         panel->Close = [this, index] { DispatcherQueue().TryEnqueue([this, index] { if (auto i = index(); i < m_panels.size()) ClosePanel(i); }); };
@@ -137,20 +136,60 @@ namespace winrt::Agentur::implementation
         return std::nullopt;
     }
 
-    void MainWindow::OpenBeside(std::wstring const& id)
+    void MainWindow::PinToBoard(std::wstring const& id, std::optional<size_t> at)
     {
-        if (!m_services) return;
-        auto here = Here();
-        // There is only one empty chat.
-        auto there = id.empty() && !m_empty.empty() ? PanelOf(m_empty) : PanelOf(id);
-        if (!there && m_panels.size() < Ui::Arrangement::Most)
+        if (!m_services || id.empty()) return;
+        auto move = [this](size_t from, size_t to)
         {
-            AddPanel(m_active + 1);
-            ++m_active;
+            auto panel = m_panels[from];
+            m_panels.erase(m_panels.begin() + static_cast<ptrdiff_t>(from));
+            m_panels.insert(m_panels.begin() + static_cast<ptrdiff_t>(to), panel);
+        };
+        auto last = m_panels.size() - 1;
+        auto from = PanelOf(id);
+        if (m_page != Shown::Chat) ShowPage(Shown::Chat);
+        if (from && *from < last)
+        {
+            auto to = at && *at < last ? *at : *from;
+            move(*from, to);
+            m_active = to;
         }
-        else if (there) m_active = *there;
-        if (id.empty()) NewConversation(here);
-        else Open(id);
+        else if (m_panels.size() == Ui::Arrangement::Most)
+        {
+            if (!at || *at >= last) return Open(id);
+            // Never the same one in two chats.
+            if (from) m_panels[last]->Show(m_empty, {}, false);
+            m_active = *at;
+            Panel()->Show(id);
+        }
+        else
+        {
+            m_active = (std::min)(at.value_or(last), last);
+            if (from)
+            {
+                // It stays as it is, with what is written in it; the last one is new.
+                AddPanel(m_panels.size())->Show(m_empty, {}, false);
+                move(last, m_active);
+            }
+            else AddPanel(m_active)->Show(id);
+        }
+        // The last one has nothing to show before there is an empty conversation.
+        if (m_empty.empty() && m_panels.back()->Id().empty()) m_services->Send(Link::Make(Link::Type::NewConversation));
+        SaveBoard();
+        ChatsChanged();
+        Select();
+        Arrange();
+        DrawSoon();
+        Panel()->FocusComposer();
+    }
+
+    void MainWindow::SaveBoard()
+    {
+        std::vector<std::wstring> board;
+        for (size_t i = 0; i + 1 < m_panels.size(); ++i) board.push_back(m_panels[i]->Id());
+        if (m_services->Settings.Board == board) return;
+        m_services->Settings.Board = std::move(board);
+        m_services->SaveSettings();
     }
 
     void MainWindow::Choose(size_t index)
@@ -165,13 +204,15 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::ClosePanel(size_t index)
     {
-        if (m_panels.size() < 2 || index >= m_panels.size()) return;
+        if (index + 1 >= m_panels.size()) return;
         auto panel = m_panels[index];
         m_panels.erase(m_panels.begin() + static_cast<ptrdiff_t>(index));
         uint32_t at = 0;
         if (Chats().Children().IndexOf(*panel, at)) Chats().Children().RemoveAt(at);
         panel->Leave();
-        if (m_active > index || m_active == m_panels.size()) --m_active;
+        if (m_active > index) --m_active;
+        SaveBoard();
+        if (m_page != Shown::Chat) return;
         Choose(m_active);
         Panel()->FocusComposer();
     }
@@ -181,7 +222,8 @@ namespace winrt::Agentur::implementation
         if (!m_services) return;
         TellLook();
         FollowChanges();
-        auto last = Panel()->Id();
+        // Those on the board come back by themselves.
+        auto last = m_panels.back()->Id();
         if (auto status = Status(last); !status || TextOf(*status, L"title").empty()) last = m_services->Settings.LastShown;
         m_model.Select(Panel()->Id() == m_empty ? std::wstring() : Panel()->Id());
         if (m_services->Settings.LastShown == last) return;
@@ -248,7 +290,7 @@ namespace winrt::Agentur::implementation
             Grid::SetColumn(element, place.Column);
             Grid::SetColumnSpan(element, place.Columns);
             element.Visibility(place.Shown ? Visibility::Visible : Visibility::Collapsed);
-            panel->SetPlace(count > 1, i == m_active, !made.Tabs && place.Column > 0, !made.Tabs && place.Row > 0);
+            panel->SetPlace(count > 1, i + 1 < m_panels.size(), i == m_active, !made.Tabs && place.Column > 0, !made.Tabs && place.Row > 0);
             Automation::AutomationProperties::SetName(element, count > 1 ? Strings::Format(L"ChatNumber", { std::to_wstring(i + 1), std::to_wstring(count), panel->Title() }) : panel->Title());
         }
 
@@ -379,16 +421,14 @@ namespace winrt::Agentur::implementation
             if (std::hypot(at.X - m_drag.From.X, at.Y - m_drag.From.Y) < 8) return;
             if (row.Is == RowKind::Conversation)
             {
-                if (m_page != Shown::Chat || m_panels.size() == Ui::Arrangement::Most || PanelOf(row.Id)) return;
-                DropZone().Visibility(Visibility::Visible);
+                if (m_page != Shown::Chat) return;
             }
             m_drag.On = true;
             drawn->second.Item.Opacity(.5);
         }
         if (row.Is == RowKind::Conversation)
         {
-            m_drag.Beside = at.X >= Nav().ActualWidth() - DropZone().Width() - 16;
-            DropZone().Opacity(m_drag.Beside ? 1 : .6);
+            DragOverBoard(row.Id, at);
             return;
         }
 
@@ -413,6 +453,44 @@ namespace winrt::Agentur::implementation
         }
     }
 
+    void MainWindow::DragOverBoard(std::wstring const& id, Windows::Foundation::Point const& at)
+    {
+        auto last = m_panels.size() - 1;
+        auto from = PanelOf(id);
+        bool pinned = from && *from < last, full = m_panels.size() == Ui::Arrangement::Most;
+        m_drag.At.reset();
+        for (size_t i = 0; i < m_panels.size(); ++i)
+        {
+            Agentur::ChatPanel element = *m_panels[i];
+            if (element.Visibility() != Visibility::Visible || !element.IsLoaded()) continue;
+            auto to = element.TransformToVisual(Nav()).TransformPoint({ 0, 0 });
+            if (at.X < to.X || at.Y < to.Y || at.X >= to.X + element.ActualWidth() || at.Y >= to.Y + element.ActualHeight()) continue;
+            if (pinned ? i < last && i != *from : !full || i < last) m_drag.At = i;
+        }
+        // Where it would land is shown from the beginning, if there is a place free.
+        bool shown = m_drag.At || (!pinned && !full);
+        DropZone().Visibility(shown ? Visibility::Visible : Visibility::Collapsed);
+        if (!shown) return;
+        auto place = m_drag.At.value_or(last);
+        auto width = Chats().ActualWidth(), height = Chats().ActualHeight();
+        auto made = Ui::Arrangement::Of(static_cast<int>(m_panels.size()) + (pinned || full ? 0 : 1), static_cast<int>(place), width, height);
+        double left = 0, top = 0;
+        if (!made.Tabs)
+        {
+            auto const& lands = made.Places[place];
+            width /= made.Columns;
+            height /= made.Rows;
+            left = width * lands.Column;
+            top = height * lands.Row;
+            width *= lands.Columns;
+        }
+        DropZone().Margin(Thickness{ left + 8, top + 8, 0, 0 });
+        DropZone().Width((std::max)(0.0, width - 16));
+        DropZone().Height((std::max)(0.0, height - 16));
+        DropZone().Opacity(m_drag.At ? .94 : .5);
+        DropText().Text(pinned ? Strings::Get(L"DropMove") : full ? Strings::Format(L"DropReplace", { m_panels[place]->Title() }) : Strings::Get(L"DropPin"));
+    }
+
     void MainWindow::OnLetGo(Input::PointerRoutedEventArgs const&)
     {
         auto drag = m_drag;
@@ -425,7 +503,7 @@ namespace winrt::Agentur::implementation
         auto drawn = m_drawn.find(drag.Key);
         if (drawn == m_drawn.end()) return;
         auto const& row = drawn->second.Shows;
-        if (row.Is == RowKind::Conversation && drag.Beside) OpenBeside(std::wstring(row.Id));
+        if (row.Is == RowKind::Conversation && drag.At) PinToBoard(std::wstring(row.Id), drag.At);
         else if (row.Is == RowKind::Project && drag.Before) SendOrder(m_model.Moved(std::stoll(row.Id), *drag.Before, ::Agentur::Core::Time::Now()));
     }
 
@@ -607,6 +685,7 @@ namespace winrt::Agentur::implementation
         hear(m_services->Found, [this](Value const& message) { ShowFound(message); });
 
         auto queue = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+        HeatLabel().Text(Strings::Get(L"MeterHeat"));
         MemoryLabel().Text(Strings::Get(L"MeterMemory"));
         DiskLabel().Text(Strings::Get(L"MeterDisk"));
         m_pcRounds = queue.CreateTimer();
@@ -643,7 +722,15 @@ namespace winrt::Agentur::implementation
         };
         auto fits = [&](std::wstring const& id) { auto status = Status(id); return status && !IsSet(*status, L"hidden") && !TextOf(*status, L"title").empty() && listed(*status); };
         auto last = m_services->Settings.LastShown;
-        // One, also when there were several side by side.
+        for (auto const& id : std::vector(m_services->Settings.Board))
+            if (m_panels.size() < Ui::Arrangement::Most && fits(id) && !PanelOf(id))
+            {
+                auto at = m_panels.size() - 1;
+                if (m_active == at) ++m_active;
+                AddPanel(at)->Show(id, {}, false);
+            }
+        // What the last chat had. It may have been pinned since.
+        if (PanelOf(last)) last.clear();
         // Settings asked for from the tray stays, with the chat behind it.
         if (m_page != Shown::Chat)
         {
@@ -675,7 +762,8 @@ namespace winrt::Agentur::implementation
         m_wantsNew = false;
         if (m_changes) m_changes->CloseFile();
         ShowPage(Shown::Chat);
-        if (auto there = PanelOf(id)) m_active = *there;
+        // One on the board is there already; others go to the last chat.
+        m_active = PanelOf(id).value_or(m_panels.size() - 1);
         Panel()->Show(id, at);
         ChatsChanged();
         Select();
@@ -690,7 +778,10 @@ namespace winrt::Agentur::implementation
         if (TextOf(*status, L"title").empty())
         {
             m_empty = id;
-            if (show || (m_page == Shown::Chat && (m_wantsNew || PanelOf({})))) ShowEmpty();
+            bool blank = m_page == Shown::Chat && PanelOf({});
+            if (show || (m_page == Shown::Chat && m_wantsNew) || (blank && m_active + 1 == m_panels.size())) ShowEmpty();
+            // Not away from the one on the board that the user is in.
+            else if (blank) m_panels.back()->Show(m_empty, {}, false);
             return;
         }
         // Something has been said in it: now it has a place on the left.
@@ -703,10 +794,10 @@ namespace winrt::Agentur::implementation
         if (show) Open(id);
         if (auto there = PanelOf(id); there && IsSet(*status, L"hidden"))
         {
-            if (m_panels.size() > 1) ClosePanel(*there);
-            else if (m_page == Shown::Chat) NewConversation();
-            // Behind the page that is on show.
-            else Panel()->Show(m_empty);
+            if (*there + 1 < m_panels.size()) ClosePanel(*there);
+            else if (m_page == Shown::Chat && m_active == *there) NewConversation();
+            // Behind the page that is on show, or beside the one in use.
+            else m_panels.back()->Show(m_empty, {}, false);
         }
         DrawSoon();
         if (PanelOf(id)) Arrange();
@@ -1039,7 +1130,8 @@ namespace winrt::Agentur::implementation
             bool idle = row.State == Ui::Showing::Idle || row.State == Ui::Showing::Failed;
             add(L"MenuRename", [this, row] { RenameAsync(row.Id, row.Title); });
             add(row.Pinned ? L"MenuUnpin" : L"MenuPin", [this, row] { Ask(Link::Type::Pin, { { L"id", row.Id }, { L"on", !row.Pinned } }); });
-            add(L"MenuBeside", [this, row] { OpenBeside(row.Id); }, m_panels.size() < Ui::Arrangement::Most && !PanelOf(row.Id));
+            if (auto there = PanelOf(row.Id); there && *there + 1 < m_panels.size()) add(L"BoardOff", [this, row] { if (auto now = PanelOf(row.Id)) ClosePanel(*now); });
+            else add(L"MenuBoard", [this, row] { PinToBoard(row.Id); }, m_panels.size() < Ui::Arrangement::Most);
             add(L"MenuTerminal", [this, row] { Ask(Link::Type::Terminal, { { L"id", row.Id } }); }, idle && !row.Gone);
             if (auto status = Status(row.Id); status && idle && !row.Gone)
                 for (auto const& agent : ::Agentur::Core::Agents::All())
@@ -1350,7 +1442,7 @@ namespace winrt::Agentur::implementation
     std::vector<std::pair<ToggleSwitch, bool*>> MainWindow::Switches()
     {
         auto& settings = m_services->Settings;
-        return { { CommandsSwitch(), &settings.ShowCommands }, { AwakeSwitch(), &settings.KeepAwake },
+        return { { CommandsSwitch(), &settings.ShowCommands }, { AwakeSwitch(), &settings.KeepAwake }, { HeatSwitch(), &settings.ShowHeat },
                  { NeedsYouSwitch(), &settings.NotifyNeedsYou }, { DoneSwitch(), &settings.NotifyDone } };
     }
 
@@ -1365,6 +1457,7 @@ namespace winrt::Agentur::implementation
                 // What is said already looks different too.
                 if (each == CommandsSwitch())
                     for (auto const& panel : m_panels) panel->ShowAgain();
+                if (each == HeatSwitch()) MeasureAsync();
             }
     }
 
@@ -1517,8 +1610,7 @@ namespace winrt::Agentur::implementation
         if (!m_empty.empty()) m_wantsNew = false;
         if (m_changes) m_changes->CloseFile();
         ShowPage(Shown::Chat);
-        if (auto there = PanelOf(m_empty)) m_active = *there;
-        else if (auto blank = PanelOf({})) m_active = *blank;
+        m_active = m_panels.size() - 1;
         Panel()->Show(m_empty);
         ChatsChanged();
         Select();
@@ -1624,7 +1716,7 @@ namespace winrt::Agentur::implementation
         }
         auto drawn = m_drawn.find(std::wstring(unbox_value_or<hstring>(item.Tag(), L"")));
         if (drawn != m_drawn.end() && drawn->second.Shows.Is == RowKind::Conversation)
-            GetKeyState(VK_CONTROL) < 0 ? OpenBeside(drawn->second.Shows.Id) : Open(drawn->second.Shows.Id);
+            GetKeyState(VK_CONTROL) < 0 ? PinToBoard(drawn->second.Shows.Id) : Open(drawn->second.Shows.Id);
     }
 
     void MainWindow::ShowPage(Shown page)

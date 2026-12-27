@@ -37,7 +37,7 @@ namespace Agentur::Native
         if (m_query) PdhCloseQuery(m_query);
     }
 
-    PcMeter::Reading PcMeter::Read()
+    PcMeter::Reading PcMeter::Read(bool heat)
     {
         Reading reading;
         FILETIME idle{}, kernel{}, user{};
@@ -69,6 +69,17 @@ namespace Agentur::Native
             auto used = static_cast<double>(all.QuadPart - free.QuadPart);
             Reading::Drive drive{ name, 100 * used / static_cast<double>(all.QuadPart), used, static_cast<double>(all.QuadPart) };
             reading.Drives.insert(letter == windows[0] ? reading.Drives.begin() : reading.Drives.end(), std::move(drive));
+        }
+
+        if (HANDLE shared = heat ? OpenFileMappingW(FILE_MAP_READ, FALSE, L"CoreTempMappingObjectEx") : nullptr)
+        {
+            if (auto view = MapViewOfFile(shared, FILE_MAP_READ, 0, 0, 0))
+            {
+                MEMORY_BASIC_INFORMATION about{};
+                if (VirtualQuery(view, &about, sizeof(about))) reading.Heat = Core::Usage::HeatIn({ static_cast<char const*>(view), about.RegionSize });
+                UnmapViewOfFile(view);
+            }
+            CloseHandle(shared);
         }
 
         if (!m_query)

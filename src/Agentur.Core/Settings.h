@@ -39,6 +39,8 @@ namespace Agentur::Core
         bool NavCollapsed{ false };
         /// The conversation last on show, to begin with next time.
         std::wstring LastShown;
+        /// Those pinned to the board, in order.
+        std::vector<std::wstring> Board;
         /// Of all text in the app, in percent of what Windows has.
         int TextSize{ 100 };
         /// The .theme file whose look Agentur has, or empty: what Windows has.
@@ -49,6 +51,8 @@ namespace Agentur::Core
         bool NotifyNeedsYou{ true }, NotifyDone{ false };
         /// The PC does not go to sleep by itself while an agent works.
         bool KeepAwake{ false };
+        /// The CPU's temperature in the title bar, which takes the program Core Temp.
+        bool ShowHeat{ false };
         /// The quick window's: "Ctrl+Alt+Space", or empty for none.
         std::wstring QuickShortcut;
         /// The user has been told what being reached from the phone means.

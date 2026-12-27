@@ -174,7 +174,16 @@ TEST(Transcript_QuestionsAndPlansAreCards)
 {
     Made made;
     made.User(R"("go")");
-    made.Claude(R"([{"type":"tool_use","id":"q1","name":"AskUserQuestion","input":{"questions":[{"question":"Which?","header":"Way","options":[{"label":"A"},{"label":"B"}]}]}}])");
+    made.Claude(R"([{"type":"tool_use","id":"q1","name":"AskUserQuestion","input":{"questions":[{"question":"Which?","header":"Way","options":[{"label":"A","preview":"a | b\n  | c"},{"label":"B"}]}]}}])");
+    // Asked in another program, and not answered yet.
+    auto before = made.All();
+    auto open = Of(before, Kind::Request);
+    CHECK_EQ(open.size(), size_t{ 1 });
+    CHECK(open[0].State == State::Running);
+    CHECK(before.Session->SeemsToWait() && !before.Session->SeemsAtWork());
+    auto view = Chat::Describe(open[0], Recording::English());
+    CHECK(Json::IsSet(view, L"asked") && !Json::IsSet(view, L"open"));
+    CHECK(Json::TextOf(view.Find(L"questions")->Items()[0].Find(L"options")->Items()[0], L"preview").find(L"a | b\n  | c") != std::wstring::npos);
     made.Result("q1", R"("User has answered")", R"(,"toolUseResult":{"questions":[],"answers":{"Which?":"B"}})");
     made.Claude(R"([{"type":"tool_use","id":"p1","name":"ExitPlanMode","input":{"plan":"# Do it"}}])");
     made.User(R"([{"type":"tool_result","tool_use_id":"p1","is_error":true,"content":"No"}])", R"(,"toolUseResult":"Error")");
@@ -184,6 +193,7 @@ TEST(Transcript_QuestionsAndPlansAreCards)
     CHECK(cards[0].State == State::Done);
     CHECK_EQ(Json::TextOf(*cards[0].Output.Find(L"answers"), L"Which?"), std::wstring(L"B"));
     CHECK(cards[1].State == State::Denied);
+    CHECK(!page.Session->SeemsToWait());
 }
 
 TEST(Transcript_PagesMeet)

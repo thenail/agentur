@@ -41,8 +41,8 @@ namespace winrt::Agentur::implementation
         void SetCalm(bool calm);
         /// Which one it is among those in the window: several have headings,
         /// and the active one's is stronger. left, top: another is there.
-        void SetPlace(bool several, bool active, bool left, bool top);
-        std::function<void()> Beside, Close;
+        void SetPlace(bool several, bool pinned, bool active, bool left, bool top);
+        std::function<void()> Close;
         /// What has changed is to be shown, or not any more.
         std::function<void()> Changes;
         /// The tokens of this conversation are wanted.
@@ -76,7 +76,6 @@ namespace winrt::Agentur::implementation
         /// Pictures and files to go with the next message.
         fire_and_forget AttachAsync(std::vector<std::wstring> paths);
 
-        void OnBeside(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Beside) Beside(); }
         void OnClose(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Close) Close(); }
         void OnChanges(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Changes) Changes(); }
         void OnSuggestionClosed(Microsoft::UI::Xaml::Controls::InfoBar const&, IInspectable const&);
@@ -189,7 +188,7 @@ namespace winrt::Agentur::implementation
         std::set<std::wstring> m_noCopy;
         bool m_missing{ false };
         bool m_begun{ false };
-        bool m_several{ false }, m_active{ true };
+        bool m_several{ false }, m_pinned{ false }, m_active{ true };
 
         ::Agentur::Core::Chat::Writing m_writing;
         std::vector<std::wstring> m_suggested;

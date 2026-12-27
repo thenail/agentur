@@ -6,7 +6,7 @@ already installed on the PC.
 
 In development. The current version holds conversations with Claude and GitHub
 Copilot, and shows the projects you add. Those started elsewhere in them with Claude Code or Copilot CLI on the
-same PC are there too, to read, search and go on with. Up to four can be open side by side.
+same PC are there too, to read, search and go on with. Up to three can be pinned to a board beside the one that is open.
 It shows which files have changed and by how much, but leaves the Git work to the agents,
 and can give a conversation a worktree of its own.
 Tasks that a project keeps as [Backlog.md](https://github.com/MrLesk/Backlog.md) files are on the project's page, where a

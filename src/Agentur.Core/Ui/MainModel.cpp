@@ -53,6 +53,7 @@ namespace Agentur::Core::Ui
         if (state == L"waiting") return Showing::Waiting;
         if (state == L"working") return Showing::Working;
         if (state == L"queued") return Showing::Queued;
+        if (IsSet(conversation, L"elsewhereWaits")) return Showing::Waiting;
         if (IsSet(conversation, L"elsewhereWorks")) return Showing::Working;
         if (IsSet(conversation, L"failed")) return Showing::Failed;
         if (state == L"background") return Showing::Background;

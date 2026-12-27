@@ -756,8 +756,14 @@
   <data name="DropHere" xml:space="preserve">
     <value>Slip for at vedhæfte</value>
   </data>
-  <data name="DropBesideText.Text" xml:space="preserve">
-    <value>Slip for at åbne ved siden af</value>
+  <data name="DropPin" xml:space="preserve">
+    <value>Slip for at fastgøre på tavlen</value>
+  </data>
+  <data name="DropReplace" xml:space="preserve">
+    <value>Slip for at erstatte {0}</value>
+  </data>
+  <data name="DropMove" xml:space="preserve">
+    <value>Slip for at flytte hertil</value>
   </data>
   <data name="QueueTip" xml:space="preserve">
     <value>Send, når agenten er færdig</value>
@@ -768,11 +774,11 @@
   <data name="SuggestFiles" xml:space="preserve">
     <value>Filer i projektet</value>
   </data>
-  <data name="MenuBeside" xml:space="preserve">
-    <value>Åbn ved siden af</value>
+  <data name="MenuBoard" xml:space="preserve">
+    <value>Fastgør på tavlen</value>
   </data>
-  <data name="CloseChat" xml:space="preserve">
-    <value>Luk denne chat</value>
+  <data name="BoardOff" xml:space="preserve">
+    <value>Fjern fra tavlen</value>
   </data>
   <data name="NewChat" xml:space="preserve">
     <value>Ny samtale</value>
@@ -848,6 +854,21 @@
   </data>
   <data name="MeterDisk" xml:space="preserve">
     <value>Disk</value>
+  </data>
+  <data name="DiskFree" xml:space="preserve">
+    <value>{0} ledig af {1}</value>
+  </data>
+  <data name="MeterHeat" xml:space="preserve">
+    <value>Temp.</value>
+  </data>
+  <data name="CpuHeat" xml:space="preserve">
+    <value>CPU-temperatur {0}</value>
+  </data>
+  <data name="CoreHeat" xml:space="preserve">
+    <value>Kerne {0}: {1}</value>
+  </data>
+  <data name="HeatNeeds" xml:space="preserve">
+    <value>CPU&apos;ens temperatur vises, mens Core Temp kører</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Hukommelse</value>
@@ -950,6 +971,9 @@
   </data>
   <data name="AnsweredElsewhere" xml:space="preserve">
     <value>Besvaret på en anden enhed</value>
+  </data>
+  <data name="AskedElsewhere" xml:space="preserve">
+    <value>Svar i det program, hvor samtalen er åben.</value>
   </data>
   <data name="NoticeRemoteFailed" xml:space="preserve">
     <value>Din telefon kunne ikke forbindes</value>
@@ -1064,6 +1088,18 @@
   </data>
   <data name="AwakeSwitch.OffContent" xml:space="preserve">
     <value>Fra</value>
+  </data>
+  <data name="HeatSwitch.Header" xml:space="preserve">
+    <value>Vis CPU&apos;ens temperatur</value>
+  </data>
+  <data name="HeatSwitch.OnContent" xml:space="preserve">
+    <value>Til</value>
+  </data>
+  <data name="HeatSwitch.OffContent" xml:space="preserve">
+    <value>Fra</value>
+  </data>
+  <data name="HeatText.Text" xml:space="preserve">
+    <value>Kræver Core Temp, et program fra en anden producent. Installer det selv, og lad det køre; Agentur læser temperaturerne fra det.</value>
   </data>
   <data name="Changes" xml:space="preserve">
     <value>Ændringer</value>

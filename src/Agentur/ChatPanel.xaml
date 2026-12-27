@@ -17,7 +17,7 @@
         </Grid.RowDefinitions>
 
         <!-- Only with several side by side: a line that tells them apart -->
-        <Grid x:Name="Heading" Padding="24,4,8,4" ColumnSpacing="12" Visibility="Collapsed">
+        <Grid x:Name="Heading" MinHeight="40" Padding="24,4,8,4" ColumnSpacing="12" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -25,7 +25,7 @@
             <TextBlock x:Name="TitleText" Style="{StaticResource ChatTitle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center"
                        AutomationProperties.HeadingLevel="Level1" />
             <Button x:Name="CloseButton" Grid.Column="1" Style="{StaticResource SubtleButton}" Width="32" Height="32" Click="OnClose">
-                <FontIcon Glyph="&#xE8BB;" FontSize="10" Style="{StaticResource SecondaryIcon}" />
+                <FontIcon Glyph="&#xE77A;" FontSize="14" Style="{StaticResource SecondaryIcon}" />
             </Button>
         </Grid>
 

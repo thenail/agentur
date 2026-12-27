@@ -756,8 +756,14 @@
   <data name="DropHere" xml:space="preserve">
     <value>Drop to attach</value>
   </data>
-  <data name="DropBesideText.Text" xml:space="preserve">
-    <value>Drop to open beside</value>
+  <data name="DropPin" xml:space="preserve">
+    <value>Drop to pin it to the board</value>
+  </data>
+  <data name="DropReplace" xml:space="preserve">
+    <value>Drop to put it in place of {0}</value>
+  </data>
+  <data name="DropMove" xml:space="preserve">
+    <value>Drop to move it here</value>
   </data>
   <data name="QueueTip" xml:space="preserve">
     <value>Send when the agent is done</value>
@@ -768,11 +774,11 @@
   <data name="SuggestFiles" xml:space="preserve">
     <value>Files in the project</value>
   </data>
-  <data name="MenuBeside" xml:space="preserve">
-    <value>Open beside</value>
+  <data name="MenuBoard" xml:space="preserve">
+    <value>Pin to the board</value>
   </data>
-  <data name="CloseChat" xml:space="preserve">
-    <value>Close this chat</value>
+  <data name="BoardOff" xml:space="preserve">
+    <value>Take off the board</value>
   </data>
   <data name="NewChat" xml:space="preserve">
     <value>New conversation</value>
@@ -848,6 +854,21 @@
   </data>
   <data name="MeterDisk" xml:space="preserve">
     <value>Disk</value>
+  </data>
+  <data name="DiskFree" xml:space="preserve">
+    <value>{0} free of {1}</value>
+  </data>
+  <data name="MeterHeat" xml:space="preserve">
+    <value>Temp</value>
+  </data>
+  <data name="CpuHeat" xml:space="preserve">
+    <value>CPU temperature {0}</value>
+  </data>
+  <data name="CoreHeat" xml:space="preserve">
+    <value>Core {0}: {1}</value>
+  </data>
+  <data name="HeatNeeds" xml:space="preserve">
+    <value>The CPU&apos;s temperature is shown while Core Temp runs</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Memory</value>
@@ -950,6 +971,9 @@
   </data>
   <data name="AnsweredElsewhere" xml:space="preserve">
     <value>Answered on another device</value>
+  </data>
+  <data name="AskedElsewhere" xml:space="preserve">
+    <value>Answer it in the program where the conversation is open.</value>
   </data>
   <data name="NoticeRemoteFailed" xml:space="preserve">
     <value>Your phone could not be connected</value>
@@ -1064,6 +1088,18 @@
   </data>
   <data name="AwakeSwitch.OffContent" xml:space="preserve">
     <value>Off</value>
+  </data>
+  <data name="HeatSwitch.Header" xml:space="preserve">
+    <value>Show the CPU&apos;s temperature</value>
+  </data>
+  <data name="HeatSwitch.OnContent" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="HeatSwitch.OffContent" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="HeatText.Text" xml:space="preserve">
+    <value>Needs Core Temp, a program from another maker. Install it yourself and keep it running; Agentur reads the temperatures from it.</value>
   </data>
   <data name="Changes" xml:space="preserve">
     <value>Changes</value>

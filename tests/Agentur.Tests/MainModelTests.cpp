@@ -3,6 +3,8 @@
 #include "Times.h"
 #include "Ui/MainModel.h"
 
+#include <algorithm>
+
 using namespace Agentur::Core;
 using namespace Agentur::Core::Ui;
 using Kind = Row::Kind;
@@ -243,6 +245,9 @@ TEST(Main_OneSignForWhatMattersMost)
     given.Conversations[6].Set(L"elsewhereWorks", true);
     CHECK(given.Rows().back().Shows == Sign::Working);
     given.Conversations[6].Set(L"elsewhereWorks", false);
+    given.Conversations[6].Set(L"elsewhereWaits", true);
+    { auto rows = given.Rows(); CHECK(std::count_if(rows.begin(), rows.end(), [](auto const& row) { return row.Shows == Sign::Waiting; }) == 2); }
+    given.Conversations[6].Set(L"elsewhereWaits", false);
 
     // An open project leaves it to its conversations; a closed one tells the first.
     CHECK(given.Rows()[0].Shows == Sign::None);

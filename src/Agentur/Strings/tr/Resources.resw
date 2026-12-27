@@ -756,8 +756,14 @@
   <data name="DropHere" xml:space="preserve">
     <value>Eklemek için bırakın</value>
   </data>
-  <data name="DropBesideText.Text" xml:space="preserve">
-    <value>Yanda açmak için bırakın</value>
+  <data name="DropPin" xml:space="preserve">
+    <value>Panoya sabitlemek için bırakın</value>
+  </data>
+  <data name="DropReplace" xml:space="preserve">
+    <value>Şunun yerine koymak için bırakın: {0}</value>
+  </data>
+  <data name="DropMove" xml:space="preserve">
+    <value>Buraya taşımak için bırakın</value>
   </data>
   <data name="QueueTip" xml:space="preserve">
     <value>Aracı bitirince gönder</value>
@@ -768,11 +774,11 @@
   <data name="SuggestFiles" xml:space="preserve">
     <value>Projedeki dosyalar</value>
   </data>
-  <data name="MenuBeside" xml:space="preserve">
-    <value>Yanda aç</value>
+  <data name="MenuBoard" xml:space="preserve">
+    <value>Panoya sabitle</value>
   </data>
-  <data name="CloseChat" xml:space="preserve">
-    <value>Bu sohbeti kapat</value>
+  <data name="BoardOff" xml:space="preserve">
+    <value>Panodan kaldır</value>
   </data>
   <data name="NewChat" xml:space="preserve">
     <value>Yeni konuşma</value>
@@ -848,6 +854,21 @@
   </data>
   <data name="MeterDisk" xml:space="preserve">
     <value>Disk</value>
+  </data>
+  <data name="DiskFree" xml:space="preserve">
+    <value>{1} alanın {0} kadarı boş</value>
+  </data>
+  <data name="MeterHeat" xml:space="preserve">
+    <value>Sıc.</value>
+  </data>
+  <data name="CpuHeat" xml:space="preserve">
+    <value>CPU sıcaklığı {0}</value>
+  </data>
+  <data name="CoreHeat" xml:space="preserve">
+    <value>Çekirdek {0}: {1}</value>
+  </data>
+  <data name="HeatNeeds" xml:space="preserve">
+    <value>CPU sıcaklığı, Core Temp çalışırken gösterilir</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Bellek</value>
@@ -950,6 +971,9 @@
   </data>
   <data name="AnsweredElsewhere" xml:space="preserve">
     <value>Başka bir cihazda yanıtlandı</value>
+  </data>
+  <data name="AskedElsewhere" xml:space="preserve">
+    <value>Konuşmanın açık olduğu programda yanıtlayın.</value>
   </data>
   <data name="NoticeRemoteFailed" xml:space="preserve">
     <value>Telefonunuz bağlanamadı</value>
@@ -1064,6 +1088,18 @@
   </data>
   <data name="AwakeSwitch.OffContent" xml:space="preserve">
     <value>Kapalı</value>
+  </data>
+  <data name="HeatSwitch.Header" xml:space="preserve">
+    <value>CPU sıcaklığını göster</value>
+  </data>
+  <data name="HeatSwitch.OnContent" xml:space="preserve">
+    <value>Açık</value>
+  </data>
+  <data name="HeatSwitch.OffContent" xml:space="preserve">
+    <value>Kapalı</value>
+  </data>
+  <data name="HeatText.Text" xml:space="preserve">
+    <value>Başka bir üreticinin programı olan Core Temp gerekir. Kendiniz yükleyin ve açık tutun; Agentur sıcaklıkları ondan okur.</value>
   </data>
   <data name="Changes" xml:space="preserve">
     <value>Değişiklikler</value>

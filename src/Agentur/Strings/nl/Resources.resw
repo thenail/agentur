@@ -756,8 +756,14 @@
   <data name="DropHere" xml:space="preserve">
     <value>Zet hier neer om toe te voegen</value>
   </data>
-  <data name="DropBesideText.Text" xml:space="preserve">
-    <value>Zet hier neer om ernaast te openen</value>
+  <data name="DropPin" xml:space="preserve">
+    <value>Zet hier neer om op het bord vast te maken</value>
+  </data>
+  <data name="DropReplace" xml:space="preserve">
+    <value>Zet hier neer om {0} te vervangen</value>
+  </data>
+  <data name="DropMove" xml:space="preserve">
+    <value>Zet hier neer om hierheen te verplaatsen</value>
   </data>
   <data name="QueueTip" xml:space="preserve">
     <value>Verzenden als de agent klaar is</value>
@@ -768,11 +774,11 @@
   <data name="SuggestFiles" xml:space="preserve">
     <value>Bestanden in het project</value>
   </data>
-  <data name="MenuBeside" xml:space="preserve">
-    <value>Ernaast openen</value>
+  <data name="MenuBoard" xml:space="preserve">
+    <value>Op het bord vastmaken</value>
   </data>
-  <data name="CloseChat" xml:space="preserve">
-    <value>Deze chat sluiten</value>
+  <data name="BoardOff" xml:space="preserve">
+    <value>Van het bord halen</value>
   </data>
   <data name="NewChat" xml:space="preserve">
     <value>Nieuw gesprek</value>
@@ -848,6 +854,21 @@
   </data>
   <data name="MeterDisk" xml:space="preserve">
     <value>Schijf</value>
+  </data>
+  <data name="DiskFree" xml:space="preserve">
+    <value>{0} vrij van {1}</value>
+  </data>
+  <data name="MeterHeat" xml:space="preserve">
+    <value>Temp.</value>
+  </data>
+  <data name="CpuHeat" xml:space="preserve">
+    <value>CPU-temperatuur {0}</value>
+  </data>
+  <data name="CoreHeat" xml:space="preserve">
+    <value>Kern {0}: {1}</value>
+  </data>
+  <data name="HeatNeeds" xml:space="preserve">
+    <value>De CPU-temperatuur is te zien zolang Core Temp actief is</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Geheugen</value>
@@ -950,6 +971,9 @@
   </data>
   <data name="AnsweredElsewhere" xml:space="preserve">
     <value>Beantwoord op een ander apparaat</value>
+  </data>
+  <data name="AskedElsewhere" xml:space="preserve">
+    <value>Antwoord in het programma waarin het gesprek is geopend.</value>
   </data>
   <data name="NoticeRemoteFailed" xml:space="preserve">
     <value>Je telefoon kan niet worden verbonden</value>
@@ -1064,6 +1088,18 @@
   </data>
   <data name="AwakeSwitch.OffContent" xml:space="preserve">
     <value>Uit</value>
+  </data>
+  <data name="HeatSwitch.Header" xml:space="preserve">
+    <value>CPU-temperatuur tonen</value>
+  </data>
+  <data name="HeatSwitch.OnContent" xml:space="preserve">
+    <value>Aan</value>
+  </data>
+  <data name="HeatSwitch.OffContent" xml:space="preserve">
+    <value>Uit</value>
+  </data>
+  <data name="HeatText.Text" xml:space="preserve">
+    <value>Vereist Core Temp, een programma van een andere maker. Installeer het zelf en laat het actief; Agentur leest de temperaturen eruit.</value>
   </data>
   <data name="Changes" xml:space="preserve">
     <value>Wijzigingen</value>

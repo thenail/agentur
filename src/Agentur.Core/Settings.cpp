@@ -152,11 +152,15 @@ namespace Agentur::Core
         s.NotifyNeedsYou = !root.Find(L"notifyNeedsYou") || Json::IsSet(root, L"notifyNeedsYou");
         s.NotifyDone = Json::IsSet(root, L"notifyDone");
         s.KeepAwake = Json::IsSet(root, L"keepAwake");
+        s.ShowHeat = Json::IsSet(root, L"showHeat");
         s.QuickShortcut = Json::TextOf(root, L"quickShortcut");
         s.PhoneExplained = Json::IsSet(root, L"phoneExplained");
         if (auto programs = root.Find(L"programs"))
             for (auto const& [agent, path] : programs->Members())
                 if (auto text = path.AsString(); text && !text->empty()) s.Programs[agent] = *text;
+        if (auto board = root.Find(L"board"))
+            for (auto const& each : board->Items())
+                if (auto id = each.AsString(); id && !id->empty()) s.Board.push_back(*id);
         if (auto folders = root.Find(L"trustedFolders"))
             for (auto const& folder : folders->Items())
                 if (auto path = folder.AsString(); path && !path->empty()) s.TrustedFolders.push_back(*path);
@@ -176,11 +180,15 @@ namespace Agentur::Core
         root.Set(L"navPaneWidth", NavPaneWidth);
         root.Set(L"navCollapsed", NavCollapsed);
         root.Set(L"lastShown", LastShown);
+        auto board = Json::Value::MakeArray();
+        for (auto const& each : Board) board.Append(each);
+        root.Set(L"board", board);
         root.Set(L"lastAgent", LastAgent);
         root.Set(L"showCommands", ShowCommands);
         root.Set(L"notifyNeedsYou", NotifyNeedsYou);
         root.Set(L"notifyDone", NotifyDone);
         root.Set(L"keepAwake", KeepAwake);
+        root.Set(L"showHeat", ShowHeat);
         root.Set(L"quickShortcut", QuickShortcut);
         root.Set(L"phoneExplained", PhoneExplained);
         auto programs = Json::Value::MakeObject();

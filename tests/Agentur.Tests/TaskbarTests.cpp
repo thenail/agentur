@@ -176,9 +176,9 @@ TEST(Shortcut_OnlyThoseThatNobodyElseNeeds)
 TEST(Settings_TheTaskbarsSurviveTheFile)
 {
     AppSettings settings;
-    CHECK(settings.NotifyNeedsYou && !settings.NotifyDone && !settings.KeepAwake && settings.QuickShortcut.empty());
+    CHECK(settings.NotifyNeedsYou && !settings.NotifyDone && !settings.KeepAwake && !settings.ShowHeat && settings.QuickShortcut.empty());
     settings.NotifyNeedsYou = false;
-    settings.NotifyDone = settings.KeepAwake = settings.PhoneExplained = true;
+    settings.NotifyDone = settings.KeepAwake = settings.ShowHeat = settings.PhoneExplained = true;
     settings.QuickShortcut = L"Ctrl+Alt+Space";
     CHECK(settings == AppSettings::FromJson(settings.ToJson()));
 }

@@ -756,8 +756,14 @@
   <data name="DropHere" xml:space="preserve">
     <value>Liitä pudottamalla</value>
   </data>
-  <data name="DropBesideText.Text" xml:space="preserve">
-    <value>Avaa vierekkäin pudottamalla</value>
+  <data name="DropPin" xml:space="preserve">
+    <value>Kiinnitä tauluun pudottamalla</value>
+  </data>
+  <data name="DropReplace" xml:space="preserve">
+    <value>Korvaa pudottamalla: {0}</value>
+  </data>
+  <data name="DropMove" xml:space="preserve">
+    <value>Siirrä tähän pudottamalla</value>
   </data>
   <data name="QueueTip" xml:space="preserve">
     <value>Lähetä, kun agentti on valmis</value>
@@ -768,11 +774,11 @@
   <data name="SuggestFiles" xml:space="preserve">
     <value>Projektin tiedostot</value>
   </data>
-  <data name="MenuBeside" xml:space="preserve">
-    <value>Avaa vieressä</value>
+  <data name="MenuBoard" xml:space="preserve">
+    <value>Kiinnitä tauluun</value>
   </data>
-  <data name="CloseChat" xml:space="preserve">
-    <value>Sulje tämä chatti</value>
+  <data name="BoardOff" xml:space="preserve">
+    <value>Poista taululta</value>
   </data>
   <data name="NewChat" xml:space="preserve">
     <value>Uusi keskustelu</value>
@@ -848,6 +854,21 @@
   </data>
   <data name="MeterDisk" xml:space="preserve">
     <value>Levy</value>
+  </data>
+  <data name="DiskFree" xml:space="preserve">
+    <value>{0} vapaana, yhteensä {1}</value>
+  </data>
+  <data name="MeterHeat" xml:space="preserve">
+    <value>Lämpö</value>
+  </data>
+  <data name="CpuHeat" xml:space="preserve">
+    <value>Suorittimen lämpötila {0}</value>
+  </data>
+  <data name="CoreHeat" xml:space="preserve">
+    <value>Ydin {0}: {1}</value>
+  </data>
+  <data name="HeatNeeds" xml:space="preserve">
+    <value>Suorittimen lämpötila näkyy, kun Core Temp on käynnissä</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Muisti</value>
@@ -950,6 +971,9 @@
   </data>
   <data name="AnsweredElsewhere" xml:space="preserve">
     <value>Vastattu toisessa laitteessa</value>
+  </data>
+  <data name="AskedElsewhere" xml:space="preserve">
+    <value>Vastaa ohjelmassa, jossa keskustelu on avoinna.</value>
   </data>
   <data name="NoticeRemoteFailed" xml:space="preserve">
     <value>Puhelinta ei voitu yhdistää</value>
@@ -1064,6 +1088,18 @@
   </data>
   <data name="AwakeSwitch.OffContent" xml:space="preserve">
     <value>Ei käytössä</value>
+  </data>
+  <data name="HeatSwitch.Header" xml:space="preserve">
+    <value>Näytä suorittimen lämpötila</value>
+  </data>
+  <data name="HeatSwitch.OnContent" xml:space="preserve">
+    <value>Käytössä</value>
+  </data>
+  <data name="HeatSwitch.OffContent" xml:space="preserve">
+    <value>Ei käytössä</value>
+  </data>
+  <data name="HeatText.Text" xml:space="preserve">
+    <value>Vaatii Core Temp -ohjelman, joka on toisen valmistajan. Asenna se itse ja pidä se käynnissä; Agentur lukee lämpötilat siitä.</value>
   </data>
   <data name="Changes" xml:space="preserve">
     <value>Muutokset</value>

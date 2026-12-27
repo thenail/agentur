@@ -756,8 +756,14 @@
   <data name="DropHere" xml:space="preserve">
     <value>ドロップして添付</value>
   </data>
-  <data name="DropBesideText.Text" xml:space="preserve">
-    <value>ドロップして横に開く</value>
+  <data name="DropPin" xml:space="preserve">
+    <value>ドロップしてボードにピン留め</value>
+  </data>
+  <data name="DropReplace" xml:space="preserve">
+    <value>ドロップして {0} と置き換え</value>
+  </data>
+  <data name="DropMove" xml:space="preserve">
+    <value>ドロップしてここに移動</value>
   </data>
   <data name="QueueTip" xml:space="preserve">
     <value>エージェントの完了後に送信</value>
@@ -768,11 +774,11 @@
   <data name="SuggestFiles" xml:space="preserve">
     <value>プロジェクト内のファイル</value>
   </data>
-  <data name="MenuBeside" xml:space="preserve">
-    <value>横に開く</value>
+  <data name="MenuBoard" xml:space="preserve">
+    <value>ボードにピン留めする</value>
   </data>
-  <data name="CloseChat" xml:space="preserve">
-    <value>このチャットを閉じる</value>
+  <data name="BoardOff" xml:space="preserve">
+    <value>ボードから外す</value>
   </data>
   <data name="NewChat" xml:space="preserve">
     <value>新しい会話</value>
@@ -848,6 +854,21 @@
   </data>
   <data name="MeterDisk" xml:space="preserve">
     <value>ディスク</value>
+  </data>
+  <data name="DiskFree" xml:space="preserve">
+    <value>空き {0} / {1}</value>
+  </data>
+  <data name="MeterHeat" xml:space="preserve">
+    <value>温度</value>
+  </data>
+  <data name="CpuHeat" xml:space="preserve">
+    <value>CPU 温度 {0}</value>
+  </data>
+  <data name="CoreHeat" xml:space="preserve">
+    <value>コア {0}: {1}</value>
+  </data>
+  <data name="HeatNeeds" xml:space="preserve">
+    <value>CPU 温度は Core Temp の実行中に表示されます</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>メモリ</value>
@@ -950,6 +971,9 @@
   </data>
   <data name="AnsweredElsewhere" xml:space="preserve">
     <value>別のデバイスで回答済み</value>
+  </data>
+  <data name="AskedElsewhere" xml:space="preserve">
+    <value>会話を開いているプログラムで回答してください。</value>
   </data>
   <data name="NoticeRemoteFailed" xml:space="preserve">
     <value>スマートフォンを接続できませんでした</value>
@@ -1064,6 +1088,18 @@
   </data>
   <data name="AwakeSwitch.OffContent" xml:space="preserve">
     <value>オフ</value>
+  </data>
+  <data name="HeatSwitch.Header" xml:space="preserve">
+    <value>CPU 温度を表示する</value>
+  </data>
+  <data name="HeatSwitch.OnContent" xml:space="preserve">
+    <value>オン</value>
+  </data>
+  <data name="HeatSwitch.OffContent" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="HeatText.Text" xml:space="preserve">
+    <value>別の開発元のプログラム Core Temp が必要です。ご自身でインストールして実行しておくと、Agentur がそこから温度を読み取ります。</value>
   </data>
   <data name="Changes" xml:space="preserve">
     <value>変更</value>

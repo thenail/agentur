@@ -756,8 +756,14 @@
   <data name="DropHere" xml:space="preserve">
     <value>놓아서 첨부</value>
   </data>
-  <data name="DropBesideText.Text" xml:space="preserve">
-    <value>놓아서 옆에 열기</value>
+  <data name="DropPin" xml:space="preserve">
+    <value>놓아서 보드에 고정</value>
+  </data>
+  <data name="DropReplace" xml:space="preserve">
+    <value>놓아서 {0} 대신 넣기</value>
+  </data>
+  <data name="DropMove" xml:space="preserve">
+    <value>놓아서 여기로 이동</value>
   </data>
   <data name="QueueTip" xml:space="preserve">
     <value>에이전트가 완료하면 보내기</value>
@@ -768,11 +774,11 @@
   <data name="SuggestFiles" xml:space="preserve">
     <value>프로젝트의 파일</value>
   </data>
-  <data name="MenuBeside" xml:space="preserve">
-    <value>옆에 열기</value>
+  <data name="MenuBoard" xml:space="preserve">
+    <value>보드에 고정</value>
   </data>
-  <data name="CloseChat" xml:space="preserve">
-    <value>이 채팅 닫기</value>
+  <data name="BoardOff" xml:space="preserve">
+    <value>보드에서 빼기</value>
   </data>
   <data name="NewChat" xml:space="preserve">
     <value>새 대화</value>
@@ -848,6 +854,21 @@
   </data>
   <data name="MeterDisk" xml:space="preserve">
     <value>디스크</value>
+  </data>
+  <data name="DiskFree" xml:space="preserve">
+    <value>{1} 중 {0} 사용 가능</value>
+  </data>
+  <data name="MeterHeat" xml:space="preserve">
+    <value>온도</value>
+  </data>
+  <data name="CpuHeat" xml:space="preserve">
+    <value>CPU 온도 {0}</value>
+  </data>
+  <data name="CoreHeat" xml:space="preserve">
+    <value>코어 {0}: {1}</value>
+  </data>
+  <data name="HeatNeeds" xml:space="preserve">
+    <value>CPU 온도는 Core Temp가 실행 중일 때 표시됩니다</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>메모리</value>
@@ -950,6 +971,9 @@
   </data>
   <data name="AnsweredElsewhere" xml:space="preserve">
     <value>다른 장치에서 답변함</value>
+  </data>
+  <data name="AskedElsewhere" xml:space="preserve">
+    <value>대화가 열려 있는 프로그램에서 답변하세요.</value>
   </data>
   <data name="NoticeRemoteFailed" xml:space="preserve">
     <value>휴대폰을 연결할 수 없습니다</value>
@@ -1064,6 +1088,18 @@
   </data>
   <data name="AwakeSwitch.OffContent" xml:space="preserve">
     <value>끔</value>
+  </data>
+  <data name="HeatSwitch.Header" xml:space="preserve">
+    <value>CPU 온도 표시</value>
+  </data>
+  <data name="HeatSwitch.OnContent" xml:space="preserve">
+    <value>켬</value>
+  </data>
+  <data name="HeatSwitch.OffContent" xml:space="preserve">
+    <value>끔</value>
+  </data>
+  <data name="HeatText.Text" xml:space="preserve">
+    <value>다른 제작사의 프로그램인 Core Temp가 필요합니다. 직접 설치하고 실행해 두면 Agentur가 온도를 읽어 옵니다.</value>
   </data>
   <data name="Changes" xml:space="preserve">
     <value>변경 내용</value>

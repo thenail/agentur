@@ -257,4 +257,32 @@ namespace Agentur::Core::Usage
         if (use.Gpu >= 0) add(L"GPU " + Percent(use.Gpu));
         return line;
     }
+
+    std::optional<Heat> HeatIn(std::string_view shared)
+    {
+        // Load[256], TjMax[128], cores, processors, Temp[256], four figures,
+        // the name[100], and then two flags.
+        constexpr size_t Most = 256 * 4, Count = Most + 128 * 4, Degrees = Count + 8, Flags = Degrees + 256 * 4 + 16 + 100;
+        if (shared.size() < Flags + 2) return std::nullopt;
+        auto number = [&](size_t at) { unsigned value; memcpy(&value, shared.data() + at, 4); return value; };
+        auto cores = number(Count), processors = number(Count + 4);
+        if (!cores || !processors || processors > 128 || cores > 256 / processors) return std::nullopt;
+        bool fahrenheit = shared[Flags] != 0, below = shared[Flags + 1] != 0;
+        Heat heat;
+        for (unsigned i = 0; i < cores * processors; ++i)
+        {
+            float value;
+            memcpy(&value, shared.data() + Degrees + 4 * i, 4);
+            double most = number(Most + 4 * (i / cores)), degrees = value;
+            if (fahrenheit) degrees = (below ? degrees : degrees - 32) * 5 / 9;
+            if (below) degrees = most - degrees;
+            // It has not measured yet, or it is something else that is there.
+            if (!(degrees > 0 && degrees < 200) || most < 40 || most > 200) return std::nullopt;
+            heat.Cores.push_back(degrees);
+            if (heat.Most > 0 && degrees / most <= heat.Hottest / heat.Most) continue;
+            heat.Hottest = degrees;
+            heat.Most = most;
+        }
+        return heat;
+    }
 }

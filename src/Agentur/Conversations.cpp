@@ -927,6 +927,7 @@ namespace Agentur
         status.Set(L"unread", is.Unread);
         status.Set(L"failed", is.Failed);
         status.Set(L"elsewhere", conversation.Elsewhere);
+        status.Set(L"elsewhereWaits", conversation.Elsewhere && conversation.Reader && conversation.Reader->SeemsToWait());
         status.Set(L"elsewhereWorks", conversation.Elsewhere && conversation.Reader && conversation.Reader->SeemsAtWork());
         status.Set(L"since", session && session->Working() ? conversation.Since1970 : conversation.Elsewhere && conversation.Reader ? conversation.Reader->AtWorkSince() : 0.0);
         status.Set(L"writing", session && session->Working() ? std::floor(session->Writing()) : 0.0);

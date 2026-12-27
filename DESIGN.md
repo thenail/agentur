@@ -42,7 +42,7 @@ Kabelpost", Kabelpost's `DESIGN.md` has the details.
 - The left side lists **projects** (folders). Each one expands to its
   conversations, and each conversation shows whether it is working, waiting for
   the user or done.
-- One chat on the right by default, and up to four side by side.
+- One chat on the right by default, and a board where up to three more are pinned beside it.
 - Only projects the user has added are listed, so the left side starts empty. Conversations started
   elsewhere in them with the same command-line tools are listed too, and can be resumed.
 - Tool calls, commands and file changes are shown so they can be reviewed.
@@ -247,7 +247,7 @@ characters: the first message, and then as much of the end as there is room for.
 
 | State | Meaning | Shown as |
 | --- | --- | --- |
-| Working | A turn is running | Green arc that turns, and **Working** at the end of the chat |
+| Working | A turn is running | Subdued green arc that turns, and **Working** at the end of the chat |
 | Waiting for you | A permission request or question is open | Orange disc with an exclamation mark, and a bold title |
 | Queued | Waiting for a free place (§3) | Grey clock |
 | Background | No turn is running, but a background task is or a wakeup is scheduled (§3) | Green ring with a dot in it; "Running in the background" or "Will continue at 14:00" |
@@ -541,7 +541,7 @@ taskbar's own symbols. Conversations on the left side have a sign of their state
   before the labels are. Narrator reads the title, the state and then the labels.
 - A project keeps to one line.
 - The five latest conversations show under each project, the rest under "More".
-- Right-click a conversation: rename, pin, open beside, open in terminal, hide.
+- Right-click a conversation: rename, pin, pin to the board, open in terminal, hide.
 - Pointing at a conversation shows a cross in the place of its age. It hides the conversation at once, without a question, since the
   project's page has it and can show it again. An agent at work in it goes on.
   Right-click a project: new conversation, open folder, open in editor, move up or down, remove from Agentur (the folder stays, and it comes back when it is added). In a git
@@ -581,16 +581,18 @@ the button then opens the left side over the chat for a moment.
   dot is the last line of the conversation for as long as the agent works. That it starts or waits in the queue is said there too.
 - The arrow at the left of the title bar goes back from a page to the one that led to it: from the permission history to
   Settings, and from Settings to the chats as they were left. In the chats it is grey; it does not go between conversations.
-- There is nothing above the conversation: its name is on the left. Only with several side by side has each a thin line
-  with its name and a cross.
+- There is nothing above the conversation: its name is on the left. Only with some pinned to the board has each a thin line
+  with its name, and those pinned a button that takes them off.
 - While an answer is written, the page glides after it instead of jumping a line at a time,
   with some space left under the text. Scrolling up stops it at once. Sending a message goes
   to the end. With animations turned off in Windows, nothing fades or glides.
-- Choosing a conversation shows it in the active chat. **Open beside** (◫,
-  Ctrl+click or a drag to the right edge) adds a chat, up to four: side by side,
-  then two by two. Each needs 420 px. When the window is too narrow, the active
+- **The board.** A conversation dragged from the left into the chats is pinned there, as **Pin to the board** in its menu and
+  Ctrl+click do. Up to three are pinned. The last chat is never pinned: it shows what is chosen on the left, and new conversations.
+  Choosing one that is pinned goes to it. If the one in the last chat is pinned, the last chat is empty.
+- While dragging, a frame shows where it will land. On a full board it takes the place of the one it is dropped on. One that is pinned already moves.
+- The chats stand side by side, then two by two. Each needs 420 px. When the window is too narrow, the active
   chat is shown and the others wait as tabs.
-- The window opens with one chat, also when there were several. Others are opened beside it on request.
+- There is one board, for all projects. It is there again when the window is opened.
 - One waiting for its turn stands above the message box, where it can be changed or taken back, and is sent
   when the turn ends. After **Stop**, a failure or a restart it is kept there until the user sends it.
 - Text appears as it is written. The view follows the end only while the user is
@@ -637,7 +639,7 @@ card of its own in the chat:
 - **Question.** Claude asks one to four questions at a time, each with two to four options
   and a short heading. Several questions are steps in one card, named by their headings. Options
   are radio buttons, or tick boxes when more than one may be chosen, and **Other** is always
-  there. An option's preview is shown beside the options, or below in a narrow chat, as Markdown.
+  there. An option's preview is shown beside the options, or below in a narrow chat, with its lines and spaces as they are; as Markdown if it has code fences.
   - Choosing never sends. **Send** does, once every question has an answer.
   - Writing in the message box instead answers the whole card in the user's own words. Claude
     Code has a field for that (`response`).
@@ -724,7 +726,8 @@ and a light passes over the words. With Windows' animations off they stand still
 
 **Followed in another program.** A conversation open elsewhere is read from its file every second. **Working** is at its end
 as long as its last record leaves something to do, and a background task that ended has a line. The list on the left shows
-it as working too, also when no chat shows it. Only Claude's files tell this; a Copilot conversation at work elsewhere has no sign.
+it as working too, also when no chat shows it. A question or a plan that has no answer yet is shown with its choices, to be read
+only, since it is answered where it was asked; the list says that it waits for the user. A permission asked for there is not in the file. Only Claude's files tell this; a Copilot conversation at work elsewhere has no sign.
 
 **Summary line.** With **Show commands and output** off, two or more commands, reads, searches and web lookups in a row are folded into one line:
 
@@ -911,7 +914,7 @@ what there is to choose: the agent and its model. They start as last used, so th
 to type and press Enter. A worktree is chosen in the project's menu instead (§11).
 
 - It always belongs to a project, so the message box has no folder to choose. The **+** at the right
-  of a project starts one there; Ctrl+N and **Open beside** start one in the active chat's project. The
+  of a project starts one there; Ctrl+N starts one in the active chat's project. The
   greeting says which: "What shall we work on in Kabelpost?" Before there is any project, Send
   asks for a folder and then sends.
 - The agent is started in the folder at once, so that the first answer comes sooner. If
@@ -1066,9 +1069,14 @@ its conversations.
 | Memory | Private working set of each process in the job, added up | |
 | GPU | Windows' performance counters "GPU Engine", by process | The busiest engine counts. "—" when the graphics driver does not report it |
 
-- **The whole PC** has four small rings at the right of the title bar: CPU, memory, disk and GPU. They are orange, and red from
+- **The whole PC** has rings at the right of the title bar with the percentage in them: CPU, its temperature, memory, disk and GPU. They are orange, and red from
   90 %. The tip has the figures, and a click opens the page. GPU is the busiest engine, as in Task
-  Manager. Disk is how full the drive with Windows is, and the tip says how many GB of it and of the PC's other drives are used. The window measures them itself, every three seconds and only while it can be seen. In a narrow window they are not there.
+  Manager. Disk is how full the drive with Windows is, and the tip says how many GB of it and of the PC's other drives are free. The window measures them itself, every three seconds and only while it can be seen. In a narrow window they are not there.
+- **The CPU's temperature** is there when the user has turned it on in Settings; at first it is off. It is that of the hottest core, in percent of the highest the processor may have (100 °C for many). The tip has
+  degrees, and those of each core. Windows does not tell this to programs without a driver, and Agentur installs none: it reads what the program
+  [Core Temp](https://www.alcpu.com/CoreTemp/) shares while it runs. Without it the ring is not there, and the tip says why. Settings only
+  names the program: the Store's rules (10.2.3, 10.2.4) let an app neither offer to install somebody
+  else's program nor, generally, bring a driver, and a driver is what it takes.
 - **It must cost next to nothing itself.** With the page or a tooltip open, the host measures every two
   seconds; otherwise only CPU and memory every 30 seconds, for the label, and nothing when no agent runs. GPU
   is read only for the page and tooltips.
@@ -1185,7 +1193,7 @@ so that all can be read well enough. The left side is as the window, where GitHu
   only in the third-party notices (§14).
 
 **Keyboard and accessibility.** Ctrl+N new, Ctrl+F search, Ctrl+1 to 4 between
-chats, Ctrl+W closes a chat, Esc stops the agent, Shift+Tab next permission mode, F6 between panes. Permission
+chats, Ctrl+W takes a chat off the board, Esc stops the agent, Shift+Tab next permission mode, F6 between panes. Permission
 buttons have no single-key shortcut, so typing can never allow something. Light,
 dark and high contrast. Narrator is told when a turn ends or a request arrives,
 not every piece of text. Each control has a name that also says which project or agent it is for, and page and

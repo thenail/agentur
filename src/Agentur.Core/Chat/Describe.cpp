@@ -656,7 +656,8 @@ namespace Agentur::Core::Chat
                             choice.Set(L"label", TextOf(option, L"label"));
                             choice.Set(L"description", TextOf(option, L"description"));
                             if (auto preview = TextOf(option, L"preview"); !preview.empty())
-                                choice.Set(L"preview", Render::MarkdownToHtml(preview));
+                                // Often a drawing in letters, where each line and space counts.
+                                choice.Set(L"preview", Render::MarkdownToHtml(preview.find(L"```") == std::wstring::npos ? L"```\n" + preview + L"\n```" : preview));
                             options.Append(choice);
                         }
                     entry.Set(L"options", options);
@@ -737,6 +738,11 @@ namespace Agentur::Core::Chat
             else TellPermission(view, item, setting);
 
             view.Set(L"open", item.State == State::Open);
+            if (item.State == State::Running)
+            {
+                view.Set(L"asked", true);
+                view.Set(L"line", say(L"AskedElsewhere", {}));
+            }
             if (item.State == State::Withdrawn || item.State == State::Stopped) view.Set(L"line", say(TextOf(item.Output, L"choice") == L"elsewhere" ? L"AnsweredElsewhere" : L"Withdrawn", {}));
             if (auto words = TextOf(item.Output, L"text"); !words.empty()) view.Set(L"said", words);
         }

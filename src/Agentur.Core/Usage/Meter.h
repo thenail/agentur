@@ -117,4 +117,16 @@ namespace Agentur::Core::Usage
     std::wstring Bytes(double value);
     /// For a tooltip: "CPU 34 % · Memory 2.1 GB · GPU 0 %", as far as known.
     std::wstring Line(Use const& use, Chat::Say const& say);
+
+    /// How hot the processor is, in degrees Celsius.
+    struct Heat
+    {
+        std::vector<double> Cores;
+        /// Of the hottest core, and the highest that it may have.
+        double Hottest{ 0 }, Most{ 0 };
+        double Percent() const { return Most > 0 ? 100 * Hottest / Most : -1; }
+    };
+    /// From what the program Core Temp shares with others, as described at
+    /// alcpu.com/CoreTemp/developers.html. Windows tells of no core itself.
+    std::optional<Heat> HeatIn(std::string_view shared);
 }

@@ -756,8 +756,14 @@
   <data name="DropHere" xml:space="preserve">
     <value>Slipp for å legge ved</value>
   </data>
-  <data name="DropBesideText.Text" xml:space="preserve">
-    <value>Slipp for å åpne ved siden av</value>
+  <data name="DropPin" xml:space="preserve">
+    <value>Slipp for å feste på tavlen</value>
+  </data>
+  <data name="DropReplace" xml:space="preserve">
+    <value>Slipp for å erstatte {0}</value>
+  </data>
+  <data name="DropMove" xml:space="preserve">
+    <value>Slipp for å flytte hit</value>
   </data>
   <data name="QueueTip" xml:space="preserve">
     <value>Send når agenten er ferdig</value>
@@ -768,11 +774,11 @@
   <data name="SuggestFiles" xml:space="preserve">
     <value>Filer i prosjektet</value>
   </data>
-  <data name="MenuBeside" xml:space="preserve">
-    <value>Åpne ved siden av</value>
+  <data name="MenuBoard" xml:space="preserve">
+    <value>Fest på tavlen</value>
   </data>
-  <data name="CloseChat" xml:space="preserve">
-    <value>Lukk denne chatten</value>
+  <data name="BoardOff" xml:space="preserve">
+    <value>Fjern fra tavlen</value>
   </data>
   <data name="NewChat" xml:space="preserve">
     <value>Ny samtale</value>
@@ -848,6 +854,21 @@
   </data>
   <data name="MeterDisk" xml:space="preserve">
     <value>Disk</value>
+  </data>
+  <data name="DiskFree" xml:space="preserve">
+    <value>{0} ledig av {1}</value>
+  </data>
+  <data name="MeterHeat" xml:space="preserve">
+    <value>Temp.</value>
+  </data>
+  <data name="CpuHeat" xml:space="preserve">
+    <value>CPU-temperatur {0}</value>
+  </data>
+  <data name="CoreHeat" xml:space="preserve">
+    <value>Kjerne {0}: {1}</value>
+  </data>
+  <data name="HeatNeeds" xml:space="preserve">
+    <value>CPU-ens temperatur vises mens Core Temp kjører</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Minne</value>
@@ -950,6 +971,9 @@
   </data>
   <data name="AnsweredElsewhere" xml:space="preserve">
     <value>Besvart på en annen enhet</value>
+  </data>
+  <data name="AskedElsewhere" xml:space="preserve">
+    <value>Svar i programmet der samtalen er åpen.</value>
   </data>
   <data name="NoticeRemoteFailed" xml:space="preserve">
     <value>Telefonen kunne ikke kobles til</value>
@@ -1064,6 +1088,18 @@
   </data>
   <data name="AwakeSwitch.OffContent" xml:space="preserve">
     <value>Av</value>
+  </data>
+  <data name="HeatSwitch.Header" xml:space="preserve">
+    <value>Vis CPU-ens temperatur</value>
+  </data>
+  <data name="HeatSwitch.OnContent" xml:space="preserve">
+    <value>På</value>
+  </data>
+  <data name="HeatSwitch.OffContent" xml:space="preserve">
+    <value>Av</value>
+  </data>
+  <data name="HeatText.Text" xml:space="preserve">
+    <value>Krever Core Temp, et program fra en annen produsent. Installer det selv og la det kjøre; Agentur leser temperaturene fra det.</value>
   </data>
   <data name="Changes" xml:space="preserve">
     <value>Endringer</value>

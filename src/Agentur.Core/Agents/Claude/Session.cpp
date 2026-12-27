@@ -406,6 +406,7 @@ namespace Agentur::Core::Agents::Claude
         if (type == L"assistant")
         {
             OnAssistant(record);
+            ReplayAsking(record);
             auto inner = record.Find(L"message");
             auto why = inner ? TextOf(*inner, L"stop_reason") : std::wstring();
             m_seemsAtWork = TextOf(record, L"error").empty() && (why.empty() || why == L"tool_use" || why == L"pause_turn");
@@ -527,24 +528,56 @@ namespace Agentur::Core::Agents::Claude
         Add(std::move(item));
     }
 
-    /// A question or a plan, which had a card of its own when it was live.
+    bool Session::SeemsToWait() const
+    {
+        return std::any_of(m_items.begin(), m_items.end(), [](Item const& item) { return item.Kind == Kind::Request && item.State == State::Running; });
+    }
+
+    /// A question or a plan that another program shows. It is running and not
+    /// open: only there can it be answered.
+    void Session::ReplayAsking(Value const& record)
+    {
+        auto inner = record.Find(L"message");
+        auto content = inner ? inner->Find(L"content") : nullptr;
+        if (!content) return;
+        for (auto const& block : content->Items())
+        {
+            auto name = TextOf(block, L"name");
+            if (TextOf(block, L"type") != L"tool_use" || (name != L"AskUserQuestion" && name != L"ExitPlanMode")) continue;
+            auto call = Find(TextOf(block, L"id"));
+            if (!call) continue;
+            Item item;
+            item.Id = L"request:" + call->Id;
+            item.Kind = Kind::Request;
+            item.Name = call->Name;
+            item.Input = call->Input;
+            item.State = State::Running;
+            if (!Find(item.Id)) Add(std::move(item));
+        }
+    }
+
+    /// The answer to one, which had a card of its own when it was live.
     void Session::ReplayAnswer(Item& call, Value const& block, Value const& record)
     {
-        Item item;
-        item.Id = L"request:" + call.Id;
-        item.Kind = Kind::Request;
-        item.Name = call.Name;
-        item.Input = call.Input;
+        auto asked = Find(L"request:" + call.Id);
+        Item made;
+        made.Id = L"request:" + call.Id;
+        made.Kind = Kind::Request;
+        made.Name = call.Name;
+        made.Input = call.Input;
+        auto& item = asked ? *asked : made;
         item.Output = Value::MakeObject();
         bool denied = Json::IsSet(block, L"is_error");
-        item.State = denied ? State::Denied : State::Done;
+        auto state = denied ? State::Denied : State::Done;
         if (auto result = record.Find(L"toolUseResult"))
             for (auto name : { L"answers", L"response" })
                 if (auto value = result->Find(name)) item.Output.Set(name, *value);
         if (call.Name == L"ExitPlanMode") item.Output.Set(L"choice", denied ? L"keep" : L"approve");
-        else if (denied) item.State = State::Withdrawn;
+        else if (denied) state = State::Withdrawn;
         Finish(call, State::Done);
-        Add(std::move(item));
+        if (asked) return Finish(item, state);
+        item.State = state;
+        Add(std::move(made));
     }
 
     // ----------------------------------------------------- from Claude Code

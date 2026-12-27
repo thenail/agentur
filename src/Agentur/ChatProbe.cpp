@@ -159,16 +159,14 @@ namespace Agentur
                     return true;
                 };
                 m_quiet = m_ticks = 0;
-                if (is(L"beside:"))
+                if (is(L"board:"))
                 {
-                    if (step == L"*new") m_window.OpenBeside({});
-                    else
-                        for (auto const& each : m_services.Conversations)
-                            if (TextOf(each, L"title").find(step) != std::wstring::npos)
-                            {
-                                m_window.OpenBeside(TextOf(each, L"id"));
-                                break;
-                            }
+                    for (auto const& each : m_services.Conversations)
+                        if (TextOf(each, L"title").find(step) != std::wstring::npos)
+                        {
+                            m_window.PinToBoard(TextOf(each, L"id"));
+                            break;
+                        }
                     m_wait = 4;
                 }
                 else if (is(L"chat:")) m_window.Choose(static_cast<size_t>(_wtoi(step.c_str()) - 1));

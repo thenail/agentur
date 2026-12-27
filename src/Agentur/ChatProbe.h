@@ -35,7 +35,7 @@ namespace Agentur
     /// new:<seconds> New conversation; folder:<path> moves the empty one; mode:<mode>; nextmode: Shift+Tab; modes:<seconds> opens that menu; model:<model>; effort:<level>; and wait:<seconds>. --probe-words=text answers the first
     /// card with those words, as if written in the message box.
     ///
-    /// beside:<title> opens one beside, or a new one with *new; chat:<number>
+    /// board:<title> pins one to the board; chat:<number>
     /// makes one active; close:<number> closes it; attach:<path> attaches a
     /// file; type:<text> writes and leaves the list after "/" and "@" open;
     /// pick: takes the first in it; send: sends what is in the box;

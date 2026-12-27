@@ -255,3 +255,28 @@ TEST(Usage_HowMuchOfCopilotsPlan)
     auto claude = Agents::Of(L"claude").PlanAnswer(heard);
     CHECK(claude && claude->size() == 1);
 }
+
+TEST(Usage_HeatFromCoreTemp)
+{
+    std::string shared(4096, '\0');
+    auto put = [&](size_t at, auto value) { memcpy(shared.data() + at, &value, sizeof(value)); };
+    auto heat = [&] { return Agentur::Core::Usage::HeatIn(shared); };
+    CHECK(!heat());
+    put(1024, 105u); // TjMax
+    put(1536, 4u);   // cores
+    put(1540, 1u);   // processors
+    CHECK(!heat());  // nothing measured yet
+    float degrees[]{ 50, 63, 48, 51 };
+    for (size_t i = 0; i < 4; ++i) put(1544 + 4 * i, degrees[i]);
+    CHECK(heat() && heat()->Cores.size() == 4 && heat()->Hottest == 63 && heat()->Most == 105 && std::abs(heat()->Percent() - 60) < .01);
+    // As the distance to the highest, and in Fahrenheit.
+    shared[2685] = 1;
+    CHECK(heat() && heat()->Hottest == 105 - 48);
+    shared[2685] = 0;
+    shared[2684] = 1;
+    for (size_t i = 0; i < 4; ++i) put(1544 + 4 * i, degrees[i] * 9 / 5 + 32);
+    CHECK(heat() && std::abs(heat()->Hottest - 63) < .01);
+    put(1536, 4000u);
+    CHECK(!heat());
+    CHECK(!Agentur::Core::Usage::HeatIn("short"));
+}

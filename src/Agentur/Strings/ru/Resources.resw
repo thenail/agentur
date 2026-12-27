@@ -756,8 +756,14 @@
   <data name="DropHere" xml:space="preserve">
     <value>Отпустите, чтобы вложить</value>
   </data>
-  <data name="DropBesideText.Text" xml:space="preserve">
-    <value>Отпустите, чтобы открыть рядом</value>
+  <data name="DropPin" xml:space="preserve">
+    <value>Отпустите, чтобы закрепить на доске</value>
+  </data>
+  <data name="DropReplace" xml:space="preserve">
+    <value>Отпустите, чтобы заменить: {0}</value>
+  </data>
+  <data name="DropMove" xml:space="preserve">
+    <value>Отпустите, чтобы переместить сюда</value>
   </data>
   <data name="QueueTip" xml:space="preserve">
     <value>Отправить, когда агент закончит</value>
@@ -768,11 +774,11 @@
   <data name="SuggestFiles" xml:space="preserve">
     <value>Файлы проекта</value>
   </data>
-  <data name="MenuBeside" xml:space="preserve">
-    <value>Открыть рядом</value>
+  <data name="MenuBoard" xml:space="preserve">
+    <value>Закрепить на доске</value>
   </data>
-  <data name="CloseChat" xml:space="preserve">
-    <value>Закрыть этот чат</value>
+  <data name="BoardOff" xml:space="preserve">
+    <value>Убрать с доски</value>
   </data>
   <data name="NewChat" xml:space="preserve">
     <value>Новая беседа</value>
@@ -848,6 +854,21 @@
   </data>
   <data name="MeterDisk" xml:space="preserve">
     <value>Диск</value>
+  </data>
+  <data name="DiskFree" xml:space="preserve">
+    <value>свободно {0} из {1}</value>
+  </data>
+  <data name="MeterHeat" xml:space="preserve">
+    <value>Темп.</value>
+  </data>
+  <data name="CpuHeat" xml:space="preserve">
+    <value>Температура ЦП {0}</value>
+  </data>
+  <data name="CoreHeat" xml:space="preserve">
+    <value>Ядро {0}: {1}</value>
+  </data>
+  <data name="HeatNeeds" xml:space="preserve">
+    <value>Температура ЦП видна, пока запущена программа Core Temp</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Память</value>
@@ -950,6 +971,9 @@
   </data>
   <data name="AnsweredElsewhere" xml:space="preserve">
     <value>Ответ дан на другом устройстве</value>
+  </data>
+  <data name="AskedElsewhere" xml:space="preserve">
+    <value>Ответьте в программе, где открыта беседа.</value>
   </data>
   <data name="NoticeRemoteFailed" xml:space="preserve">
     <value>Не удалось подключить телефон</value>
@@ -1064,6 +1088,18 @@
   </data>
   <data name="AwakeSwitch.OffContent" xml:space="preserve">
     <value>Откл.</value>
+  </data>
+  <data name="HeatSwitch.Header" xml:space="preserve">
+    <value>Показывать температуру ЦП</value>
+  </data>
+  <data name="HeatSwitch.OnContent" xml:space="preserve">
+    <value>Вкл.</value>
+  </data>
+  <data name="HeatSwitch.OffContent" xml:space="preserve">
+    <value>Откл.</value>
+  </data>
+  <data name="HeatText.Text" xml:space="preserve">
+    <value>Нужна программа Core Temp другого разработчика. Установите её сами и не закрывайте: Agentur берёт температуры из неё.</value>
   </data>
   <data name="Changes" xml:space="preserve">
     <value>Изменения</value>

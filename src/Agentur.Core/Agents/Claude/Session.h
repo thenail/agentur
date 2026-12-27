@@ -24,7 +24,9 @@ namespace Agentur::Core::Agents::Claude
         void Replay(Json::Value const& record, long long at);
         /// Whether another program's turn goes on, as far as its last record
         /// tells.
-        bool SeemsAtWork() const { return m_seemsAtWork; }
+        bool SeemsAtWork() const { return m_seemsAtWork && !SeemsToWait(); }
+        /// It has asked something there that has no answer yet.
+        bool SeemsToWait() const;
         /// When that turn began; 0 when that was before what has been read.
         double AtWorkSince() const { return m_seemsAtWork ? m_atWorkSince : 0; }
 
@@ -81,6 +83,7 @@ namespace Agentur::Core::Agents::Claude
         void Unknown(std::wstring const& type, Json::Value const& message);
         void ReplayUser(Json::Value const& record);
         void ReplayTaskEnd(std::wstring_view text);
+        void ReplayAsking(Json::Value const& record);
         void ReplayAnswer(Chat::Item& call, Json::Value const& block, Json::Value const& record);
 
         bool m_failedAlready{ false };
