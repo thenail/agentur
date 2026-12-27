@@ -597,6 +597,8 @@ the button then opens the left side over the chat for a moment.
   when the turn ends. After **Stop**, a failure or a restart it is kept there until the user sends it.
 - Text appears as it is written. The view follows the end only while the user is
   at the end; otherwise a "New messages" button appears.
+- While an answer is being written, bold, code and links that are still open are shown as if closed, and a table waits for
+  its second line, so that Markdown's marks do not flash by.
 - Tool calls are one line each and open on a click. Several commands, reads or searches in
   a row share one line that sums them up (**Summary line** below). A failed one says so without
   being opened. A failed command shows the end of what it printed (**Commands** below).
@@ -689,7 +691,7 @@ on a click. Each kind has its own wording and its own opened view:
 | Schedule | `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup`, `RemoteTrigger` | — | Will run again at 14:00 | When, and what |
 | Published or sent | `Artifact`, `SendUserFile`, `PushNotification` | — | Published "Report" | Link or file |
 | Mode and worktree | `EnterPlanMode`, `EnterWorktree`, `ExitWorktree` | `switch_mode` | Started planning | — |
-| Thinking | Not a tool: thinking blocks | `think`, `agent_thought_chunk` | Thinking..., then Thought for 12 s. Goes away afterwards if the agent sent no text | The text |
+| Thinking | Not a tool: thinking blocks | `think`, `agent_thought_chunk` | Thinking..., then Thought for 12 s, and beside it the first line of what it says, as in VS Code's chat. Goes away afterwards if the agent sent no text | The text |
 | Skill | `Skill` | — | Used the skill "run" | What it was given |
 | MCP tool | `mcp__<server>__<tool>`, the MCP resource tools | `other` | Blender · Get objects summary | Written out as below |
 | Any other | Everything else | `other` | The tool's title, or its name as words | Written out as below |
@@ -830,7 +832,7 @@ top and the effort levels of the chosen model below.
 one comes. A click goes back to it.
 
 **Token use** is a page of its own: how many tokens the models have read (input, and how much of that came from the cache)
-and written (output). It opens from Settings for all projects, and from the menu of a project or a conversation. Each
+and written (output). For all projects it is the first line on the left, above Todo, and opens from Settings too; for one it opens from the menu of a project or a conversation. Each
 project and conversation in it is a link to its own page, and the path at the top leads back.
 
 - **A press on a project** on the left opens its page, with four tabs at the top. **Tasks** comes first: what remains to be done in
@@ -881,11 +883,12 @@ context, the most it can hold at once. A click opens the details:
 - An agent that does not report its context has no ring.
 
 **Plan usage.** A ring marked "Claude 5h" in the title bar says how much of the plan's five-hour limit is used. Its tip has the
-weekly limit too, those for single models, and when each begins again. It is red when any of them has reached 80 %.
+weekly limit too and when each begins again, with a bar for each. A model that has a limit of its own has a line there as long as
+Claude Code lists it (`model_scoped`), under the name it gives. It is red when any of them has reached 80 %.
 
 - The agent's own program tells it: Claude Code with its replies, and otherwise when asked (`get_usage`, which is not documented
-  and may change) without a prompt. Agentur never reads the sign-in or calls a service for it. It is asked at most every five minutes, only while the window is seen and
-  nothing has been told since, and none of the user's MCP servers are started for it.
+  and may change) without a prompt. Agentur never reads the sign-in or calls a service for it. It is asked at most every five minutes, only while the window is seen, and every fifteen while
+  the replies tell of it, which do not say which models have a limit; and none of the user's MCP servers are started for it.
 - With an API key there is no plan, and no ring.
 - Copilot does not tell of its plan over ACP. It is asked through its other protocol (`--headless`, `account.getQuota`), and its ring is
   for the month, "Copilot 1mo": premium requests, or chat for a plan without them.
@@ -1003,7 +1006,7 @@ How it is read:
 - The text is untrusted, like an agent's (§13). It is shown with the same Markdown rules as the chat, and a
   message made from it is never sent by itself.
 
-**Todo.** What is left to do in all projects, on a page of its own: the first line on the left, above the projects, where it stays when they scroll. With many projects going on nobody
+**Todo.** What is left to do in all projects, on a page of its own: the second line on the left, above the projects, where it stays when they scroll. When they do, a line divides them from what is above, as below. With many projects going on nobody
 remembers that a change in one of them still has to be built, uploaded and installed, or that something is to be checked on the seventh.
 The agents keep the list; the user reads it, and starts from it.
 
@@ -1071,7 +1074,8 @@ its conversations.
 
 - **The whole PC** has rings at the right of the title bar with the percentage in them: CPU, its temperature, memory, disk and GPU. They are orange, and red from
   90 %. The tip has the figures, and a click opens the page. GPU is the busiest engine, as in Task
-  Manager. Disk is how full the drive with Windows is, and the tip says how many GB of it and of the PC's other drives are free. The window measures them itself, every three seconds and only while it can be seen. In a narrow window they are not there.
+  Manager. Disk is how full the drive with Windows is, and the tip says how many GB of it and of the PC's other drives are free. The window measures them itself, every three seconds and only while it can be seen. As the window gets narrower the search box shrinks
+  first (480 to 240 px), then the rings lose their names, which the tip has, and only then are they not there.
 - **The CPU's temperature** is there when the user has turned it on in Settings; at first it is off. It is that of the hottest core, in percent of the highest the processor may have (100 °C for many). The tip has
   degrees, and those of each core. Windows does not tell this to programs without a driver, and Agentur installs none: it reads what the program
   [Core Temp](https://www.alcpu.com/CoreTemp/) shares while it runs. Without it the ring is not there, and the tip says why. Settings only

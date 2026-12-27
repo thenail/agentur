@@ -3,6 +3,7 @@
 #include "Native/Editor.h"
 #include "Icons.h"
 #include "Link.h"
+#include "Rings.h"
 #include "Strings.h"
 #include "Times.h"
 
@@ -31,6 +32,49 @@ namespace winrt::Agentur::implementation
 
         std::wstring Say(wchar_t const* key, std::initializer_list<std::wstring_view> values) { return Strings::Format(key, values); }
         Style Look(wchar_t const* name) { return Application::Current().Resources().Lookup(box_value(name)).as<Style>(); }
+        /// Each limit with a bar, as in Claude Code's extension for VS Code.
+        StackPanel PlanTip(Usage::PlanWords const& words)
+        {
+            auto text = [](std::wstring const& what, wchar_t const* look)
+            {
+                TextBlock one;
+                one.Text(what);
+                one.Style(Look(look));
+                return one;
+            };
+            StackPanel all;
+            all.Width(260);
+            all.Spacing(10);
+            all.Margin(Thickness{ 2, 4, 2, 6 });
+            all.Children().Append(text(words.Title, L"BodyStrongTextBlockStyle"));
+            for (auto const& line : words.Lines)
+            {
+                Grid top;
+                auto percent = text(std::to_wstring(line.Percent) + L" %", L"CaptionTextBlockStyle");
+                percent.HorizontalAlignment(HorizontalAlignment::Right);
+                auto name = text(line.Name, L"CaptionTextBlockStyle");
+                name.Margin(Thickness{ 0, 0, 44, 0 });
+                top.Children().Append(name);
+                top.Children().Append(percent);
+
+                Grid bar;
+                Border track, fill;
+                track.Style(Look(L"PlanTrack"));
+                fill.Style(Look(line.High ? L"PlanFillHigh" : L"PlanFill"));
+                // A little is seen as a little, not as nothing.
+                fill.Width(line.Percent ? (std::max)(4.0, 260.0 * line.Percent / 100) : 0);
+                bar.Children().Append(track);
+                bar.Children().Append(fill);
+
+                StackPanel one;
+                one.Spacing(4);
+                one.Children().Append(top);
+                one.Children().Append(bar);
+                if (!line.Resets.empty()) one.Children().Append(text(line.Resets, L"SecondaryCaption"));
+                all.Children().Append(one);
+            }
+            return all;
+        }
         std::wstring KeyOfLine(Ui::UsageRow const& row) { return std::to_wstring(static_cast<int>(row.Is)) + L":" + row.Id; }
     }
 
@@ -48,12 +92,21 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::PlaceMeters()
     {
-        // The search box and room to move the window by come first.
-        double needs = SearchArea().Visibility() == Visibility::Visible ? 770 : 430;
+        constexpr double Widest = 480, Narrowest = 240;
+        bool search = SearchArea().Visibility() == Visibility::Visible, heat = HeatMeter().Visibility() == Visibility::Visible;
+        // Beside the search box there is room to move the window by. What is
+        // left when the box is at its narrowest:
+        double room = Root().ActualWidth() - (search ? 410 + Narrowest : 430);
         // The plans stay longer than the PC, which Task Manager has too.
-        needs += 132.0 * m_plans.size();
-        bool plans = !m_plans.empty() && Root().ActualWidth() >= needs;
-        bool meters = Root().ActualWidth() >= needs + (HeatMeter().Visibility() == Visibility::Visible ? 420 : 340);
+        double plansTake = 126.0 * m_plans.size();
+        bool plans = !m_plans.empty() && room >= plansTake;
+        if (plans) room -= plansTake;
+        double named = heat ? 390 : 316, bare = heat ? 200 : 166;
+        bool meters = room >= bare, names = room >= named;
+        if (meters) room -= names ? named : bare;
+        SearchArea().Width(std::clamp(Narrowest + room, Narrowest, Widest));
+        for (auto const& label : { CpuLabel(), HeatLabel(), MemoryLabel(), DiskLabel(), GpuLabel() })
+            label.Visibility(names ? Visibility::Visible : Visibility::Collapsed);
         Plans().Visibility(plans ? Visibility::Visible : Visibility::Collapsed);
         Meters().Visibility(meters ? Visibility::Visible : Visibility::Collapsed);
         PlansEnd().Visibility(plans && meters ? Visibility::Visible : Visibility::Collapsed);
@@ -81,6 +134,7 @@ namespace winrt::Agentur::implementation
                 // Or the tip would only come over the ring and the letters.
                 meter.Whole.Background(Media::SolidColorBrush(Windows::UI::Color{}));
                 meter.Ring = ProgressRing();
+                ::Agentur::Rings::Heed(meter.Ring);
                 meter.Number = TextBlock();
                 meter.Number.Style(Look(L"RingNumber"));
                 Automation::AutomationProperties::SetAccessibilityView(meter.Number, Automation::Peers::AccessibilityView::Raw);
@@ -103,7 +157,7 @@ namespace winrt::Agentur::implementation
             auto look = Look(words.High ? L"WideRingHigh" : L"WideRing");
             if (meter.Ring.Style() != look) meter.Ring.Style(look);
             meter.Label.Text(its.Short + L" " + words.Label);
-            meter.Tip.Content(box_value(words.Tip));
+            if (std::exchange(meter.Told, words.Tip) != words.Tip) meter.Tip.Content(PlanTip(words));
             Automation::AutomationProperties::SetName(meter.Label, words.Tip);
         }
         for (auto each = m_plans.begin(); each != m_plans.end();)

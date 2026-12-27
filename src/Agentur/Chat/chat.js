@@ -50,7 +50,7 @@ function activity(view, el) {
     opened.has(view.id) ? opened.delete(view.id) : opened.add(view.id)
     refresh(view.id)
   }
-  const line = make('button', { class: 'line', ...(change ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': String(isOpen) }), onclick: turn }, icon(view.icon || 'tool'), make('span', { class: 'words' }, view.line),
+  const line = make('button', { class: 'line', ...(change ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': String(isOpen) }), onclick: turn }, icon(view.icon || 'tool'), make('span', { class: 'words' }, view.line, view.about && !isOpen && make('span', { class: 'about' }, ' \u00B7 ' + view.about)),
   view.right && make('span', { class: 'size' }, view.right), has ? sign('\uE76C', 'turn') : undefined)
   // The button keeps the focus through an update.
   const focused = el.firstChild === document.activeElement

@@ -92,9 +92,9 @@ namespace Agentur
         m_send(message);
     }
 
-    void Conversations::OnLimits(std::wstring const& agent, std::vector<Core::Usage::Limit> const& limits)
+    void Conversations::OnLimits(std::wstring const& agent, std::vector<Core::Usage::Limit> const& limits, bool all)
     {
-        if (m_plans[agent].Take(limits, Core::Time::Now())) TellAgents();
+        if (m_plans[agent].Take(limits, Core::Time::Now(), all)) TellAgents();
     }
 
     void Conversations::LookAtPlans()
@@ -107,8 +107,9 @@ namespace Agentur
             // With a key, it is paid by use and has no plan.
             if (!agent.PlanQuestion || tool.Path.empty() || !tool.SignedIn.value_or(true) || !KeyOf(agent).empty()) continue;
             auto now = Core::Time::Now();
-            // One at work tells by itself.
-            if (now - (std::max)(m_planAsked[agent.Id], m_plans[agent.Id].At) < Between) continue;
+            // One at work tells by itself, but not which models have a limit.
+            auto since = now - m_planAsked[agent.Id];
+            if (since < Between || (since < 3 * Between && now - m_plans[agent.Id].At < Between)) continue;
             m_planAsked[agent.Id] = now;
             std::thread([this, id = agent.Id, program = tool.Path, alive = std::weak_ptr(m_alive), dispatcher = m_dispatcher]
             {
@@ -156,7 +157,7 @@ namespace Agentur
                     process.Wait(2000);
                 }
                 if (heard.Limits.empty()) return Trace::Log(id + L": did not say how much of the plan is used");
-                dispatcher.TryEnqueue([this, id, alive, limits = std::move(heard.Limits)] { if (alive.lock()) OnLimits(id, limits); });
+                dispatcher.TryEnqueue([this, id, alive, limits = std::move(heard.Limits)] { if (alive.lock()) OnLimits(id, limits, true); });
             }).detach();
         }
     }

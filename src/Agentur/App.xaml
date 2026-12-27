@@ -148,18 +148,31 @@
             <Style x:Key="RingHigh" TargetType="ProgressRing" BasedOn="{StaticResource Ring}">
                 <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
             </Style>
+            <!-- The same as a bar, in the tip of a plan -->
+            <Style x:Key="PlanTrack" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                <Setter Property="Height" Value="4" />
+                <Setter Property="CornerRadius" Value="2" />
+            </Style>
+            <Style x:Key="PlanFill" TargetType="Border" BasedOn="{StaticResource PlanTrack}">
+                <Setter Property="Background" Value="{ThemeResource DotOrange}" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+            </Style>
+            <Style x:Key="PlanFillHigh" TargetType="Border" BasedOn="{StaticResource PlanFill}">
+                <Setter Property="Background" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+            </Style>
             <!-- With the percentage in it, in the title bar -->
             <Style x:Key="WideRing" TargetType="ProgressRing" BasedOn="{StaticResource Ring}">
-                <Setter Property="Width" Value="28" />
-                <Setter Property="Height" Value="28" />
+                <Setter Property="Width" Value="22" />
+                <Setter Property="Height" Value="22" />
             </Style>
             <Style x:Key="WideRingHigh" TargetType="ProgressRing" BasedOn="{StaticResource RingHigh}">
-                <Setter Property="Width" Value="28" />
-                <Setter Property="Height" Value="28" />
+                <Setter Property="Width" Value="22" />
+                <Setter Property="Height" Value="22" />
             </Style>
             <Style x:Key="RingNumber" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
-                <Setter Property="FontSize" Value="10" />
-                <Setter Property="LineHeight" Value="12" />
+                <Setter Property="FontSize" Value="9" />
+                <Setter Property="LineHeight" Value="11" />
                 <Setter Property="IsTextScaleFactorEnabled" Value="False" />
                 <Setter Property="TextWrapping" Value="NoWrap" />
                 <Setter Property="HorizontalAlignment" Value="Center" />

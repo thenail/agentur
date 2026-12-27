@@ -13,5 +13,13 @@ namespace Agentur::Core::Render
     /// ask the app about. Pictures by address become links.
     std::wstring MarkdownToHtml(std::wstring_view markdown);
 
+    /// Markdown that is still being written, so that its marks are not seen
+    /// for a moment before they mean something: what is open at the end is
+    /// closed, and what cannot be told yet waits.
+    std::wstring SoFar(std::wstring_view markdown);
+
+    /// The first line that says something, without the marks.
+    std::wstring FirstWords(std::wstring_view markdown);
+
     std::wstring EscapeHtml(std::wstring_view text);
 }

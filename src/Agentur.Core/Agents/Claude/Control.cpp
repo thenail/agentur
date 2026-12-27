@@ -1,4 +1,6 @@
 #include "pch.h"
+#include <algorithm>
+#include <cwctype>
 #include "Agents/Claude/Control.h"
 #include "Times.h"
 
@@ -126,7 +128,7 @@ namespace Agentur::Core::Agents::Claude::Control
     {
         constexpr wchar_t AskedPlan[] = L"plan";
         /// Others are for things the user has not heard of.
-        constexpr wchar_t const* Limits[]{ L"five_hour", L"seven_day", L"seven_day_opus", L"seven_day_sonnet" };
+        constexpr std::pair<wchar_t const*, wchar_t const*> Limits[]{ { L"five_hour", L"" }, { L"seven_day", L"" }, { L"seven_day_opus", L"Opus" }, { L"seven_day_sonnet", L"Sonnet" } };
     }
 
     std::vector<std::wstring> PlanArguments()
@@ -153,10 +155,23 @@ namespace Agentur::Core::Agents::Claude::Control
         std::vector<Usage::Limit> limits;
         auto answer = outer->Find(L"response");
         auto all = answer ? answer->Find(L"rate_limits") : nullptr;
-        for (auto kind : Limits)
-            if (auto each = all ? all->Find(kind) : nullptr)
-                if (auto used = each->Find(L"utilization"); used && used->AsNumber())
-                    limits.push_back({ kind, *used->AsNumber(), Time::Parse(TextOf(*each, L"resets_at")) });
+        auto add = [&](std::wstring const& kind, std::wstring const& model, Json::Value const& each)
+        {
+            auto used = each.Find(L"utilization");
+            if (!used || !used->AsNumber() || std::any_of(limits.begin(), limits.end(), [&](auto const& had) { return had.Kind == kind; })) return;
+            limits.push_back({ kind, *used->AsNumber(), Time::Parse(TextOf(each, L"resets_at")), model });
+        };
+        for (auto [kind, model] : Limits)
+            if (auto each = all ? all->Find(kind) : nullptr) add(kind, model, *each);
+        // The models that have one of their own just now, whichever they are.
+        if (auto models = all ? all->Find(L"model_scoped") : nullptr)
+            for (auto const& each : models->Items())
+                if (auto model = TextOf(each, L"display_name"); !model.empty())
+                {
+                    auto kind = L"seven_day_" + model;
+                    for (auto& letter : kind) letter = static_cast<wchar_t>(std::towlower(letter));
+                    add(kind, model, each);
+                }
         return limits;
     }
 
@@ -164,14 +179,19 @@ namespace Agentur::Core::Agents::Claude::Control
     {
         std::vector<Usage::Limit> limits;
         auto all = info.Find(L"unifiedWindows");
-        for (auto kind : Limits)
+        auto add = [&](wchar_t const* kind, wchar_t const* model)
+        {
             if (auto each = all ? all->Find(kind) : nullptr)
                 if (auto used = each->Find(L"utilization"); used && used->AsNumber())
                 {
                     // Here it is a share of one, and seconds.
                     auto resets = each->Find(L"resetsAt");
-                    limits.push_back({ kind, *used->AsNumber() * 100, resets ? resets->AsNumber().value_or(0) * 1000 : 0 });
+                    limits.push_back({ kind, *used->AsNumber() * 100, resets ? resets->AsNumber().value_or(0) * 1000 : 0, model });
                 }
+        };
+        for (auto [kind, model] : Limits) add(kind, model);
+        // For a model that is not named here.
+        add(L"seven_day_overage_included", L"");
         return limits;
     }
 

@@ -220,6 +220,18 @@ TEST(Usage_HowMuchOfThePlan)
     auto back = Usage::Tell(Usage::Plan::FromJson(plan.ToJson()), L"Claude", now, say, L"en-US");
     CHECK_EQ(back.Percent, 85);
     CHECK(back.High);
+    // A model with a limit of its own is there as long as Claude lists it.
+    auto listed = [](std::string const& models) { return *Control::PlanAnswer(R"({"type":"control_response","response":{"request_id":"plan","response":{"rate_limits":{"five_hour":{"utilization":7},"model_scoped":[)" + models + "]}}}}"); };
+    Usage::Plan scoped;
+    CHECK(scoped.Take(listed(R"({"display_name":"Fable","utilization":12,"resets_at":"2026-12-28T11:00:00+00:00"},{"display_name":"Opus","utilization":null})"), now, true));
+    auto its = Usage::Tell(Usage::Plan::FromJson(scoped.ToJson()), L"Claude", now, say, L"en-US");
+    CHECK_EQ(its.Lines.size(), size_t{ 2 });
+    CHECK(its.Lines.back().Name == L"Weekly limit (Fable)" && its.Lines.back().Percent == 12 && its.Lines.back().Resets.starts_with(L"resets Mon "));
+    // With a reply it has no name.
+    scoped.Take(Control::LimitsIn(*Json::Parse(LR"({"unifiedWindows":{"seven_day_overage_included":{"utilization":0.9,"resetsAt":1798455600}}})")), now);
+    CHECK(scoped.Limits.size() == 2 && scoped.Limits[1].Model == L"Fable" && std::lround(scoped.Limits[1].Percent) == 90);
+    CHECK(scoped.Take(listed(""), now, true));
+    CHECK_EQ(scoped.Limits.size(), size_t{ 1 });
     // It has begun again since.
     CHECK_EQ(Usage::Tell(plan, L"Claude", plan.Limits[0].Resets + 1, say, L"en-US").Percent, 0);
     CHECK_EQ(Usage::Tell({}, L"Copilot", now, say, L"en-US").Percent, -1);

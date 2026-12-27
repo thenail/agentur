@@ -228,8 +228,37 @@ namespace winrt::Agentur::implementation
         if (Nav().DisplayMode() != Controls::NavigationViewDisplayMode::Expanded) Nav().IsPaneOpen(false);
     }
 
+    void MainWindow::OnNavTokens(IInspectable const&, RoutedEventArgs const&)
+    {
+        ShowTokens();
+        if (Nav().DisplayMode() != Controls::NavigationViewDisplayMode::Expanded) Nav().IsPaneOpen(false);
+    }
+
+    void MainWindow::HearLine()
+    {
+        std::function<FrameworkElement(DependencyObject const&)> find = [&](DependencyObject const& in) -> FrameworkElement
+        {
+            for (int i = 0; i < Media::VisualTreeHelper::GetChildrenCount(in); ++i)
+            {
+                auto child = Media::VisualTreeHelper::GetChild(in, i);
+                if (auto element = child.try_as<FrameworkElement>(); element && element.Name() == L"VisualItemsSeparator") return element;
+                if (auto found = find(child)) return found;
+            }
+            return nullptr;
+        };
+        // WinUI's own name for the line under the list. Without it there is none on top.
+        auto line = find(Nav());
+        if (!line) return;
+        auto follow = [this](DependencyObject const& of, auto&&) { NavLine().Opacity(of.as<UIElement>().Visibility() == Visibility::Visible ? 1 : 0); };
+        line.RegisterPropertyChangedCallback(UIElement::VisibilityProperty(), follow);
+        follow(line, nullptr);
+    }
+
     void MainWindow::PlaceTodo(bool compact)
     {
+        NavTokens().Width(compact ? 40 : std::numeric_limits<double>::quiet_NaN());
+        NavTokensText().Visibility(compact ? Visibility::Collapsed : Visibility::Visible);
+        Controls::ToolTipService::SetToolTip(NavTokens(), compact ? box_value(Strings::Get(L"TokenUse")) : nullptr);
         NavTodo().Width(compact ? 40 : std::numeric_limits<double>::quiet_NaN());
         NavTodoText().Visibility(compact ? Visibility::Collapsed : Visibility::Visible);
         Controls::Grid::SetColumn(NavTodoCount(), compact ? 0 : 2);

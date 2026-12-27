@@ -88,6 +88,7 @@ a:hover { text-decoration: underline; }
 .act > button.line { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--second); font: inherit; padding: 3px 8px; border-radius: 4px; margin-left: -8px; }
 .act > button.line:hover { background: var(--subtle); }
 .act .words { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.act .about { color: var(--third); }
 .act .size { flex: none; color: var(--third); }
 .act.failed .size, .act.denied .size, .size.bad { color: var(--bad); }
 .act .turn { margin-left: auto; transition: transform .12s; }

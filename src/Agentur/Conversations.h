@@ -172,7 +172,7 @@ namespace Agentur
         void TellAgents();
         /// How much of the plans is used; asks the programs now and then.
         void LookAtPlans();
-        void OnLimits(std::wstring const& agent, std::vector<Core::Usage::Limit> const& limits);
+        void OnLimits(std::wstring const& agent, std::vector<Core::Usage::Limit> const& limits, bool all = false);
         /// Whose key its use is paid with: "own", the one given to Agentur;
         /// "windows", one in the environment; or empty.
         std::wstring KeyOf(Agent const& agent) const;

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "MainWindow.xaml.h"
+#include "Rings.h"
 #if __has_include("MainWindow.g.cpp")
 #include "MainWindow.g.cpp"
 #endif
@@ -42,6 +43,7 @@ namespace winrt::Agentur::implementation
         if (auto theme = ::Agentur::CommandLine::Value(L"--theme"))
             AppWindow().TitleBar().PreferredTheme(_wcsicmp(theme->c_str(), L"dark") == 0 ? TitleBarTheme::Dark : TitleBarTheme::Light);
         SetTitleBar(AppTitleBar());
+        for (auto const& ring : { CpuRing(), HeatRing(), MemoryRing(), DiskRing(), GpuRing() }) ::Agentur::Rings::Heed(ring);
 
         // The window owns its icon; Windows frees a shared one itself.
         auto icon = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, 0, 0,
@@ -61,6 +63,10 @@ namespace winrt::Agentur::implementation
         // Below, so that each icon stands where its row does.
         Nav().FooterMenuItems().InsertAt(0, add);
         m_newItem = add;
+        NavTokensText().Text(Strings::Get(L"TokenUse"));
+        NavTokensIcon().Child(::Agentur::Icons::Get(L"tokens"));
+        Automation::AutomationProperties::SetName(NavTokens(), Strings::Get(L"TokenUse"));
+        Nav().Loaded([this, heard = false](auto&&, auto&&) mutable { if (!std::exchange(heard, true)) HearLine(); });
         NavTodoText().Text(Strings::Get(L"TodoPage"));
         NavTodoIcon().Child(::Agentur::Icons::Get(L"todo"));
         Automation::AutomationProperties::SetName(NavTodo(), Strings::Get(L"TodoPage"));
@@ -353,6 +359,7 @@ namespace winrt::Agentur::implementation
             for (size_t i = in ? *in + 1 : 0; i < m_panels.size() && m_page == Shown::Chat; ++i)
                 if (m_panels[i].as<UIElement>().Visibility() == Visibility::Visible) return m_panels[i]->FocusComposer();
             if (m_page == Shown::Todo) return (void)NavTodo().Focus(FocusState::Keyboard);
+            if (NavTokens().IsChecked().Value()) return (void)NavTokens().Focus(FocusState::Keyboard);
             auto item = Nav().SelectedItem().try_as<NavigationViewItem>();
             (item ? item : Nav().IsPaneOpen() ? NavAdd() : m_newItem).Focus(FocusState::Keyboard);
         }
@@ -1734,6 +1741,7 @@ namespace winrt::Agentur::implementation
         ChatsPage().Visibility(when(Shown::Chat));
         SettingsPage().Visibility(when(Shown::Settings));
         NavTodo().IsChecked(page == Shown::Todo);
+        NavTokens().IsChecked(page == Shown::Tokens && m_tokensOf.empty() && !m_tokensProject);
         UsePage().Visibility(when(Shown::Use));
         PlaceList();
         Watch();

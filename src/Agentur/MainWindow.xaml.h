@@ -101,6 +101,8 @@ namespace winrt::Agentur::implementation
         void OnSearchChosen(Microsoft::UI::Xaml::Controls::AutoSuggestBox const&, Microsoft::UI::Xaml::Controls::AutoSuggestBoxQuerySubmittedEventArgs const& e);
         void OnMeters(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnTodo(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnNavTokens(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void HearLine();
         void OnKey(Microsoft::UI::Xaml::Input::KeyboardAccelerator const& sender, Microsoft::UI::Xaml::Input::KeyboardAcceleratorInvokedEventArgs const& e);
         void OnChatsSized(IInspectable const&, Microsoft::UI::Xaml::SizeChangedEventArgs const&) { PlaceChats(); }
         void OnTabChanged(Microsoft::UI::Xaml::Controls::SelectorBar const&, Microsoft::UI::Xaml::Controls::SelectorBarSelectionChangedEventArgs const&);
@@ -267,6 +269,7 @@ namespace winrt::Agentur::implementation
             Microsoft::UI::Xaml::Controls::ProgressRing Ring{ nullptr };
             Microsoft::UI::Xaml::Controls::TextBlock Number{ nullptr }, Label{ nullptr };
             Microsoft::UI::Xaml::Controls::ToolTip Tip{ nullptr };
+            std::wstring Told;
         };
         std::map<std::wstring, PlanMeter> m_plans;
         std::shared_ptr<::Agentur::Native::PcMeter> m_pc{ std::make_shared<::Agentur::Native::PcMeter>() };

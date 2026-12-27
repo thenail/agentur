@@ -99,7 +99,7 @@
       <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\Agentur.Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>d2d1.lib;dwrite.lib;oleaut32.lib;ole32.lib;dwmapi.lib;shell32.lib;shcore.lib;gdi32.lib;user32.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>d2d1.lib;dwrite.lib;oleaut32.lib;ole32.lib;dwmapi.lib;shell32.lib;shcore.lib;shlwapi.lib;gdi32.lib;user32.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
@@ -157,6 +157,7 @@
     <ClInclude Include="Conversations.h" />
     <ClInclude Include="Host.h" />
     <ClInclude Include="Icons.h" />
+    <ClInclude Include="Rings.h" />
     <ClInclude Include="Library.h" />
     <ClInclude Include="Repositories.h" />
     <ClInclude Include="WebPage.h" />

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "ChatPanel.xaml.h"
+#include "Rings.h"
 #if __has_include("ChatPanel.g.cpp")
 #include "ChatPanel.g.cpp"
 #endif
@@ -52,6 +53,7 @@ namespace winrt::Agentur::implementation
     void ChatPanel::InitializeComponent()
     {
         ChatPanelT::InitializeComponent();
+        ::Agentur::Rings::Heed(ContextRing());
         ActualThemeChanged([this](auto&&, auto&&) { PaintPage(); });
         // Esc stops the agent wherever the focus is in the chat.
         KeyDown([this](auto&&, Input::KeyRoutedEventArgs const& e)

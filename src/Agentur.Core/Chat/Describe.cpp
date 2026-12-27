@@ -890,7 +890,7 @@ namespace Agentur::Core::Chat
         {
             // Nothing but data is what was asked for, and shown as the code it is.
             auto text = WithoutNotes(item.Text);
-            view.Set(L"html", Render::MarkdownToHtml(IsData(text) ? L"````json\n" + text + L"\n````" : text));
+            view.Set(L"html", Render::MarkdownToHtml(IsData(text) ? L"````json\n" + text + L"\n````" : item.State == State::Running ? Render::SoFar(text) : text));
             break;
         }
         case Kind::Thinking:
@@ -910,6 +910,8 @@ namespace Agentur::Core::Chat
             else view.Set(L"line", seconds > 0 ? say(L"ThoughtFor", { std::to_wstring(seconds) }) : say(L"Thought", {}));
             auto body = Value::MakeArray();
             if (!thought.empty()) body.Append(Html(thought));
+            // What it is about, as far as there is room beside it.
+            if (auto about = Render::FirstWords(thought); !about.empty()) view.Set(L"about", about);
             view.Set(L"body", body);
             break;
         }

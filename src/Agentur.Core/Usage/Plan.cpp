@@ -26,12 +26,21 @@ namespace Agentur::Core::Usage
         }
     }
 
-    bool Plan::Take(std::vector<Limit> const& limits, double at)
+    bool Plan::Take(std::vector<Limit> const& limits, double at, bool all)
     {
         At = at;
-        bool different = false;
-        for (auto const& limit : limits)
+        bool different = all && std::erase_if(Limits, [&](auto const& had) { return std::none_of(limits.begin(), limits.end(), [&](auto const& each) { return each.Kind == had.Kind; }); }) > 0;
+        for (auto limit : limits)
         {
+            // With the replies the one for a model comes without its name.
+            if (limit.Kind == L"seven_day_overage_included")
+            {
+                auto named = [](auto const& each) { return !each.Model.empty(); };
+                if (std::count_if(Limits.begin(), Limits.end(), named) != 1) continue;
+                auto its = std::find_if(Limits.begin(), Limits.end(), named);
+                limit.Kind = its->Kind;
+                limit.Model = its->Model;
+            }
             auto had = std::find_if(Limits.begin(), Limits.end(), [&](auto const& each) { return each.Kind == limit.Kind; });
             if (had == Limits.end())
             {
@@ -55,6 +64,7 @@ namespace Agentur::Core::Usage
             each.Set(L"kind", limit.Kind);
             each.Set(L"percent", limit.Percent);
             each.Set(L"resets", limit.Resets);
+            if (!limit.Model.empty()) each.Set(L"model", limit.Model);
             limits.Append(each);
         }
         auto value = Value::MakeObject();
@@ -67,7 +77,7 @@ namespace Agentur::Core::Usage
     {
         Plan plan{ Number(value, L"at") };
         if (auto limits = value.Find(L"limits"))
-            for (auto const& each : limits->Items()) plan.Limits.push_back({ TextOf(each, L"kind"), Number(each, L"percent"), Number(each, L"resets") });
+            for (auto const& each : limits->Items()) plan.Limits.push_back({ TextOf(each, L"kind"), Number(each, L"percent"), Number(each, L"resets"), TextOf(each, L"model") });
         return plan;
     }
 
@@ -88,12 +98,15 @@ namespace Agentur::Core::Usage
             words.High = words.High || percent >= NearlyAll;
 
             auto name = say(limit.Kind == L"five_hour" ? L"PlanFiveHours" : limit.Kind == L"chat" ? L"PlanChat" : month ? L"PlanPremium" : L"PlanWeek", {});
-            if (limit.Kind == L"seven_day_opus") name += L" (Opus)";
-            else if (limit.Kind == L"seven_day_sonnet") name += L" (Sonnet)";
-            words.Tip += L"\n" + name + L": " + std::to_wstring(percent) + L" %";
-            if (!over && limit.Resets > 0) words.Tip += L" \x00B7 " + say(L"PlanResets", { Time::Ahead(limit.Resets, now, language) });
+            if (!limit.Model.empty()) name += L" (" + limit.Model + L")";
+            PlanLine line{ name, percent, percent >= NearlyAll };
+            if (!over && limit.Resets > 0) line.Resets = say(L"PlanResets", { Time::Ahead(limit.Resets, now, language) });
+            words.Tip += L"\n" + name + L": " + std::to_wstring(percent) + L" %" + (line.Resets.empty() ? L"" : L" \x00B7 " + line.Resets);
+            words.Lines.push_back(std::move(line));
         }
-        if (!words.Tip.empty()) words.Tip.insert(0, say(L"PlanOf", { agent }));
+        if (words.Lines.empty()) return words;
+        words.Title = say(L"PlanOf", { agent });
+        words.Tip.insert(0, words.Title);
         return words;
     }
 }

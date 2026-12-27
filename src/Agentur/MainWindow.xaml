@@ -175,11 +175,10 @@
                 </ResourceDictionary>
             </NavigationView.Resources>
 
-            <!-- Above the list and not in it: it stays when the projects scroll. Looks as their rows do. -->
+            <!-- Above the list and not in it: they stay when the projects scroll. Look as their rows do. -->
             <NavigationView.PaneCustomContent>
-                <ToggleButton x:Name="NavTodo" Style="{StaticResource SubtleToggleButton}" Width="Auto" Height="Auto" MinHeight="36" Margin="4,2,4,2" BorderThickness="0"
-                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="OnTodo">
-                    <ToggleButton.Resources>
+                <StackPanel>
+                    <StackPanel.Resources>
                         <ResourceDictionary>
                         <ResourceDictionary.ThemeDictionaries>
                             <ResourceDictionary x:Key="Light">
@@ -204,18 +203,35 @@
                             </ResourceDictionary>
                         </ResourceDictionary.ThemeDictionaries>
                         </ResourceDictionary>
-                    </ToggleButton.Resources>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="40" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Viewbox x:Name="NavTodoIcon" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <TextBlock x:Name="NavTodoText" Grid.Column="1" Margin="4,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                        <InfoBadge x:Name="NavTodoCount" Grid.Column="2" Margin="0,0,14,0" VerticalAlignment="Center" Visibility="Collapsed" />
-                    </Grid>
-                </ToggleButton>
+                    </StackPanel.Resources>
+                    <ToggleButton x:Name="NavTokens" Style="{StaticResource SubtleToggleButton}" Width="Auto" Height="Auto" MinHeight="36" Margin="4,2,4,2" BorderThickness="0"
+                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="OnNavTokens">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="40" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Viewbox x:Name="NavTokensIcon" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock x:Name="NavTokensText" Grid.Column="1" Margin="4,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        </Grid>
+                    </ToggleButton>
+                    <ToggleButton x:Name="NavTodo" Style="{StaticResource SubtleToggleButton}" Width="Auto" Height="Auto" MinHeight="36" Margin="4,2,4,2" BorderThickness="0"
+                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="OnTodo">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="40" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Viewbox x:Name="NavTodoIcon" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock x:Name="NavTodoText" Grid.Column="1" Margin="4,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                            <InfoBadge x:Name="NavTodoCount" Grid.Column="2" Margin="0,0,14,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                        </Grid>
+                    </ToggleButton>
+                    <!-- Comes and goes with the one under the list, which Windows shows when the list is longer than
+                         its place. It keeps its room, or the list would grow and shrink with it. -->
+                    <NavigationViewItemSeparator x:Name="NavLine" Opacity="0" />
+                </StackPanel>
             </NavigationView.PaneCustomContent>
 
             <NavigationView.FooterMenuItems>

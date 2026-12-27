@@ -75,3 +75,36 @@ TEST(Markdown_HalfWrittenWhileStreaming)
     std::wstring text = L"# A\n\n| a | b |\n|---|---|\n| `x` | **y** |\n\n```cpp\nint a;\n```\n[l](https://a.b)";
     for (size_t i = 0; i <= text.size(); ++i) MarkdownToHtml(std::wstring_view(text).substr(0, i));
 }
+
+TEST(Markdown_WhileItIsWritten)
+{
+    auto check = [](wchar_t const* so, wchar_t const* shown) { CHECK_EQ(std::wstring(shown), SoFar(so)); };
+    check(L"This is **imp", L"This is **imp**");
+    check(L"This is **important*", L"This is **important**");
+    check(L"This is **", L"This is ");
+    check(L"**One** and **two ", L"**One** and **two**");
+    check(L"Run `git st", L"Run `git st`");
+    check(L"Run `", L"Run ");
+    check(L"See [the plan](docs/pl", L"See the plan");
+    check(L"See [the plan](docs/plan.md)", L"See [the plan](docs/plan.md)");
+    check(L"A list[0] of", L"A list[0] of");
+    // Not a heading, a fence or a table before it is known to be one.
+    check(L"Some text\n-", L"Some text\n");
+    check(L"Some text\n``", L"Some text\n");
+    check(L"Text\n\n| A | B |\n|--", L"Text\n\n");
+    check(L"| A | B |\n|---|---|\n| 1", L"| A | B |\n|---|---|\n| 1");
+    // In code everything is as it is.
+    check(L"```cpp\nint **a", L"```cpp\nint **a");
+    check(L"```\n**\n```\nAnd **so", L"```\n**\n```\nAnd **so**");
+    check(L"", L"");
+    // Whatever comes, however much of it: never longer by more than its marks.
+    std::wstring all = L"# A\n\nText **bold `co**de`** [x](y) \\* | a |\n| a | b |\n|--|--|\n| `c` | **d** |\n\n~~~\n**\n~~~\n- [ ] one\n***\n";
+    for (size_t i = 0; i <= all.size(); ++i) CHECK(SoFar(all.substr(0, i)).size() <= i + 4);
+}
+
+TEST(Markdown_FirstWords)
+{
+    CHECK_EQ(std::wstring(L"Looking at the \"ring\" & <its> size"), FirstWords(L"\n**Looking at** the \"ring\" & `<its>` size\nThen more"));
+    CHECK_EQ(std::wstring(L"A heading"), FirstWords(L"---\n## A heading\n\nText"));
+    CHECK(FirstWords(L" \n\n").empty());
+}

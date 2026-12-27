@@ -2,6 +2,7 @@
 #include "Native/Editor.h"
 #include "Native/Shell.h"
 #include "Programs.h"
+#include <shlwapi.h>
 
 namespace Agentur::Native::Editor
 {
@@ -96,6 +97,14 @@ namespace Agentur::Native::Editor
     bool Open(std::wstring const& place, std::wstring const& folder)
     {
         auto path = place;
+        // As in an address: "file:///c:/a%20b.md#heading".
+        if (_wcsnicmp(path.c_str(), L"file:///", 8) == 0) path.erase(0, 8);
+        if (path.find(L'%') != std::wstring::npos)
+        {
+            auto plain = path;
+            auto size = static_cast<DWORD>(plain.size() + 1);
+            if (SUCCEEDED(UrlUnescapeW(plain.data(), nullptr, &size, URL_UNESCAPE_INPLACE | URL_UNESCAPE_AS_UTF8))) path = plain.c_str();
+        }
         std::replace(path.begin(), path.end(), L'/', L'\\');
         std::wstring line;
         // "a.cpp:12", "a.cpp:12-20" and "a.cpp#L12" - but not the C: before.
@@ -114,6 +123,7 @@ namespace Agentur::Native::Editor
         if (!whole) path = folder + L"\\" + path;
         // Another computer would be sent the user's sign-in for asking.
         if (path.starts_with(L"\\\\") && !folder.starts_with(L"\\\\")) return false;
+        if (auto heading = path.rfind(L'#'); !IsFile(path) && heading != std::wstring::npos) path.resize(heading);
         if (!IsFile(path)) return false;
 
         if (auto code = Code(); !code.empty()) return Start(code, { L"--goto", line.empty() ? path : path + L":" + line });
