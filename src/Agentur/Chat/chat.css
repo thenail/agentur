@@ -175,6 +175,7 @@ img { max-width: 100%; border-radius: 6px; border: 1px solid var(--edge); }
 .notice > .words { display: flex; align-items: center; gap: 12px; text-align: center; white-space: pre-wrap; }
 .notice > .words::before, .notice > .words::after { content: ""; flex: 1; border-top: 1px solid var(--edge); min-width: 16px; }
 .notice.bad > .words { color: var(--bad); }
+.notice > .retry { align-self: center; }
 
 /* Cards */
 .card { background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }

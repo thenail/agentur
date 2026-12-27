@@ -300,6 +300,12 @@
   <data name="InFolder" xml:space="preserve">
     <value>I {0}</value>
   </data>
+  <data name="OutputWhole" xml:space="preserve">
+    <value>Öppna hela utskriften</value>
+  </data>
+  <data name="AskedBy" xml:space="preserve">
+    <value>En underagent frågar: {0}</value>
+  </data>
   <data name="OutsideFolder" xml:space="preserve">
     <value>Gäller {0}</value>
   </data>
@@ -500,6 +506,9 @@
   </data>
   <data name="PageCopy" xml:space="preserve">
     <value>Kopiera</value>
+  </data>
+  <data name="PageRetry" xml:space="preserve">
+    <value>Försök igen</value>
   </data>
   <data name="PageCopyDetails" xml:space="preserve">
     <value>Kopiera tekniska detaljer</value>

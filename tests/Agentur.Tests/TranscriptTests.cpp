@@ -424,3 +424,65 @@ TEST(Turns_SayWhatTheyChanged)
     // One change alone has just been seen.
     CHECK(of({ user(L"u"), edit(L"C:\\garden\\b.cpp", L"", L"1") }, true, true).Items().empty());
 }
+
+TEST(Names_StandForFilesThatWereUsed)
+{
+    auto call = [](wchar_t const* path)
+    {
+        Item item;
+        item.Kind = Kind::Activity;
+        item.Name = L"Read";
+        item.Input = Json::Value::MakeObject();
+        item.Input.Set(L"file_path", path);
+        return item;
+    };
+    auto a = call(L"C:\\p\\src\\Chat\\chat.js"), b = call(L"C:/p/src/one/x.ts"), c = call(L"C:\\p\\src\\two\\x.ts");
+    std::vector<Item const*> all{ &a, &a, &b, &c };
+    CHECK_EQ(Chat::FileCalled(all, L"chat.js"), std::wstring(L"C:\\p\\src\\Chat\\chat.js"));
+    CHECK_EQ(Chat::FileCalled(all, L"Chat/chat.js:12"), std::wstring(L"C:\\p\\src\\Chat\\chat.js:12"));
+    CHECK_EQ(Chat::FileCalled(all, L"at.js"), std::wstring());
+    CHECK_EQ(Chat::FileCalled(all, L"x.ts"), std::wstring());
+    CHECK_EQ(Chat::FileCalled(all, L"one/x.ts"), std::wstring(L"C:\\p\\src\\one\\x.ts"));
+    CHECK_EQ(Chat::FileCalled(all, L""), std::wstring());
+    CHECK_EQ(Chat::FileCalled(all, L"x"), std::wstring());
+}
+
+TEST(Retry_OnlyOfTheErrorAtTheEnd)
+{
+    Item failed, said, task;
+    failed.Id = L"f";
+    failed.Kind = Kind::Notice;
+    failed.State = State::Failed;
+    failed.Name = L"failed";
+    said.Kind = Kind::User;
+    task.Kind = Kind::Task;
+    CHECK_EQ(Chat::CanRetry({ &said, &failed, &task }), std::wstring(L"f"));
+    CHECK_EQ(Chat::CanRetry({ &failed, &said }), std::wstring());
+    CHECK_EQ(Chat::CanRetry({}), std::wstring());
+    failed.Name = L"signIn";
+    CHECK_EQ(Chat::CanRetry({ &failed }), std::wstring());
+}
+
+TEST(Output_ThatWasTooLongShowsItsBeginning)
+{
+    Chat::Setting setting{ [](wchar_t const* key, std::initializer_list<std::wstring_view>) { return std::wstring(key); }, L"", {}, false };
+    Item item;
+    item.Kind = Kind::Activity;
+    item.Name = L"Bash";
+    item.State = State::Failed;
+    item.Input = Json::Value::MakeObject();
+    item.Input.Set(L"command", L"build");
+    item.Text = L"<persisted-output>\nOutput too large (34KB). Full output saved to: C:\\u\\out.txt\n\nPreview (first 2KB):\nfirst line\nsecond\n...\n</persisted-output>";
+    auto text = Json::ToUtf8(Json::WriteCompact(Chat::Describe(item, setting)));
+    CHECK(text.find("first line\\nsecond") != std::string::npos);
+    CHECK(text.find("\"file\":\"C:\\\\u\\\\out.txt\"") != std::string::npos);
+    CHECK(text.find("persisted-output") == std::string::npos && text.find("too large") == std::string::npos);
+}
+
+TEST(Change_OfSeveralEditsAtOnce)
+{
+    auto input = *Json::Parse(LR"({"file_path":"C:\\a.ts","edits":[{"old_string":"a","new_string":"b"},{"old_string":"c","new_string":"d"}]})");
+    auto rows = Chat::ChangeOf(L"MultiEdit", input, {});
+    CHECK_EQ(size_t(5), rows.size());
+    CHECK_EQ(L'~', rows[2].Kind);
+}

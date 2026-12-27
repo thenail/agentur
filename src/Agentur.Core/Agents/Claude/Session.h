@@ -62,7 +62,8 @@ namespace Agentur::Core::Agents::Claude
 
         std::wstring Send(Json::Value request);
         void Withdraw(std::wstring_view requestId, Chat::State state);
-        void EndTurn(Chat::State state);
+        /// goesOn: sub-agents in the background still wait for their answers.
+        void EndTurn(Chat::State state, bool goesOn = false);
         void SendChoices();
         void Continued();
 

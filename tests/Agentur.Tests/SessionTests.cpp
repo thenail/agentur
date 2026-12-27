@@ -323,3 +323,37 @@ TEST(Session_ItemsSurviveTheLink)
             CHECK_EQ(Json::WriteCompact(item.ToJson()), Json::WriteCompact(Item::FromJson(item.ToJson()).ToJson()));
     }
 }
+
+TEST(Session_ASubAgentsRequest)
+{
+    auto played = Working();
+    auto ask = [&](char const* id, char const* call)
+    {
+        played->Say(std::string(R"({"type":"control_request","request_id":")") + id + R"(","request":{"subtype":"can_use_tool","tool_name":"Bash","tool_use_id":")" + call + R"(","input":{"command":"ls"}}})");
+    };
+    auto call = [&](char const* id, char const* parent)
+    {
+        played->Say(std::string(R"({"type":"assistant","parent_tool_use_id":")") + parent + R"(","message":{"id":"m)" + id + R"(","content":[{"type":"tool_use","id":")" + id + R"(","name":"Bash","input":{"command":"ls"}}]}})");
+    };
+    played->Say(R"({"type":"assistant","message":{"id":"m","content":[{"type":"tool_use","id":"agent","name":"Agent","input":{"description":"Look around","prompt":"p"}}]}})");
+    call("t1", "agent");
+    ask("q1", "t1");
+    ask("main", "none");
+    auto of = [&](wchar_t const* id) { for (auto const& item : played->Of->Items()) if (item.Id == id) return item; return Item{}; };
+    CHECK_EQ(std::wstring(L"agent"), of(L"request:q1").Parent);
+    CHECK(of(L"request:main").Parent.empty());
+    // The turn is over: the main one's is withdrawn, and the other's waits.
+    played->Say(R"({"type":"result","subtype":"success","result":""})");
+    CHECK(!played->Of->Working() && played->Of->Waiting());
+    CHECK(of(L"request:main").State == State::Withdrawn);
+    CHECK(played->Of->Answer(L"request:q1", Choice(L"allow")));
+    CHECK(!played->Of->Waiting());
+    // And one that comes between turns does not begin one.
+    call("t2", "agent");
+    ask("q2", "t2");
+    CHECK(!played->Of->Working() && played->Of->Waiting());
+    CHECK(of(L"request:q2").Parent.empty());
+    CHECK_EQ(std::wstring(L"Look around"), TextOf(of(L"request:q2").Details, L"who"));
+    played->Of->Ended(L"");
+    CHECK(!played->Of->Waiting());
+}

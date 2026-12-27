@@ -241,6 +241,15 @@ namespace Agentur::Core::Chat
                 continue;
             }
             out += text.substr(at, open - at);
+            // What was too long for the agent: its beginning, after a line that
+            // says so.
+            if (name == L"persisted-output")
+            {
+                auto kept = text.substr(inside + 1, close - inside - 1);
+                auto preview = kept.find(L"\nPreview (");
+                auto start = preview == std::wstring_view::npos ? preview : kept.find(L'\n', preview + 1);
+                if (start != std::wstring_view::npos) out += kept.substr(start + 1);
+            }
             if (std::find(std::begin(wrappers), std::end(wrappers), name) != std::end(wrappers))
                 out += WithoutNotes(text.substr(inside + 1, close - inside - 1));
             at = close + closing.size();

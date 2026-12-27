@@ -300,6 +300,12 @@
   <data name="InFolder" xml:space="preserve">
     <value>場所: {0}</value>
   </data>
+  <data name="OutputWhole" xml:space="preserve">
+    <value>出力全体を開く</value>
+  </data>
+  <data name="AskedBy" xml:space="preserve">
+    <value>サブエージェントからの確認: {0}</value>
+  </data>
   <data name="OutsideFolder" xml:space="preserve">
     <value>対象: {0}</value>
   </data>
@@ -500,6 +506,9 @@
   </data>
   <data name="PageCopy" xml:space="preserve">
     <value>コピー</value>
+  </data>
+  <data name="PageRetry" xml:space="preserve">
+    <value>もう一度試す</value>
   </data>
   <data name="PageCopyDetails" xml:space="preserve">
     <value>技術的な詳細をコピー</value>

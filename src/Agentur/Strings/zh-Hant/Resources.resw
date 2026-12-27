@@ -300,6 +300,12 @@
   <data name="InFolder" xml:space="preserve">
     <value>位於 {0}</value>
   </data>
+  <data name="OutputWhole" xml:space="preserve">
+    <value>開啟完整輸出</value>
+  </data>
+  <data name="AskedBy" xml:space="preserve">
+    <value>子代理要求：{0}</value>
+  </data>
   <data name="OutsideFolder" xml:space="preserve">
     <value>涉及 {0}</value>
   </data>
@@ -500,6 +506,9 @@
   </data>
   <data name="PageCopy" xml:space="preserve">
     <value>複製</value>
+  </data>
+  <data name="PageRetry" xml:space="preserve">
+    <value>重試</value>
   </data>
   <data name="PageCopyDetails" xml:space="preserve">
     <value>複製技術詳細資料</value>

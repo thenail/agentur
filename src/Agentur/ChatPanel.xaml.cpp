@@ -47,7 +47,7 @@ namespace winrt::Agentur::implementation
         constexpr wchar_t const* PageTexts[]{
             L"PageAllow", L"PageDeny", L"PageDenyWhy", L"PageSend", L"PageBack", L"PageNext", L"PageOther", L"PageApprove",
             L"PageApproveEdits", L"PageKeep", L"PageKeepWhat", L"PageDecline", L"PageStop", L"PageShowAll", L"Close", L"PageNewest", L"PageIn", L"PageOut",
-            L"PageStep", L"PageConversation", L"PageOpenLink", L"PageDone", L"PageRequired", L"PageChoose", L"PageRange", L"PageLeast", L"PageMost", L"PageCopy" };
+            L"PageStep", L"PageConversation", L"PageOpenLink", L"PageDone", L"PageRequired", L"PageChoose", L"PageRange", L"PageLeast", L"PageMost", L"PageCopy", L"PageRetry" };
 
     }
 
@@ -328,6 +328,19 @@ namespace winrt::Agentur::implementation
         else if (type == L"latest") Tell(Link::Type::Show);
         else if (type == L"menu") m_menuItem = TextOf(*message, L"item");
         else if (type == L"link") ::Agentur::Native::Editor::OpenLink(TextOf(*message, L"url"));
+        else if (type == L"names")
+        {
+            std::vector<std::wstring> names;
+            if (auto list = message->Find(L"names"))
+                for (auto const& each : list->Items())
+                    if (auto name = each.AsString(); name && names.size() < 1000) names.push_back(*name);
+            FindNamesAsync(std::move(names));
+        }
+        else if (type == L"retry")
+        {
+            // It may have gone on since.
+            if (auto item = Retry(); !item.empty() && item == TextOf(*message, L"item")) Tell(Link::Type::Say, { { L"text", Strings::Get(L"PageRetry") } });
+        }
         else if (type == L"copy")
         {
             Windows::ApplicationModel::DataTransfer::DataPackage package;
@@ -548,9 +561,44 @@ namespace winrt::Agentur::implementation
             if (auto written = tokens ? tokens->AsNumber().value_or(0) : 0; written >= 1) told.Set(L"tokens", Core::Chat::TokensText(written, Words().Say));
             told.Set(L"since", since);
         }
+        if (auto item = Retry(); !item.empty()) told.Set(L"retry", item);
         auto text = Core::Json::ToUtf8(Core::Json::WriteCompact(told));
         if (m_pageReady && std::exchange(m_progress, text) != text) Post(told);
         TellTurns(working || comes);
+    }
+
+    std::wstring ChatPanel::Retry()
+    {
+        if (Running() || m_state == L"starting" || m_newer || ReadOnly()) return {};
+        std::vector<Core::Chat::Item const*> all;
+        for (auto const& id : m_order) all.push_back(&m_items[id]);
+        return Core::Chat::CanRetry(all);
+    }
+
+    fire_and_forget ChatPanel::FindNamesAsync(std::vector<std::wstring> names)
+    {
+        auto status = Status();
+        if (!status) co_return;
+        auto strong = get_strong();
+        auto folder = TextOf(*status, L"folder"), id = m_id;
+        std::vector<Core::Chat::Item const*> all;
+        for (auto const& each : m_order) all.push_back(&m_items[each]);
+        std::vector<std::wstring> called;
+        for (auto const& name : names) called.push_back(Core::Chat::FileCalled(all, name));
+        apartment_context ui;
+        co_await resume_background();
+        auto places = Value::MakeObject();
+        for (size_t i = 0; i < names.size(); ++i)
+        {
+            auto there = [&](std::wstring const& place) { return !place.empty() && ::Agentur::Native::Editor::IsThere(place, folder); };
+            places.Set(names[i], there(names[i]) ? names[i] : there(called[i]) ? called[i] : std::wstring());
+        }
+        co_await ui;
+        if (m_heard.empty() || id != m_id) co_return;
+        auto told = Value::MakeObject();
+        told.Set(L"type", L"places");
+        told.Set(L"places", places);
+        Post(told);
     }
 
     void ChatPanel::TellTurns(bool working)

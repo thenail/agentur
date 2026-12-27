@@ -135,6 +135,18 @@ namespace Agentur::Core::Chat
             for (auto& row : rows) row.Old = row.New = 0;
             return rows;
         }
+        if (tool == L"MultiEdit")
+        {
+            // One of older conversations.
+            std::vector<DiffRow> rows;
+            if (auto edits = input.Find(L"edits"))
+                for (auto const& edit : edits->Items())
+                {
+                    if (!rows.empty()) rows.push_back({ L'~' });
+                    for (auto& row : ChangeOf(L"Edit", edit, {})) rows.push_back(std::move(row));
+                }
+            return rows;
+        }
         return Render::Diff(L"", TextOf(input, tool == L"Write" ? L"content" : L"new_source"));
     }
 
@@ -168,7 +180,7 @@ namespace Agentur::Core::Chat
             return text;
         }
 
-        bool IsChange(std::wstring_view tool) { return tool == L"Edit" || tool == L"Write" || tool == L"NotebookEdit"; }
+        bool IsChange(std::wstring_view tool) { return tool == L"Edit" || tool == L"MultiEdit" || tool == L"Write" || tool == L"NotebookEdit"; }
 
         std::wstring PathOf(Value const& input)
         {
@@ -465,6 +477,18 @@ namespace Agentur::Core::Chat
             }
         }
 
+        /// Where Claude Code has put all of an output that was too long.
+        std::wstring SavedOutput(Item const& item)
+        {
+            if (auto path = TextOf(item.Output, L"persistedOutputPath"); !path.empty()) return path;
+            constexpr std::wstring_view before = L"Full output saved to: ";
+            auto note = item.Text.find(L"<persisted-output>");
+            auto at = note == std::wstring::npos ? note : item.Text.find(before, note);
+            if (at == std::wstring::npos) return {};
+            at += before.size();
+            return Trimmed(item.Text.substr(at, item.Text.find(L'\n', at) - at));
+        }
+
         void TellActivity(Value& view, Item const& item, Setting const& setting)
         {
             auto const& say = setting.Say;
@@ -501,6 +525,15 @@ namespace Agentur::Core::Chat
             {
                 told.Right = say(L"Failed", {});
                 TellFailure(told, item, say, IsCommand(item.Name));
+            }
+            if (auto saved = SavedOutput(item); !saved.empty())
+            {
+                auto row = Value::MakeObject();
+                row.Set(L"text", say(L"OutputWhole", {}));
+                row.Set(L"file", saved);
+                auto rows = Value::MakeArray();
+                rows.Append(row);
+                told.Body.Append(Links(std::move(rows)));
             }
             if (item.State == State::Denied) told.Right = say(L"Denied", {});
             if (item.State == State::Stopped) told.Right = say(L"Stopped", {});
@@ -593,6 +626,7 @@ namespace Agentur::Core::Chat
                 body.Append(TextBlock(L"label", Visible(path)));
                 body.Append(DiffBlock(ChangeOf(item.Name, item.Input, item.Details), path));
                 shown = { L"file_path", L"notebook_path", L"old_string", L"new_string", L"content", L"new_source" };
+                if (item.Name == L"MultiEdit") shown.insert(L"edits");
                 // Off is what anyone would take for granted.
                 if (!Json::IsSet(item.Input, L"replace_all")) shown.insert(L"replace_all");
             }
@@ -616,6 +650,7 @@ namespace Agentur::Core::Chat
                 if (!shown.contains(name)) rest.Set(name, value);
             if (!rest.Members().empty()) AppendAll(body, WriteOut(rest, say, true));
 
+            if (auto who = TextOf(item.Details, L"who"); !who.empty()) body.Append(TextBlock(L"label", say(L"AskedBy", { Visible(who) })));
             if (auto blocked = TextOf(item.Details, L"blocked_path"); !blocked.empty())
                 body.Append(TextBlock(L"label", say(L"OutsideFolder", { Visible(blocked) })));
             if (auto reason = TextOf(item.Details, L"decision_reason"); !reason.empty())
@@ -835,6 +870,41 @@ namespace Agentur::Core::Chat
         auto path = PathOf(item.Input);
         // Claude Code's own plans are not the user's files.
         return path.find(L"\\.claude\\plans\\") == std::wstring::npos ? path : std::wstring();
+    }
+
+    std::wstring CanRetry(std::vector<Item const*> const& items)
+    {
+        for (auto at = items.rbegin(); at != items.rend(); ++at)
+        {
+            auto const& item = **at;
+            if (item.Removed || !item.Parent.empty() || item.Kind == Kind::Task) continue;
+            bool may = item.Kind == Kind::Notice && item.State == State::Failed && (item.Name == L"failed" || item.Name == L"limit" || item.Name == L"ended");
+            return may ? item.Id : std::wstring();
+        }
+        return {};
+    }
+
+    std::wstring FileCalled(std::vector<Item const*> const& items, std::wstring_view name)
+    {
+        // Its end from the line on: not the C: before.
+        auto mark = name.find_first_of(L":#", 2);
+        auto line = mark == std::wstring_view::npos ? std::wstring_view() : name.substr(mark);
+        std::wstring wanted(name.substr(0, mark));
+        std::replace(wanted.begin(), wanted.end(), L'/', L'\\');
+        if (wanted.starts_with(L".\\")) wanted.erase(0, 2);
+        if (wanted.empty()) return {};
+        std::wstring found;
+        for (auto item : items)
+        {
+            if (item->Kind != Kind::Activity) continue;
+            auto path = PathOf(item->Input);
+            std::replace(path.begin(), path.end(), L'/', L'\\');
+            if (path.size() <= wanted.size() || path[path.size() - wanted.size() - 1] != L'\\' ||
+                _wcsicmp(path.c_str() + path.size() - wanted.size(), wanted.c_str()) != 0) continue;
+            if (!found.empty() && _wcsicmp(found.c_str(), path.c_str()) != 0) return {};
+            found = path;
+        }
+        return found.empty() ? found : found + std::wstring(line);
     }
 
     bool IsCommand(std::wstring_view tool) { return tool == L"Bash" || tool == L"PowerShell"; }

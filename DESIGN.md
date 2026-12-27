@@ -598,6 +598,11 @@ the button then opens the left side over the chat for a moment.
 - Text appears as it is written. The view follows the end only while the user is
   at the end; otherwise a "New messages" button appears.
 - Code in an answer has a button to copy it. A wide table scrolls sideways, line breaks are kept, and what the user opens stays where it is while the agent goes on writing.
+- **Names of files** in an answer, such as `src/a.cpp:12`, are links when the file is there: in the conversation's folder, or
+  the only one of that name that the agent has read or changed. Another computer is never asked. What was not there
+  is looked for again when the turn is over.
+- **Try again** stands under an error that a conversation has ended with: a failed turn, a limit or a program that
+  stopped. It sends those words as the user's message, as the agent has what was said before.
 - While an answer is being written, bold, code and links that are still open are shown as if closed, and a table waits for
   its second line, so that Markdown's marks do not flash by.
 - Tool calls are one line each and open on a click. Several commands, reads or searches in
@@ -612,6 +617,9 @@ the button then opens the left side over the chat for a moment.
 - **Changes** (Ctrl+Shift+G) in a conversation's or project's menu opens the Git view beside the chat (§11), as does
   the number of changed files on the left.
 - Work done by a sub-agent is folded under the call that started it. What it asks the user is shown also while it is folded.
+  One in the background may ask after the turn is over: then its request stands last in the conversation, says which
+  sub-agent asks, and stays until it is answered.
+- Output that was too long for the agent shows its beginning, and a link opens the file with all of it.
 - Only the latest 100 items are drawn. Scrolling up loads more.
 
 **Cards**

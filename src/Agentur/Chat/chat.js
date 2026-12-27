@@ -300,7 +300,8 @@ function fill(view, el) {
   else if (view.kind === 'card') card(view, el)
   else if (view.kind === 'notice') {
     el.className = `notice ${view.bad ? 'bad' : ''}`
-    el.replaceChildren(make('div', { class: 'words' }, view.line), ...drawBlocks(view.body))
+    el.replaceChildren(make('div', { class: 'words' }, view.line), ...drawBlocks(view.body),
+      ...(progress.retry === view.id ? [make('button', { class: 'button retry', onclick: (e) => { e.target.disabled = true; post('retry', { item: view.id }) } }, say('PageRetry'))] : []))
   }
 }
 
@@ -407,6 +408,64 @@ function drawTodo(view) {
   } }, icon('todo'), view.line))
   if (isOpen) todo.append(make('ul', {}, ...view.tasks.map((t) => make('li', { class: t.state },
     t.state === 'done' || t.state === 'running' ? icon(t.state === 'done' ? 'done' : 'working') : sign('\uE739'), t.text))))
+}
+
+// ------------------------------------------------------- names of files
+
+/** What is a file only the app can tell: it is asked once for each name, and
+    those that are there become links. '' is for one that is not. */
+const places = new Map() // a name as written -> where it is
+const wantedNames = new Set()
+const nameIn = /(?:[A-Za-z]:[\\/])?[\p{L}\p{N}_@.+~\\/-]*\.[A-Za-z]\w{0,11}(?::\d+(?:[:-]\d+)?|#L\d+)?/gu
+const nameWhole = /^(?:[A-Za-z]:)?[^<>"|?*:#\n]*\.[A-Za-z]\w{0,11}(?::\d+(?:[:-]\d+)?|#L\d+)?$/
+const isElsewhere = (name) => /^[\\/]{2}/.test(name) || name.length > 260
+
+function placeOf(name) {
+  if (isElsewhere(name)) return ''
+  if (!places.has(name)) {
+    if (!wantedNames.size) setTimeout(() => { post('names', { names: [...wantedNames] }); wantedNames.clear() }, 150)
+    wantedNames.add(name)
+  }
+  return places.get(name) ?? ''
+}
+
+function nameFiles(el) {
+  const link = (name, text) => { const a = make('a', { tabIndex: 0, title: places.get(name) }, text); a.dataset.file = places.get(name); return a }
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), found = []
+  while (walker.nextNode()) if (!walker.currentNode.parentElement?.closest('a, pre, button')) found.push(walker.currentNode)
+  for (const text of found) {
+    const all = text.data
+    if (!all.includes('.')) continue
+    if (text.parentElement.tagName === 'CODE') {
+      const name = all.trim()
+      if (nameWhole.test(name) && placeOf(name)) text.replaceWith(link(name, all))
+      continue
+    }
+    const parts = []
+    let done = 0
+    for (const { 0: name, index } of all.matchAll(nameIn)) {
+      if (!placeOf(name)) continue
+      if (index > done) parts.push(all.slice(done, index))
+      parts.push(link(name, name))
+      done = index + name.length
+    }
+    if (!parts.length) continue
+    if (done < all.length) parts.push(all.slice(done))
+    text.replaceWith(...parts)
+  }
+}
+const nameAll = () => { for (const el of document.querySelectorAll('.md')) nameFiles(el) }
+
+function takePlaces(now) {
+  for (const [name, place] of Object.entries(now)) places.set(name, place)
+  if (Object.values(now).some(Boolean)) nameAll()
+}
+
+/** One that was not there may have been written since. */
+function askAgain() {
+  const missing = [...places].filter(([, place]) => !place)
+  for (const [name] of missing) places.delete(name)
+  if (missing.length) nameAll()
 }
 
 // ----------------------------------------------------------- following
@@ -523,6 +582,7 @@ function takeTurns(now) {
   }
   for (const id of [...drawnTurns.keys()]) if (!now.some((turn) => turn.id === id)) drawnTurns.delete(id)
   drawList()
+  askAgain()
   if (following) follow()
 }
 
@@ -558,6 +618,7 @@ function take(message) {
     drawnRuns.clear()
     drawnTurns.clear()
     askingCards.clear()
+    places.clear()
     turns = []
     runs = []
     runOf = new Map()
@@ -664,12 +725,14 @@ app.addEventListener('message', ({ data }) => {
     list.setAttribute('aria-label', say('PageConversation'))
   } else if (data.type === 'items') take(data)
   else if (data.type === 'turns') takeTurns(data.turns)
+  else if (data.type === 'places') takePlaces(data.places)
   else if (data.type === 'look') {
     document.body.classList.toggle('calm', data.calm)
     if (following) toEnd()
   } else if (data.type === 'progress') {
-    const was = progress.working
+    const was = progress.working, retry = progress.retry
     progress = data
+    if (retry !== data.retry) for (const id of [retry, data.retry]) if (id) refresh(id)
     showPending()
     if (following && was !== data.working) toEnd()
   } else if (data.type === 'speak') spoken.textContent = data.text

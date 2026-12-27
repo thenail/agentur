@@ -48,6 +48,15 @@ namespace Agentur::Core::Chat
     /// The file that a call changed, or empty when it changes none.
     std::wstring ChangedFile(Item const& item);
 
+    /// The error that a conversation ended with, when another try may help:
+    /// its id, or empty.
+    std::wstring CanRetry(std::vector<Item const*> const& items);
+
+    /// The one file among those that the agent has read or changed that a
+    /// name stands for, such as "chat.js" or "Chat/chat.js:12"; with the line,
+    /// if there is one. Empty when there is none, or several.
+    std::wstring FileCalled(std::vector<Item const*> const& items, std::wstring_view name);
+
     /// Lines as the page draws them, in the colours of the file's language.
     Json::Value DiffBlock(std::vector<Render::DiffRow> const& rows, std::wstring_view path);
 }

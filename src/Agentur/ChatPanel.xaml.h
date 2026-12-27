@@ -134,6 +134,10 @@ namespace winrt::Agentur::implementation
         /// What the page's end says while the agent works.
         void TellProgress();
         void TellTurns(bool working);
+        /// The error at the end that the user can have tried again, or empty.
+        std::wstring Retry();
+        /// Which of the names in the page are files.
+        fire_and_forget FindNamesAsync(std::vector<std::wstring> names);
         void ShowContext();
         /// "" while nothing has been said in it: an empty chat's draft is the
         /// same wherever it is.

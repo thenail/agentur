@@ -57,6 +57,7 @@ function setHtml(el, html) {
     // Heard below, once for all: a node that is alike is not put in again.
     if (texts.PageCopy) code.parentNode.append(make('button', { class: 'copy', title: say('PageCopy'), 'aria-label': say('PageCopy') }, sign('\uE8C8')))
   }
+  if (typeof nameFiles === 'function') nameFiles(fresh)
   const now = [...fresh.childNodes]
   now.forEach((node, i) => {
     const old = el.childNodes[i]

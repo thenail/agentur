@@ -300,6 +300,12 @@
   <data name="InFolder" xml:space="preserve">
     <value>В {0}</value>
   </data>
+  <data name="OutputWhole" xml:space="preserve">
+    <value>Открыть весь вывод</value>
+  </data>
+  <data name="AskedBy" xml:space="preserve">
+    <value>Спрашивает субагент: {0}</value>
+  </data>
   <data name="OutsideFolder" xml:space="preserve">
     <value>Касается: {0}</value>
   </data>
@@ -500,6 +506,9 @@
   </data>
   <data name="PageCopy" xml:space="preserve">
     <value>Копировать</value>
+  </data>
+  <data name="PageRetry" xml:space="preserve">
+    <value>Повторить попытку</value>
   </data>
   <data name="PageCopyDetails" xml:space="preserve">
     <value>Копировать технические сведения</value>

@@ -300,6 +300,12 @@
   <data name="InFolder" xml:space="preserve">
     <value>Em {0}</value>
   </data>
+  <data name="OutputWhole" xml:space="preserve">
+    <value>Abrir toda a saída</value>
+  </data>
+  <data name="AskedBy" xml:space="preserve">
+    <value>Um subagente pergunta: {0}</value>
+  </data>
   <data name="OutsideFolder" xml:space="preserve">
     <value>Diz respeito a {0}</value>
   </data>
@@ -500,6 +506,9 @@
   </data>
   <data name="PageCopy" xml:space="preserve">
     <value>Copiar</value>
+  </data>
+  <data name="PageRetry" xml:space="preserve">
+    <value>Tentar novamente</value>
   </data>
   <data name="PageCopyDetails" xml:space="preserve">
     <value>Copiar detalhes técnicos</value>

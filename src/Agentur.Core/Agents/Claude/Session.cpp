@@ -1102,13 +1102,19 @@ namespace Agentur::Core::Agents::Claude
         else Unknown(subtype, message);
     }
 
-    void Session::EndTurn(State state)
+    /// Whether a sub-agent asks, and not the main one.
+    static bool IsSubAgents(Item const* request) { return request && (!request->Parent.empty() || !TextOf(request->Details, L"who").empty()); }
+
+    void Session::EndTurn(State state, bool goesOn)
     {
         m_working = false;
         m_writing = 0;
         m_message.clear();
         m_blocks.clear();
-        while (!m_requests.empty()) Withdraw(std::wstring(m_requests.begin()->first), State::Withdrawn);
+        std::vector<std::wstring> over;
+        for (auto const& [id, open] : m_requests)
+            if (!goesOn || !IsSubAgents(Find(open.ItemId))) over.push_back(id);
+        for (auto const& id : over) Withdraw(id, State::Withdrawn);
         for (auto& item : m_items)
             if (item.State == State::Running && item.Kind != Kind::Task) Finish(item, state);
         SendChoices();
@@ -1150,7 +1156,8 @@ namespace Agentur::Core::Agents::Claude
         m_stopping = false;
         m_failedAlready = false;
         m_saidSomething = false;
-        EndTurn(stopped || failed ? State::Stopped : State::Done);
+        // Those of the turn itself are done: what asks still is in the background.
+        EndTurn(stopped || failed ? State::Stopped : State::Done, !stopped);
     }
 
     void Session::OnRequest(Value const& message)
@@ -1171,6 +1178,14 @@ namespace Agentur::Core::Agents::Claude
             item.Details = Value::MakeObject();
             for (auto const& [name, value] : request->Members())
                 if (name != L"input" && name != L"subtype") item.Details.Set(name, value);
+            auto call = Find(TextOf(*request, L"tool_use_id"));
+            if (auto agent = call && !call->Parent.empty() ? Find(call->Parent) : nullptr)
+            {
+                // Under its line, but when that is long past it would not be
+                // seen there.
+                if (agent->State == State::Running) item.Parent = agent->Id;
+                else item.Details.Set(L"who", TextOf(agent->Input, L"description"));
+            }
         }
         else if (subtype == L"elicitation")
         {
@@ -1189,7 +1204,8 @@ namespace Agentur::Core::Agents::Claude
             m_send(Control::ReplyError(id, L"Not supported"));
             return;
         }
-        m_working = true;
+        // One in the background asks without there being a turn.
+        if (TextOf(item.Details, L"who").empty()) m_working = true;
         m_requests[id] = { id, item.Id };
         Add(std::move(item));
     }
