@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>Um dos seus hooks comunicou um erro</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>Sem ligação: {0}. O agente trabalha sem essas ferramentas.</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>É necessário iniciar sessão: {0}. Escolha Abrir no terminal no menu da conversa e escreva /mcp.</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>{0} precisa que inicie sessão. Pode fazê-lo nas Definições.</value>
   </data>

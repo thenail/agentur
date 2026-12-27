@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>Один из ваших хуков сообщил об ошибке</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>Нет подключения: {0}. Агент работает без этих инструментов.</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>Требуется вход: {0}. Выберите «Открыть в терминале» в меню беседы и введите там /mcp.</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>Для {0} нужно войти в учётную запись. Это можно сделать в разделе «Параметры».</value>
   </data>

@@ -35,6 +35,8 @@ namespace Agentur::Core::Chat
     Json::Value Describe(Item const& item, Setting const& setting);
 
     /// Whether the tool runs a command, which it has as "command".
+    /// Whether a sub-agent's words are the answer that its call shows.
+    bool IsAnswerOf(Item const& call, Item const& words);
     bool IsCommand(std::wstring_view tool);
 
     /// Tools whose calls are not shown: the agent keeping house, and those

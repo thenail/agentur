@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>Een van je hooks heeft een fout gemeld</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>Niet verbonden: {0}. De agent werkt zonder de hulpmiddelen daarvan.</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>Aanmelden vereist: {0}. Kies Openen in terminal in het menu van het gesprek en typ daar /mcp.</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>Je moet je aanmelden bij {0}. Dat kan in Instellingen.</value>
   </data>

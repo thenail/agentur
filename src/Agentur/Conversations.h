@@ -246,6 +246,7 @@ namespace Agentur
         void SendAround(Conversation& conversation, std::wstring const& place);
         void SendOlder(Conversation& conversation, std::wstring const& before);
         void SendNewer(Conversation& conversation, std::wstring const& after);
+        void SendSteps(Conversation& conversation, std::wstring const& call);
         void SendItems(Conversation const& conversation, wchar_t const* how, Items const& items,
                        std::initializer_list<std::pair<wchar_t const*, std::wstring>> more = {});
         /// Reads a part of a file on the other thread, and then, if the same

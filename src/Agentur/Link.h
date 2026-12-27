@@ -36,6 +36,8 @@ namespace Agentur::Link
         inline constexpr wchar_t Typing[] = L"typing";                   // { id }: something is about to be said in it
         inline constexpr wchar_t Older[] = L"older";                     // { id, before } - as the items came with
         inline constexpr wchar_t Newer[] = L"newer";                     // { id, after }
+        // { id, item }: what a sub-agent did, when it is not in the conversation; answered with items, with under: the same item
+        inline constexpr wchar_t Steps[] = L"steps";
         inline constexpr wchar_t Rename[] = L"rename";                   // { id, title }
         inline constexpr wchar_t Pin[] = L"pin";                         // { id, on }
         inline constexpr wchar_t Hide[] = L"hide";                       // { id, on }
@@ -84,7 +86,7 @@ namespace Agentur::Link
         inline constexpr wchar_t Projects[] = L"projects";               // { projects }
         inline constexpr wchar_t Found[] = L"found";                     // { number, results: [{ id, text, place }] }
         inline constexpr wchar_t Usage[] = L"usage";                     // { shares?, labels: [{ project, text }], refused } - Core::Usage::Shares
-        // { id, items } and one of: reset, with before, after and at; older, with before; newer, with after
+        // { id, items } and one of: reset, with before, after and at; older, with before; newer, with after; under, the call they are steps of
         inline constexpr wchar_t Items[] = L"items";
         // { what: made, checked or removed, id, problem } and for checked { folder, branch, files, fileCount, commits, seen }
         inline constexpr wchar_t Worktree[] = L"worktree";

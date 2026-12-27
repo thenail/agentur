@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>Einer Ihrer Hooks hat einen Fehler gemeldet</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>Nicht verbunden: {0}. Der Agent arbeitet ohne die Tools von dort.</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>Anmeldung erforderlich: {0}. Wählen Sie im Menü der Unterhaltung „Im Terminal öffnen“ und geben Sie dort /mcp ein.</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>Für {0} müssen Sie sich anmelden. Das geht in den Einstellungen.</value>
   </data>

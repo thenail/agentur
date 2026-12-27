@@ -486,3 +486,39 @@ TEST(Change_OfSeveralEditsAtOnce)
     CHECK_EQ(size_t(5), rows.size());
     CHECK_EQ(L'~', rows[2].Kind);
 }
+
+TEST(Transcript_StepsOfASubAgent)
+{
+    Made made;
+    made.Claude(R"([{"type":"tool_use","id":"call","name":"Agent","input":{"description":"Look","prompt":"p"}}])");
+    auto main = made.Path;
+    auto folder = made.Folder / main.stem() / L"subagents";
+    std::filesystem::create_directories(folder);
+    std::ofstream(folder / L"agent-a.meta.json") << R"({"toolUseId":"other"})";
+    std::ofstream(folder / L"agent-b.meta.json") << R"({"agentType":"Explore","toolUseId":"call"})";
+    made.Path = folder / L"agent-b.jsonl";
+    std::string side = R"(,"isSidechain":true)";
+    made.User(R"("p")", side);
+    made.Claude(R"([{"type":"text","text":"I will look."}])", side);
+    made.Claude(R"([{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls"}},{"type":"tool_use","id":"t2","name":"TodoWrite","input":{"todos":[]}}])", side);
+    made.Result("t1", R"("a.cpp")", side);
+    made.Claude(R"([{"type":"text","text":"Busy."}])", side + R"(,"error":"overloaded")");
+
+    auto steps = Transcript::Steps(main.wstring(), L"call");
+    CHECK_EQ(size_t{ 3 }, steps.size());
+    for (auto const& step : steps) CHECK_EQ(std::wstring(L"call"), step.Parent);
+    CHECK_EQ(std::wstring(L"I will look."), steps[0].Text);
+    CHECK_EQ(std::wstring(L"a.cpp"), steps[1].Text);
+    CHECK(steps[1].State == State::Done);
+    CHECK(steps[2].Kind == Kind::Notice);
+    // What it said last stands under the call too, with notes around it.
+    Item call;
+    call.Output = *Json::Parse(LR"({"content":[{"type":"text","text":"<tools-used-before-summary>Bash</tools-used-before-summary>\n"},{"type":"text","text":"I will look.\n"}]})");
+    CHECK(Chat::IsAnswerOf(call, steps[0]));
+    CHECK(!Chat::IsAnswerOf(call, steps[1]));
+    CHECK(!Chat::IsAnswerOf(Item{}, steps[0]));
+    // They are called the same each time they are read.
+    CHECK_EQ(steps[0].Id, Transcript::Steps(main.wstring(), L"call")[0].Id);
+    CHECK(Transcript::Steps(main.wstring(), L"none").empty());
+    CHECK(Transcript::Steps((folder / L"agent-b.jsonl").wstring(), L"call").empty());
+}

@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>Jeden z twoich hooków zgłosił błąd</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>Brak połączenia: {0}. Agent pracuje bez tych narzędzi.</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>Wymagane logowanie: {0}. Wybierz Otwórz w terminalu w menu rozmowy i wpisz tam /mcp.</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>{0} wymaga zalogowania. Możesz to zrobić w Ustawieniach.</value>
   </data>

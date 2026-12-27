@@ -309,6 +309,7 @@ the window and the panel ever see.
 | Event | Claude Code | ACP (Copilot) |
 | --- | --- | --- |
 | Session started | `system` / `init` | result of `session/new` |
+| MCP servers without connection | `mcp_servers` in `init`: `failed` or `needs-auth`; when one was `pending`, the `mcp_status` control request after the turn | not told |
 | Text, a piece at a time | `stream_event` with a text delta | `agent_message_chunk` |
 | Thinking | thinking deltas | `agent_thought_chunk` |
 | Tool started, changed, finished | `tool_use` and `tool_result` blocks | `tool_call`, `tool_call_update` |
@@ -619,6 +620,8 @@ the button then opens the left side over the chat for a moment.
 - Work done by a sub-agent is folded under the call that started it. What it asks the user is shown also while it is folded.
   One in the background may ask after the turn is over: then its request stands last in the conversation, says which
   sub-agent asks, and stays until it is answered.
+  Its steps are not in the conversation's file: Claude Code writes them in `subagents\agent-<id>.jsonl` beside it, with a
+  `.meta.json` that names the call. They are read when its line is opened.
 - Output that was too long for the agent shows its beginning, and a link opens the file with all of it.
 - Only the latest 100 items are drawn. Scrolling up loads more.
 
@@ -771,7 +774,7 @@ only, since it is answered where it was asked; the list says that it waits for t
 **Notices** are short lines between messages, for what happened to the conversation itself: earlier
 messages were summarised, the service is busy and is being tried again, a usage limit was reached and
 when it ends, a request was denied by a rule, another model answered, a hook stopped something, sign-in
-is needed, a new commit was made in the project (§11), the agent continued by itself and why ("Continued
+is needed, an MCP server is not connected or needs sign-in (§6), a new commit was made in the project (§11), the agent continued by itself and why ("Continued
 because 'Build' finished", "Continued as scheduled"), or the turn failed and why. Keep-alives, token counts and state changes are used by Agentur
 but are not notices. Token counts are seen in the context gauge, the line at the end of a chat and **Token use**.
 

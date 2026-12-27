@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>你的某个钩子报告了错误</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>未连接：{0}。代理将在没有这些工具的情况下工作。</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>需要登录：{0}。请在对话菜单中选择“在终端中打开”，然后输入 /mcp。</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>{0} 需要你登录。你可以在“设置”中登录。</value>
   </data>

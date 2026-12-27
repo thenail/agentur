@@ -809,6 +809,15 @@ namespace Agentur::Core::Chat
             else if (name == L"model") line = say(L"NoticeModel", { TextOf(item.Input, L"fallback_model") });
             else if (name == L"refused") line = say(L"NoticeRefused", {});
             else if (name == L"hook") line = say(L"NoticeHook", {});
+            else if (name == L"serverFailed" || name == L"serverSignIn")
+            {
+                // As the user named them, to be found by it.
+                std::wstring servers;
+                if (auto list = item.Input.Find(L"servers"))
+                    for (auto const& server : list->Items())
+                        servers += (servers.empty() ? L"" : L", ") + Visible(server.AsString().value_or(L""));
+                line = say(name == L"serverFailed" ? L"NoticeServerFailed" : L"NoticeServerSignIn", { servers });
+            }
             else if (name == L"signIn") line = say(L"NoticeSignIn", { names.Tool });
             else if (name == L"failed") line = say(L"NoticeFailed", {});
             else if (name == L"ended") line = say(L"NoticeEnded", { names.Tool });
@@ -877,7 +886,7 @@ namespace Agentur::Core::Chat
         for (auto at = items.rbegin(); at != items.rend(); ++at)
         {
             auto const& item = **at;
-            if (item.Removed || !item.Parent.empty() || item.Kind == Kind::Task) continue;
+            if (item.Removed || !item.Parent.empty() || item.Kind == Kind::Task || item.Name.starts_with(L"server")) continue;
             bool may = item.Kind == Kind::Notice && item.State == State::Failed && (item.Name == L"failed" || item.Name == L"limit" || item.Name == L"ended");
             return may ? item.Id : std::wstring();
         }
@@ -905,6 +914,12 @@ namespace Agentur::Core::Chat
             found = path;
         }
         return found.empty() ? found : found + std::wstring(line);
+    }
+
+    bool IsAnswerOf(Item const& call, Item const& words)
+    {
+        auto said = Trimmed(WithoutNotes(words.Text));
+        return words.Kind == Kind::Answer && !said.empty() && AnswerOf(call).find(said) != std::wstring::npos;
     }
 
     bool IsCommand(std::wstring_view tool) { return tool == L"Bash" || tool == L"PowerShell"; }

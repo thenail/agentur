@@ -683,7 +683,7 @@ namespace Agentur
         }
 
         bool ours = false;
-        for (auto known : { Link::Type::Say, Typing, SendWaiting, TakeBack, Stop, Answer, StopTask, SetModel, SetEffort, SetMode, Older, Newer, Rename, Pin, Hide, Link::Type::Delete, Link::Type::Copy, Terminal, EndAgent, SetPhone, Edits, Link::Type::HandOver, CheckWorktree, RemoveWorktree })
+        for (auto known : { Link::Type::Say, Typing, SendWaiting, TakeBack, Stop, Answer, StopTask, SetModel, SetEffort, SetMode, Older, Newer, Steps, Rename, Pin, Hide, Link::Type::Delete, Link::Type::Copy, Terminal, EndAgent, SetPhone, Edits, Link::Type::HandOver, CheckWorktree, RemoveWorktree })
             ours = ours || type == known;
         if (!ours) return false;
 
@@ -694,6 +694,7 @@ namespace Agentur
 
         if (type == Older) SendOlder(conversation, TextOf(message, L"before"));
         else if (type == Newer) SendNewer(conversation, TextOf(message, L"after"));
+        else if (type == Steps) SendSteps(conversation, TextOf(message, L"item"));
         else if (type == Link::Type::Copy) Fork(conversation);
         else if (type == Edits) Safely([&] { TellEdits(conversation, TextOf(message, L"path")); });
         else if (type == Link::Type::HandOver) Safely([&] { TellHandOver(conversation, TextOf(message, L"agent")); });
@@ -1277,6 +1278,36 @@ namespace Agentur
             if (!conversation.AtEnd) return;
             conversation.Followed = page.To;
             conversation.Reader = std::move(page.Session);
+        });
+    }
+
+    void Conversations::SendSteps(Conversation& conversation, std::wstring const& call)
+    {
+        auto const& is = conversation.Is;
+        if (call.empty() || !conversation.Who().HasFiles) return;
+        // Those of one that ran here are kept, and come with the rest.
+        if (conversation.Process && std::any_of(conversation.With->Items().begin(), conversation.With->Items().end(), [&](Item const& item) { return item.Id == call; })) return;
+        bool kept = false;
+        if (is.Ran)
+            Safely([&]
+            {
+                auto number = m_store->NumberOf(is.Id, call);
+                if (!number) return;
+                auto after = m_store->ItemsAfter(is.Id, number, PageOf).Items;
+                kept = std::any_of(after.begin(), after.end(), [&](Item const& item) { return item.Parent == call; });
+            });
+        if (kept) return;
+        auto steps = std::make_shared<Items>();
+        ReadPage(conversation, [files = std::vector{ is.File, is.History }, call, steps]
+        {
+            for (auto const& file : files)
+                if (steps->empty()) *steps = Transcript::Steps(file, call);
+            return Transcript::Page{};
+        }, [this, call, steps](Conversation& conversation, Transcript::Page&)
+        {
+            if (steps->empty()) return;
+            if (!conversation.Elsewhere) Settle(*steps, State::Stopped);
+            SendItems(conversation, nullptr, *steps, { { L"under", call } });
         });
     }
 

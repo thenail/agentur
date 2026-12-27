@@ -357,3 +357,30 @@ TEST(Session_ASubAgentsRequest)
     played->Of->Ended(L"");
     CHECK(!played->Of->Waiting());
 }
+
+TEST(Session_ServersWithoutConnection)
+{
+    auto played = Working();
+    auto init = [&](std::string const& servers) { played->Say(R"({"type":"system","subtype":"init","session_id":"s","mcp_servers":[)" + servers + "]}"); };
+    auto told = [&](wchar_t const* name) { return played->All(Kind::Notice, name); };
+    init(R"({"name":"good","status":"connected"},{"name":"off","status":"disabled"})");
+    CHECK(told(L"serverFailed").empty() && told(L"serverSignIn").empty());
+    std::string bad = R"({"name":"broken-one","status":"failed"},{"name":"needs-key","status":"needs-auth"})";
+    init(bad);
+    init(bad);
+    CHECK_EQ(size_t{ 1 }, told(L"serverFailed").size());
+    CHECK_EQ(size_t{ 1 }, told(L"serverSignIn").size());
+    auto names = told(L"serverFailed")[0].Input;
+    CHECK(names.Find(L"servers") && names.Find(L"servers")->Items().size() == 1 && names.Find(L"servers")->Items()[0].AsString() == L"broken-one");
+    // One that takes its time is asked about when the turn is over.
+    init(bad + R"(,{"name":"slow","status":"pending"})");
+    played->Say(R"({"type":"result","subtype":"success","result":""})");
+    auto asked = played->Last();
+    CHECK_EQ(std::wstring(L"mcp_status"), TextOf(*asked.Find(L"request"), L"subtype"));
+    played->Say(R"({"type":"control_response","response":{"subtype":"success","request_id":")" + Json::ToUtf8(TextOf(asked, L"request_id")) +
+                R"(","response":{"mcpServers":[)" + bad + R"(,{"name":"slow","status":"failed","error":"Connection closed"}]}}})");
+    CHECK_EQ(size_t{ 2 }, told(L"serverFailed").size());
+    names = told(L"serverFailed")[1].Input;
+    CHECK(names.Find(L"servers") && names.Find(L"servers")->Items().size() == 1 && names.Find(L"servers")->Items()[0].AsString() == L"slow");
+    CHECK(!played->Of->Working());
+}

@@ -277,7 +277,7 @@ namespace Agentur::Core::Agents::Claude::Transcript
         return page;
     }
 
-    long long Read(std::wstring const& path, long long from, long long to, Session& session, int count)
+    long long Read(std::wstring const& path, long long from, long long to, Session& session, int count, std::wstring const& step)
     {
         File file(path);
         to = (std::min)(to, file.Size());
@@ -297,13 +297,44 @@ namespace Agentur::Core::Agents::Claude::Transcript
             for (size_t at = 0; at <= last;)
             {
                 auto end = bytes.find('\n', at);
-                if (auto record = Record(std::string_view(bytes).substr(at, end - at))) session.Replay(*record, from + static_cast<long long>(at));
+                if (auto record = Record(std::string_view(bytes).substr(at, end - at)))
+                {
+                    auto place = from + static_cast<long long>(at);
+                    step.empty() ? session.Replay(*record, place) : session.ReplayStep(*record, place, step);
+                }
                 at = end + 1;
                 if (count && session.Items().size() - had >= static_cast<size_t>(count)) return from + static_cast<long long>(at);
             }
             from += static_cast<long long>(last) + 1;
         }
         return from;
+    }
+
+    std::vector<Chat::Item> Steps(std::wstring const& path, std::wstring const& call)
+    {
+        if (call.empty() || !path.ends_with(L".jsonl")) return {};
+        // Beside each sub-agent's file is a small one that names the call.
+        auto folder = path.substr(0, path.size() - 6) + L"\\subagents\\";
+        std::wstring_view about = L".meta.json";
+        std::wstring found;
+        WIN32_FIND_DATAW each{};
+        auto search = FindFirstFileW((folder + L"agent-*" + std::wstring(about)).c_str(), &each);
+        if (search == INVALID_HANDLE_VALUE) return {};
+        do
+        {
+            std::wstring name(each.cFileName);
+            if (!name.ends_with(about)) continue;
+            auto text = File(folder + name).Read(0, Ends);
+            if (!Has(text, Json::ToUtf8(call))) continue;
+            if (auto told = Json::Parse(Json::FromUtf8(text)); told && TextOf(*told, L"toolUseId") == call) found = folder + name.substr(0, name.size() - about.size()) + L".jsonl";
+        } while (found.empty() && FindNextFileW(search, &each));
+        FindClose(search);
+        if (found.empty()) return {};
+        auto session = Empty();
+        Read(found, 0, SizeOf(found), *session, 0, call);
+        auto items = session->Items();
+        std::erase_if(items, [](auto const& item) { return item.Removed || item.Kind == Chat::Kind::Todo; });
+        return items;
     }
 
     void Words(std::wstring const& path, long long from, long long to, size_t most, std::function<bool(Said const&, bool file)> const& each)

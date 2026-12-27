@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>設定したフックがエラーを報告しました</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>接続されていません: {0}。エージェントはそのツールなしで作業します。</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>サインインが必要です: {0}。会話のメニューで [ターミナルで開く] を選び、/mcp と入力してください。</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>{0} へのサインインが必要です。設定からサインインできます。</value>
   </data>

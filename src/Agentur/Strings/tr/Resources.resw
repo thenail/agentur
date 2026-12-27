@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>Hook&apos;larınızdan biri hata bildirdi</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>Bağlı değil: {0}. Aracı oradaki araçlar olmadan çalışıyor.</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>Oturum açmanız gerekiyor: {0}. Konuşmanın menüsünden Terminalde aç&apos;ı seçip /mcp yazın.</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>{0} için oturum açmanız gerekiyor. Bunu Ayarlar&apos;da yapabilirsiniz.</value>
   </data>

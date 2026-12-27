@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>Uno dei tuoi hook ha segnalato un errore</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>Non connesso: {0}. L&apos;agente lavora senza quegli strumenti.</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>Accesso richiesto: {0}. Scegli Apri nel terminale nel menu della conversazione e scrivi /mcp.</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>{0} richiede l&apos;accesso. Puoi accedere in Impostazioni.</value>
   </data>

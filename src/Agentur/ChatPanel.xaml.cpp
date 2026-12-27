@@ -325,6 +325,7 @@ namespace winrt::Agentur::implementation
         }
         else if (type == L"older") Tell(Link::Type::Older, { { L"before", TextOf(*message, L"before") } });
         else if (type == L"newer") Tell(Link::Type::Newer, { { L"after", TextOf(*message, L"after") } });
+        else if (type == L"steps") Tell(Link::Type::Steps, { { L"item", TextOf(*message, L"item") } });
         else if (type == L"latest") Tell(Link::Type::Show);
         else if (type == L"menu") m_menuItem = TextOf(*message, L"item");
         else if (type == L"link") ::Agentur::Native::Editor::OpenLink(TextOf(*message, L"url"));
@@ -363,6 +364,10 @@ namespace winrt::Agentur::implementation
             m_order.clear();
         }
         bool older = Core::Json::IsSet(message, L"older");
+        // Steps of a sub-agent: they belong where its call is.
+        auto under = TextOf(message, L"under");
+        auto call = under.empty() ? m_items.end() : m_items.find(under);
+        if (!under.empty() && call == m_items.end()) return;
         std::vector<std::wstring> before;
         bool runs = reset || older;
         auto setting = Words();
@@ -371,19 +376,23 @@ namespace winrt::Agentur::implementation
             for (auto const& each : items->Items())
             {
                 auto item = Core::Chat::Item::FromJson(each);
+                // Its last words are the call's answer, which stands there.
+                if (!under.empty() && &each == &items->Items().back() && Core::Chat::IsAnswerOf(call->second, item)) continue;
                 views.Append(Core::Chat::Describe(item, setting));
-                if (!m_items.contains(item.Id)) (older ? before : m_order).push_back(item.Id);
+                if (!m_items.contains(item.Id)) (older || !under.empty() ? before : m_order).push_back(item.Id);
                 runs = runs || item.Kind != Core::Chat::Kind::Answer || !m_items.contains(item.Id);
                 // Those of the turn that goes on are summed up when it is over.
                 m_turnsDue = m_turnsDue || item.Kind == Core::Chat::Kind::User || (item.Kind == Core::Chat::Kind::Activity && !m_turnsWorking);
                 m_items[item.Id] = std::move(item);
             }
-        m_order.insert(m_order.begin(), before.begin(), before.end());
+        auto to = under.empty() ? m_order.begin() : std::find(m_order.begin(), m_order.end(), under);
+        if (!under.empty() && to != m_order.end()) ++to;
+        m_order.insert(to, before.begin(), before.end());
         auto out = Value::MakeObject();
         out.Set(L"type", L"items");
         out.Set(L"reset", reset);
         out.Set(L"items", views);
-        for (auto name : { L"older", L"newer", L"before", L"after", L"at" })
+        for (auto name : { L"older", L"newer", L"before", L"after", L"at", L"under" })
             if (auto value = message.Find(name)) out.Set(name, *value);
         if (reset || message.Find(L"before")) m_older = !TextOf(message, L"before").empty();
         if (reset || message.Find(L"after")) m_newer = !TextOf(message, L"after").empty();

@@ -437,6 +437,35 @@ namespace Agentur::Core::Agents::Claude
         m_replayed = 0;
     }
 
+    void Session::ReplayStep(Value const& record, long long at, std::wstring const& call)
+    {
+        auto type = TextOf(record, L"type");
+        m_replayed = Time::Parse(TextOf(record, L"timestamp"));
+        if (!m_replayed) m_replayed = 1;
+        // Its places are in another file than the conversation's.
+        m_run = L"@" + call + L"." + std::to_wstring(at) + L".";
+        m_numbered = 0;
+        auto had = m_items.size();
+        if (type == L"assistant")
+        {
+            auto step = record;
+            step.Set(L"parent_tool_use_id", call);
+            OnAssistant(step);
+        }
+        else if (type == L"user")
+        {
+            // Its other text is the task it was given, which the call has.
+            auto inner = record.Find(L"message");
+            if (auto content = inner ? inner->Find(L"content") : nullptr)
+                for (auto const& block : content->Items())
+                    if (TextOf(block, L"type") == L"tool_result") OnToolResult(block, record);
+        }
+        // An error of the service's is not the conversation's either.
+        for (auto i = had; i < m_items.size(); ++i) m_items[i].Parent = call;
+        m_working = false;
+        m_replayed = 0;
+    }
+
     /// Word of a background task that ended, which Claude Code gives the agent.
     void Session::ReplayTaskEnd(std::wstring_view text)
     {
@@ -952,6 +981,7 @@ namespace Agentur::Core::Agents::Claude
             if (m_model.empty()) m_model = L"default";
             if (!m_working) Continued();
             m_working = true;
+            if (auto servers = message.Find(L"mcp_servers")) OnServers(*servers);
         }
         else if (subtype == L"bridge_state") OnBridge(message);
         else if (subtype == L"thinking_tokens")
@@ -1011,6 +1041,40 @@ namespace Agentur::Core::Agents::Claude
         else if (subtype == L"session_writes_lost") Notice(L"notSaved", {}, {}, State::Failed);
         else if (subtype.starts_with(L"task_")) OnTask(subtype, message);
         else Unknown(subtype, message);
+    }
+
+    void Session::OnServers(Value const& servers)
+    {
+        m_serversStart = false;
+        std::map<std::wstring, std::wstring> now;
+        for (auto const& server : servers.Items())
+        {
+            auto name = TextOf(server, L"name"), status = TextOf(server, L"status");
+            m_serversStart = m_serversStart || status == L"pending";
+            if (!name.empty() && (status == L"failed" || status == L"needs-auth")) now[name] = status;
+        }
+        for (auto [status, notice] : { std::pair{ L"failed", L"serverFailed" }, std::pair{ L"needs-auth", L"serverSignIn" } })
+        {
+            auto names = Value::MakeArray();
+            std::wstring all;
+            for (auto const& [name, is] : now)
+                if (auto told = m_serversTold.find(name); is == status && (told == m_serversTold.end() || told->second != is))
+                {
+                    names.Append(name);
+                    all += name + L"\n";
+                }
+            if (all.empty()) continue;
+            // The same again, when the process is another one, is the same
+            // line: it is not to come once for every time it starts.
+            Item item;
+            item.Id = std::wstring(notice) + L":" + all;
+            item.Kind = Kind::Notice;
+            item.Name = notice;
+            item.Input = Value::MakeObject();
+            item.Input.Set(L"servers", names);
+            Add(std::move(item));
+        }
+        m_serversTold = std::move(now);
     }
 
     /// A turn that nobody asked for here.
@@ -1158,6 +1222,8 @@ namespace Agentur::Core::Agents::Claude
         m_saidSomething = false;
         // Those of the turn itself are done: what asks still is in the background.
         EndTurn(stopped || failed ? State::Stopped : State::Done, !stopped);
+        // By now it is known how it went.
+        if (std::exchange(m_serversStart, false)) m_asked[Send(Subtype(L"mcp_status"))] = L"servers";
     }
 
     void Session::OnRequest(Value const& message)
@@ -1265,6 +1331,10 @@ namespace Agentur::Core::Agents::Claude
             // What it is now, not what was asked for. Refused: as it was.
             auto mode = answer ? TextOf(*answer, L"mode") : L"";
             TakeMode(!mode.empty() ? mode : m_modeInUse.empty() ? L"default" : m_modeInUse);
+        }
+        else if (about == L"servers")
+        {
+            if (auto servers = answer ? answer->Find(L"mcpServers") : nullptr) OnServers(*servers);
         }
         else if (about == L"settings")
         {

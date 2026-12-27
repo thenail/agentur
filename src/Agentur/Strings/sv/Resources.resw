@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>En av dina hookar rapporterade ett fel</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>Inte ansluten: {0}. Agenten arbetar utan verktygen därifrån.</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>Inloggning krävs: {0}. Välj Öppna i terminalen i konversationens meny och skriv /mcp där.</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>{0} behöver att du loggar in. Det gör du i Inställningar.</value>
   </data>

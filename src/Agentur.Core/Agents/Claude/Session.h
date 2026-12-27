@@ -22,6 +22,8 @@ namespace Agentur::Core::Agents::Claude
         /// One record of a stored conversation (Transcript.h). at is its place
         /// in the file, which its items are named after.
         void Replay(Json::Value const& record, long long at);
+        /// One of a sub-agent's own file: a step under the call that started it.
+        void ReplayStep(Json::Value const& record, long long at, std::wstring const& call);
         /// Whether another program's turn goes on, as far as its last record
         /// tells.
         bool SeemsAtWork() const { return m_seemsAtWork && !SeemsToWait(); }
@@ -73,6 +75,8 @@ namespace Agentur::Core::Agents::Claude
         void OnToolResult(Json::Value const& block, Json::Value const& message);
         void OnToolCall(Json::Value const& block, std::wstring const& parent);
         void OnSystem(Json::Value const& message);
+        /// Which MCP servers the agent has to do without.
+        void OnServers(Json::Value const& servers);
         void OnTask(std::wstring const& subtype, Json::Value const& message);
         void OnResult(Json::Value const& message);
         void OnRequest(Json::Value const& message);
@@ -111,6 +115,9 @@ namespace Agentur::Core::Agents::Claude
         /// The items that came of one of Claude Code's messages, by its uuid.
         std::map<std::wstring, std::vector<std::wstring>> m_byMessage;
         std::map<std::wstring, Open> m_requests;
+        /// Those told of, and whether some were still starting.
+        std::map<std::wstring, std::wstring> m_serversTold;
+        bool m_serversStart{ false };
         /// The background task that ended last, since the last turn began.
         std::wstring m_finishedTask;
         /// What Claude Code has been asked to go on with later: the ids of its

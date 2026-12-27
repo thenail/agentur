@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>您的某個 hook 回報了錯誤</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>未連線：{0}。代理程式將在沒有這些工具的情況下運作。</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>需要登入：{0}。請在對話的選單中選擇 [在終端機中開啟]，然後輸入 /mcp。</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>{0} 需要您登入。您可以在 [設定] 中登入。</value>
   </data>

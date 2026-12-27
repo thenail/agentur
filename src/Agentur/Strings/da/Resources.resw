@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>En af dine hooks rapporterede en fejl</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>Ikke forbundet: {0}. Agenten arbejder uden værktøjerne derfra.</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>Du skal logge på: {0}. Vælg Åbn i terminal i samtalens menu, og skriv /mcp der.</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>{0} kræver, at du logger på. Det kan du gøre i Indstillinger.</value>
   </data>

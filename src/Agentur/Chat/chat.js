@@ -46,10 +46,20 @@ function askingCard(view) {
   return askingCards.get(view.id)
 }
 
+/** A sub-agent's steps are not in the conversation's own file: they are asked
+    for when its line is opened, and again when it has got further. */
+const stepsAsked = new Map() // id -> how far it was then
+function askSteps(view) {
+  if (stepsAsked.get(view.id) === view.state) return
+  stepsAsked.set(view.id, view.state)
+  post('steps', { item: view.id })
+}
+
 function activity(view, el) {
   const isOpen = opened.has(view.id)
   const children = view.children ? [...views.values()].filter((v) => v.parent === view.id) : []
   const has = view.body?.length || children.length
+  if (isOpen && view.children && (!children.length || stepsAsked.has(view.id))) askSteps(view)
   // Folded or not, the user must see what is asked.
   const asks = isOpen || !children.length ? [] : askingIn(view.id)
   // A change opens as in an editor, and not in the conversation.
@@ -610,7 +620,7 @@ function drawList() {
 }
 
 function take(message) {
-  const isLive = !message.reset && !message.older && !message.newer
+  const isLive = !message.reset && !message.older && !message.newer && !message.under
   if (message.reset) {
     views = new Map()
     order = []
@@ -618,6 +628,7 @@ function take(message) {
     drawnRuns.clear()
     drawnTurns.clear()
     askingCards.clear()
+    stepsAsked.clear()
     places.clear()
     turns = []
     runs = []
@@ -633,7 +644,7 @@ function take(message) {
   if (message.runs) takeRuns(message.runs)
   const height = page.scrollHeight, top = page.scrollTop
   const earlier = []
-  let isChanged = !isLive || Boolean(message.runs)
+  let isChanged = (!isLive && !message.under) || Boolean(message.runs)
   for (const view of message.items) {
     const known = views.has(view.id)
     if (view.removed) {
@@ -652,6 +663,8 @@ function take(message) {
     if (view.kind === 'todo') { drawTodo(view); continue }
     if (view.kind === 'card' && !view.open && !view.asked) drafts.delete(view.id)
     if (view.kind === 'card' && (view.open || view.asked) && !known && view.card !== 'task' && !message.reset) spoken.textContent = view.title
+    // Together, when all are here.
+    if (message.under) continue
     if (known) refresh(view.id)
     else if (view.parent) refresh(view.parent)
     else {
@@ -667,9 +680,11 @@ function take(message) {
     }
   }
   order = [...earlier, ...order]
+  if (message.under) refresh(message.under)
   if (isChanged) drawList()
   showPending()
   // From where it was: the browser may have made up for some of it already.
+  if (message.under) return
   if (message.older) page.scrollTop = top + page.scrollHeight - height
   else if (message.newer) newest.hidden = !after && atEnd()
   else if (message.at) showPlace(message.at)

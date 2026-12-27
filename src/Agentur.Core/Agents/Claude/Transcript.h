@@ -51,7 +51,12 @@ namespace Agentur::Core::Agents::Claude::Transcript
     /// The records from one place to another, into a session that has what
     /// was before them. Returns how far it came: a record being written now
     /// is left for later. With a count it stops when it has so many items.
-    long long Read(std::wstring const& path, long long from, long long to, Claude::Session& session, int count = 0);
+    /// step: the file is a sub-agent's, and the records are steps under that call.
+    long long Read(std::wstring const& path, long long from, long long to, Claude::Session& session, int count = 0, std::wstring const& step = {});
+
+    /// What the sub-agent did that a call in this conversation started, which
+    /// is in a file of its own. Nothing when there is none.
+    std::vector<Chat::Item> Steps(std::wstring const& path, std::wstring const& call);
 
     struct Said
     {

@@ -381,6 +381,12 @@
   <data name="NoticeHook" xml:space="preserve">
     <value>Yksi hookeistasi ilmoitti virheestä</value>
   </data>
+  <data name="NoticeServerFailed" xml:space="preserve">
+    <value>Ei yhteyttä: {0}. Agentti toimii ilman sen työkaluja.</value>
+  </data>
+  <data name="NoticeServerSignIn" xml:space="preserve">
+    <value>Kirjautuminen tarvitaan: {0}. Valitse keskustelun valikosta Avaa päätteessä ja kirjoita sinne /mcp.</value>
+  </data>
   <data name="NoticeSignIn" xml:space="preserve">
     <value>{0} vaatii kirjautumisen. Voit kirjautua asetuksissa.</value>
   </data>
