@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "ChatPanel.xaml.h"
+#include "Git/View.h"
 #include "Rings.h"
 #if __has_include("ChatPanel.g.cpp")
 #include "ChatPanel.g.cpp"
@@ -46,7 +47,7 @@ namespace winrt::Agentur::implementation
         constexpr wchar_t const* PageTexts[]{
             L"PageAllow", L"PageDeny", L"PageDenyWhy", L"PageSend", L"PageBack", L"PageNext", L"PageOther", L"PageApprove",
             L"PageApproveEdits", L"PageKeep", L"PageKeepWhat", L"PageDecline", L"PageStop", L"PageShowAll", L"Close", L"PageNewest", L"PageIn", L"PageOut",
-            L"PageStep", L"PageConversation", L"PageOpenLink", L"PageDone", L"PageRequired", L"PageChoose", L"PageRange", L"PageLeast", L"PageMost" };
+            L"PageStep", L"PageConversation", L"PageOpenLink", L"PageDone", L"PageRequired", L"PageChoose", L"PageRange", L"PageLeast", L"PageMost", L"PageCopy" };
 
     }
 
@@ -293,6 +294,8 @@ namespace winrt::Agentur::implementation
         {
             m_pageReady = true;
             m_progress.clear();
+            m_turns.clear();
+            m_turnsDue = true;
             ::Agentur::Trace::Log(L"chat: page ready");
             auto texts = Value::MakeObject();
             for (auto key : PageTexts) texts.Set(key, Strings::Get(key));
@@ -325,6 +328,12 @@ namespace winrt::Agentur::implementation
         else if (type == L"latest") Tell(Link::Type::Show);
         else if (type == L"menu") m_menuItem = TextOf(*message, L"item");
         else if (type == L"link") ::Agentur::Native::Editor::OpenLink(TextOf(*message, L"url"));
+        else if (type == L"copy")
+        {
+            Windows::ApplicationModel::DataTransfer::DataPackage package;
+            package.SetText(TextOf(*message, L"text"));
+            Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(package);
+        }
         else if (type == L"file")
         {
             if (auto status = Status()) ::Agentur::Native::Editor::Open(TextOf(*message, L"path"), TextOf(*status, L"folder"));
@@ -352,6 +361,8 @@ namespace winrt::Agentur::implementation
                 views.Append(Core::Chat::Describe(item, setting));
                 if (!m_items.contains(item.Id)) (older ? before : m_order).push_back(item.Id);
                 runs = runs || item.Kind != Core::Chat::Kind::Answer || !m_items.contains(item.Id);
+                // Those of the turn that goes on are summed up when it is over.
+                m_turnsDue = m_turnsDue || item.Kind == Core::Chat::Kind::User || (item.Kind == Core::Chat::Kind::Activity && !m_turnsWorking);
                 m_items[item.Id] = std::move(item);
             }
         m_order.insert(m_order.begin(), before.begin(), before.end());
@@ -361,6 +372,10 @@ namespace winrt::Agentur::implementation
         out.Set(L"items", views);
         for (auto name : { L"older", L"newer", L"before", L"after", L"at" })
             if (auto value = message.Find(name)) out.Set(name, *value);
+        if (reset || message.Find(L"before")) m_older = !TextOf(message, L"before").empty();
+        if (reset || message.Find(L"after")) m_newer = !TextOf(message, L"after").empty();
+        if (reset) m_turns.clear();
+        m_turnsDue = m_turnsDue || reset || older || message.Find(L"after");
         if (runs)
         {
             std::vector<Core::Chat::Item const*> all;
@@ -535,6 +550,21 @@ namespace winrt::Agentur::implementation
         }
         auto text = Core::Json::ToUtf8(Core::Json::WriteCompact(told));
         if (m_pageReady && std::exchange(m_progress, text) != text) Post(told);
+        TellTurns(working || comes);
+    }
+
+    void ChatPanel::TellTurns(bool working)
+    {
+        if (!m_pageReady || (!m_turnsDue && m_turnsWorking == working)) return;
+        m_turnsDue = false;
+        m_turnsWorking = working;
+        std::vector<Core::Chat::Item const*> all;
+        for (auto const& id : m_order) all.push_back(&m_items[id]);
+        auto told = Value::MakeObject();
+        told.Set(L"type", L"turns");
+        told.Set(L"turns", Core::Git::TurnChanges(all, !m_older, !working && !m_newer, Words()));
+        auto text = Core::Json::ToUtf8(Core::Json::WriteCompact(told));
+        if (std::exchange(m_turns, text) != text) Post(told);
     }
 
     void ChatPanel::ShowGit()

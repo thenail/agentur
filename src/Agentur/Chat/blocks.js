@@ -52,7 +52,11 @@ function setHtml(el, html) {
   // while the answer grows.
   const fresh = make('div')
   fresh.innerHTML = html
-  for (const code of fresh.querySelectorAll('pre > code')) colour(code, code.dataset.lang)
+  for (const code of fresh.querySelectorAll('pre > code')) {
+    colour(code, code.dataset.lang)
+    // Heard below, once for all: a node that is alike is not put in again.
+    if (texts.PageCopy) code.parentNode.append(make('button', { class: 'copy', title: say('PageCopy'), 'aria-label': say('PageCopy') }, sign('\uE8C8')))
+  }
   const now = [...fresh.childNodes]
   now.forEach((node, i) => {
     const old = el.childNodes[i]
@@ -278,6 +282,13 @@ const drawBlocks = (blocks, whole) => (blocks ?? []).map((block) => drawBlock(bl
 // --------------------------------------------------------------- both
 
 document.addEventListener('click', (e) => {
+  const copy = e.target.closest?.('.md pre > .copy')
+  if (copy) {
+    post('copy', { text: copy.parentNode.querySelector('code').textContent.replace(/\n$/, '') })
+    copy.firstChild.textContent = '\uE73E'
+    setTimeout(() => { if (copy.firstChild) copy.firstChild.textContent = '\uE8C8' }, 1500)
+    return
+  }
   const link = e.target.closest?.('a')
   if (!link) return
   e.preventDefault()

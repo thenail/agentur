@@ -133,6 +133,7 @@ namespace winrt::Agentur::implementation
         void Arrange();
         /// What the page's end says while the agent works.
         void TellProgress();
+        void TellTurns(bool working);
         void ShowContext();
         /// "" while nothing has been said in it: an empty chat's draft is the
         /// same wherever it is.
@@ -202,6 +203,12 @@ namespace winrt::Agentur::implementation
         /// Commands and reads in a row, as the page last got them.
         std::vector<::Agentur::Core::Chat::Run> m_runs;
         std::string m_progress;
+        /// What the turns changed: as the page last got it, whether it may be
+        /// another now, and whether the agent worked then.
+        std::string m_turns;
+        bool m_turnsDue{ false }, m_turnsWorking{ false };
+        /// There are older and newer items than those here.
+        bool m_older{ false }, m_newer{ false };
         Microsoft::UI::Dispatching::DispatcherQueueTimer m_written{ nullptr };
         Microsoft::UI::Dispatching::DispatcherQueueTimer m_minute{ nullptr };
         bool m_warm{ false };

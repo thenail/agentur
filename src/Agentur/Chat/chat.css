@@ -76,7 +76,11 @@ img.icon { flex: none; width: 16px; height: 16px; margin: 2px 0; border: 0; bord
 .md code { font: 13px/18px "Cascadia Mono", Consolas, monospace; background: var(--code); border-radius: 4px; padding: 1px 4px; }
 .md pre { position: relative; background: var(--code); border: 1px solid var(--edge); border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
 .md pre code { background: none; padding: 0; white-space: pre; overflow-wrap: normal; }
-.table { overflow-x: auto; }
+.md pre > .copy { position: absolute; right: 4px; top: 5px; padding: 0 5px; width: 28px; height: 28px; border: 0; border-radius: 4px; background: var(--code); color: var(--second); opacity: 0; }
+.md pre:hover > .copy, .md pre > .copy:focus-visible { opacity: 1; }
+.md pre > .copy:hover { color: var(--text); }
+/* Words stay whole: a wide table scrolls instead of being squeezed. */
+.table { overflow-x: auto; overflow-wrap: break-word; }
 table { border-collapse: collapse; }
 th, td { border: 1px solid var(--edge); padding: 5px 10px; text-align: left; vertical-align: top; }
 th { font-weight: 600; background: var(--subtle); }
@@ -88,6 +92,9 @@ a:hover { text-decoration: underline; }
 .act > button.line { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--second); font: inherit; padding: 3px 8px; border-radius: 4px; margin-left: -8px; }
 .act > button.line:hover { background: var(--subtle); }
 .act .words { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.turnend .body > .line { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--second); font: inherit; padding: 3px 8px; border-radius: 4px; margin-left: -8px; }
+.turnend .body > .line:hover { background: var(--subtle); }
+.act.turnend.opened > .body { gap: 0; }
 .act .about { color: var(--third); }
 .act .size { flex: none; color: var(--third); }
 .act.failed .size, .act.denied .size, .size.bad { color: var(--bad); }
@@ -95,6 +102,7 @@ a:hover { text-decoration: underline; }
 .act.opened > .line .turn { transform: rotate(90deg); }
 .act > .body { display: none; margin: 4px 0 6px 24px; }
 .act.opened > .body { display: flex; flex-direction: column; gap: 8px; }
+.act.asks > .body { display: flex; flex-direction: column; gap: 8px; }
 .act.peek > .body { display: block; cursor: pointer; }
 .act.run:not(.opened):has(> .body > .peek.failed) > .body { display: flex; }
 .act.run:not(.opened) > .body > :not(.peek.failed) { display: none; }
@@ -146,7 +154,7 @@ a:hover { text-decoration: underline; }
 .viewer[open] { display: flex; flex-direction: column; }
 .viewer header { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--edge); }
 .viewer h2 { margin: 0; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.viewer .added { color: var(--good); } .viewer .removed { color: var(--bad); }
+.added { color: var(--good); } .removed { color: var(--bad); }
 .viewer .lines { flex: none; display: flex; gap: 8px; }
 .viewer .room { flex: 1; }
 .viewer .label { padding: 8px 16px; }

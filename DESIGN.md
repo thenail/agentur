@@ -597,6 +597,7 @@ the button then opens the left side over the chat for a moment.
   when the turn ends. After **Stop**, a failure or a restart it is kept there until the user sends it.
 - Text appears as it is written. The view follows the end only while the user is
   at the end; otherwise a "New messages" button appears.
+- Code in an answer has a button to copy it. A wide table scrolls sideways, line breaks are kept, and what the user opens stays where it is while the agent goes on writing.
 - While an answer is being written, bold, code and links that are still open are shown as if closed, and a table waits for
   its second line, so that Markdown's marks do not flash by.
 - Tool calls are one line each and open on a click. Several commands, reads or searches in
@@ -610,7 +611,7 @@ the button then opens the left side over the chat for a moment.
   Settings.
 - **Changes** (Ctrl+Shift+G) in a conversation's or project's menu opens the Git view beside the chat (§11), as does
   the number of changed files on the left.
-- Work done by a sub-agent is folded under the call that started it.
+- Work done by a sub-agent is folded under the call that started it. What it asks the user is shown also while it is folded.
 - Only the latest 100 items are drawn. Scrolling up loads more.
 
 **Cards**
@@ -646,7 +647,8 @@ card of its own in the chat:
   - Writing in the message box instead answers the whole card in the user's own words. Claude
     Code has a field for that (`response`).
 - **Plan.** The plan is shown in full as Markdown. **Approve** asks how to go on: Ask first or
-  Accept edits. **Keep planning** sends the user's comments back.
+  Accept edits. **Keep planning** sends the user's comments back; while
+  there are any, the plan cannot be approved, as they would be lost. An answered plan is one line that opens to the plan.
 - **Form.** Text, number, yes/no, date and choice fields, checked before sending, with
   **Decline**. The card names the MCP server that asks, and warns against giving it passwords. A
   link shows its full address and opens only on a click. A form with a kind of field Agentur does
@@ -749,6 +751,14 @@ only, since it is answered where it was asked; the list says that it waits for t
 - A sub-agent's calls are summed up the same way under its own line.
 - Core makes the text, as for every other line, so it is tested without a window. Each language has its own
   whole phrases for one and for several.
+
+**Changes of a turn.** When the agent has changed files more than once in a turn, a line at its end sums it up, as in VS Code's chat:
+"3 files changed +40 −12". A click lists the files, and a click on one opens what was done to it in that turn over the page.
+
+- It is there when the turn is over, not while the agent works.
+- The counts are of the changes the agent made with its tools, added together. What a command wrote is not among them; the Git
+  view has all of it.
+- A turn whose beginning is not loaded yet has no line until it is.
 
 **Notices** are short lines between messages, for what happened to the conversation itself: earlier
 messages were summarised, the service is busy and is being tried again, a usage limit was reached and

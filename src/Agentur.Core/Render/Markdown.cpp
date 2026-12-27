@@ -26,6 +26,8 @@ namespace Agentur::Core::Render
         struct Writer
         {
             std::wstring Html;
+            /// Where the table cell that is being written begins.
+            size_t m_cell{ 0 };
 
             static std::wstring_view Of(MD_ATTRIBUTE const& attribute) { return { attribute.text, attribute.size }; }
 
@@ -78,6 +80,7 @@ namespace Agentur::Core::Render
                     if (align == MD_ALIGN_CENTER) Html += L" class=\"center\"";
                     if (align == MD_ALIGN_RIGHT) Html += L" class=\"right\"";
                     Html += L">";
+                    m_cell = Html.size();
                     break;
                 }
                 default: break;
@@ -100,7 +103,16 @@ namespace Agentur::Core::Render
                 case MD_BLOCK_TBODY: Html += L"</tbody>"; break;
                 case MD_BLOCK_TR: Html += L"</tr>"; break;
                 case MD_BLOCK_TH: Html += L"</th>"; break;
-                case MD_BLOCK_TD: Html += L"</td>"; break;
+                case MD_BLOCK_TD:
+                    // The only way there is to break a line in a table.
+                    for (std::wstring_view mark : { L"&lt;br&gt;", L"&lt;br/&gt;", L"&lt;br /&gt;" })
+                        for (size_t at = m_cell; (at = Html.find(mark, at)) != std::wstring::npos;)
+                        {
+                            if (at >= 6 && Html.compare(at - 6, 6, L"<code>") == 0) at += mark.size();
+                            else Html.replace(at, mark.size(), L"<br>");
+                        }
+                    Html += L"</td>";
+                    break;
                 default: break;
                 }
             }
@@ -139,7 +151,8 @@ namespace Agentur::Core::Render
                 {
                 case MD_TEXT_NULLCHAR: Html += L'\xFFFD'; break;
                 case MD_TEXT_BR: Html += L"<br>"; break;
-                case MD_TEXT_SOFTBR: Html += L"\n"; break;
+                // Kept as written, as in other chats.
+                case MD_TEXT_SOFTBR: Html += L"<br>\n"; break;
                 // The parser has checked that it is one: &name; or &#number;
                 case MD_TEXT_ENTITY: Html += text; break;
                 default: Escape(Html, text);

@@ -108,3 +108,13 @@ TEST(Markdown_FirstWords)
     CHECK_EQ(std::wstring(L"A heading"), FirstWords(L"---\n## A heading\n\nText"));
     CHECK(FirstWords(L" \n\n").empty());
 }
+
+TEST(Markdown_AsItIsWrittenInChats)
+{
+    CHECK_EQ(std::wstring(L"<p>One<br>\ntwo</p>"), MarkdownToHtml(L"One\ntwo"));
+    auto table = MarkdownToHtml(L"| A |\n|---|\n| one<br>two<br/>three `<br>` |\n\nText <br> here");
+    CHECK(table.find(L"<td>one<br>two<br>three <code>&lt;br&gt;</code></td>") != std::wstring::npos);
+    CHECK(table.find(L"Text &lt;br&gt; here") != std::wstring::npos);
+    // About, and not struck out.
+    CHECK_EQ(std::wstring(L"<p>From ~5 to ~10 GB</p>"), MarkdownToHtml(L"From ~5 to ~10 GB"));
+}

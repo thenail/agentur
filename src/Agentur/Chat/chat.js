@@ -37,13 +37,24 @@ function glance(block, end) {
   return el
 }
 
+/** What waits for the user in a sub-agent, or in one that it started. */
+const isAsking = (view) => view.kind === 'card' && view.card !== 'task' && (view.open || view.asked)
+const askingIn = (id) => [...views.values()].filter((v) => v.parent === id).flatMap((v) => isAsking(v) ? [v] : askingIn(v.id))
+const askingCards = new Map() // id -> its element: half an answer is not to be drawn over
+function askingCard(view) {
+  if (!askingCards.has(view.id)) askingCards.set(view.id, draw(view))
+  return askingCards.get(view.id)
+}
+
 function activity(view, el) {
   const isOpen = opened.has(view.id)
   const children = view.children ? [...views.values()].filter((v) => v.parent === view.id) : []
   const has = view.body?.length || children.length
+  // Folded or not, the user must see what is asked.
+  const asks = isOpen || !children.length ? [] : askingIn(view.id)
   // A change opens as in an editor, and not in the conversation.
   const change = !children.length && view.body?.length === 1 && view.body[0].t === 'diff' && view.body[0].rows.length ? view.body[0] : undefined
-  el.className = `act ${view.state} ${isOpen ? 'opened' : view.peek ? 'peek' : ''}`
+  el.className = `act ${view.state} ${isOpen ? 'opened' : view.peek ? 'peek' : asks.length ? 'asks' : ''}`
   const turn = () => {
     if (!has) return
     if (change) return showChange(change)
@@ -54,8 +65,10 @@ function activity(view, el) {
   view.right && make('span', { class: 'size' }, view.right), has ? sign('\uE76C', 'turn') : undefined)
   // The button keeps the focus through an update.
   const focused = el.firstChild === document.activeElement
+  const writing = !focused && el.contains(document.activeElement) ? document.activeElement : undefined
   const body = make('div', { class: 'body' })
-  if (!isOpen && view.peek) {
+  if (asks.length) body.append(...asks.map(askingCard))
+  else if (!isOpen && view.peek) {
     body.append(...(view.io ? [inOut(view.body, (block) => glance(block, block.t === 'output' && view.peek === 'end'))] : view.body.slice(0, 1).map((block) => glance(block))))
     // Not when words in it are being selected.
     body.addEventListener('click', () => { if (getSelection().isCollapsed) turn() })
@@ -68,6 +81,7 @@ function activity(view, el) {
   }
   el.replaceChildren(line, body)
   if (focused) line.focus()
+  else if (writing?.isConnected) writing.focus({ preventScroll: true })
 }
 
 const closed = (view, contents) => [make('div', { class: 'closed' }, icon(view.state === 'denied' ? 'denied' : view.state === 'done' ? 'done' : 'question'), contents)]
@@ -76,6 +90,11 @@ function card(view, el) {
   el.setAttribute('role', 'group')
   el.setAttribute('aria-label', view.title ?? '')
   if (view.card === 'task') return task(view, el)
+  // The plan can be read again.
+  if (view.card === 'plan' && !view.open && !view.asked && view.body?.length) {
+    const said = view.said ? [{ t: 'label', text: view.said }] : []
+    return activity({ ...view, icon: view.state === 'denied' ? 'denied' : view.state === 'done' ? 'done' : 'question', about: view.said?.split('\n')[0], body: [...view.body, ...said] }, el)
+  }
   if (!view.open && !view.asked) {
     el.className = ''
     const words = make('div', {}, view.answered
@@ -110,10 +129,14 @@ function card(view, el) {
       make('button', { class: 'button', 'data-choice': 'deny', onclick: () => send({ choice: 'deny', text: text.value.trim() }) }, say('PageDeny')), text))
   } else if (view.card === 'plan') {
     const text = words('PageKeepWhat', 'textarea')
+    // What is written there goes only with "keep planning": it is not to be lost.
+    const update = () => { for (const button of el.querySelectorAll('[data-choice=approve], [data-choice=edits]')) button.disabled = text.value.trim() !== '' }
+    text.addEventListener('input', update)
     el.replaceChildren(top, ...drawBlocks(view.body, true), text, make('div', { class: 'buttons' },
       make('button', { class: 'button main', 'data-choice': 'approve', onclick: () => send({ choice: 'approve' }) }, say('PageApprove')),
       make('button', { class: 'button', 'data-choice': 'edits', onclick: () => send({ choice: 'edits' }) }, say('PageApproveEdits')),
       make('button', { class: 'button', 'data-choice': 'keep', onclick: () => send({ choice: 'keep', text: text.value.trim() }) }, say('PageKeep'))))
+    update()
   } else if (view.card === 'question') question(view, el, top, draft, send)
   else if (view.fields) form(view, el, top, draft, send)
   else if (view.url) el.replaceChildren(top, ...drawBlocks(view.body, true), make('div', { class: 'buttons' },
@@ -353,7 +376,7 @@ function grouped(ids, elementOf, runElement) {
 /** A sub-agent's own. */
 function inside(children) {
   const drawn = new Map()
-  return make('div', { class: 'inside' }, ...grouped(children.map((c) => c.id), (id) => draw(views.get(id)), (run) => {
+  return make('div', { class: 'inside' }, ...grouped(children.map((c) => c.id), (id) => isAsking(views.get(id)) ? askingCard(views.get(id)) : draw(views.get(id)), (run) => {
     if (!drawn.has(run.id)) {
       const el = make('div')
       fillRun(run, el)
@@ -428,6 +451,11 @@ addEventListener('scroll', () => {
   more()
 })
 addEventListener('resize', () => { if (following) toEnd() })
+// What the user opens is to be read: it is nothing new to glide past.
+list.addEventListener('click', () => {
+  const height = page.scrollHeight
+  requestAnimationFrame(() => { if (page.scrollHeight > height && !atEnd()) following = false })
+}, true)
 
 /** What the user asked for stays in sight while its answer is read. */
 const asked = document.getElementById('asked')
@@ -462,8 +490,53 @@ function more() {
   else if (after && page.scrollHeight - page.scrollTop - page.clientHeight < 600) { asking = true; post('newer', { after }) }
 }
 
+let turns = [] // what each turn changed, as Core sums it up
+const drawnTurns = new Map() // id -> its element
+
+function fillTurn(turn, el) {
+  const isOpen = opened.has(turn.id)
+  const counts = ({ added, removed }) => make('span', { class: 'size' }, added > 0 && make('span', { class: 'added' }, '+' + added), added > 0 && removed > 0 && ' ', removed > 0 && make('span', { class: 'removed' }, '\u2212' + removed))
+  el.className = `act turnend ${isOpen ? 'opened' : ''}`
+  const line = make('button', { class: 'line', 'aria-expanded': String(isOpen), onclick: () => {
+    isOpen ? opened.delete(turn.id) : opened.add(turn.id)
+    fillTurn(turn, el)
+  } }, icon('changes'), make('span', { class: 'words' }, turn.line), counts(turn), sign('\uE76C', 'turn'))
+  const focused = el.firstChild === document.activeElement
+  // All that was done to it in this turn, one after the other.
+  const file = (each) => make('button', { class: 'line', title: each.path, 'aria-haspopup': 'dialog',
+    onclick: () => openViewer(each.path).show(each.members.flatMap((id) => views.get(id)?.body ?? []).filter((block) => block.t === 'diff')) },
+  make('span', { class: 'words' }, each.name, each.where && make('span', { class: 'about' }, ' \u00B7 ' + each.where)), counts(each))
+  el.replaceChildren(line, make('div', { class: 'body' }, ...(isOpen ? turn.files.map(file) : [])))
+  if (focused) line.focus()
+}
+
+function takeTurns(now) {
+  const before = new Map(turns.map((turn) => [turn.id, JSON.stringify(turn)]))
+  turns = now
+  for (const turn of now) {
+    const el = drawnTurns.get(turn.id)
+    if (!el || before.get(turn.id) !== JSON.stringify(turn)) {
+      const fresh = el ?? make('div')
+      fillTurn(turn, fresh)
+      drawnTurns.set(turn.id, fresh)
+    }
+  }
+  for (const id of [...drawnTurns.keys()]) if (!now.some((turn) => turn.id === id)) drawnTurns.delete(id)
+  drawList()
+  if (following) follow()
+}
+
+/** With the line of each turn before what the user wrote next. */
+function withTurns(wanted) {
+  for (const turn of turns) {
+    const at = turn.before ? wanted.indexOf(elements.get(turn.before)) : wanted.length
+    if (at >= 0) wanted.splice(at, 0, drawnTurns.get(turn.id))
+  }
+  return wanted
+}
+
 function drawList() {
-  arrange(list, grouped(order, (id) => {
+  arrange(list, withTurns(grouped(order, (id) => {
     if (!elements.has(id)) elements.set(id, draw(views.get(id)))
     return elements.get(id)
   }, (run) => {
@@ -473,7 +546,7 @@ function drawList() {
       drawnRuns.set(run.id, el)
     }
     return drawnRuns.get(run.id)
-  }))
+  })))
 }
 
 function take(message) {
@@ -483,6 +556,9 @@ function take(message) {
     order = []
     elements.clear()
     drawnRuns.clear()
+    drawnTurns.clear()
+    askingCards.clear()
+    turns = []
     runs = []
     runOf = new Map()
     list.replaceChildren()
@@ -501,13 +577,17 @@ function take(message) {
     const known = views.has(view.id)
     if (view.removed) {
       if (!known) continue
+      const parent = views.get(view.id).parent
       views.delete(view.id)
+      askingCards.delete(view.id)
+      if (parent) refresh(parent)
       elements.delete(view.id)
       order = order.filter((id) => id !== view.id)
       isChanged = true
       continue
     }
     views.set(view.id, view)
+    if (!isAsking(view)) askingCards.delete(view.id)
     if (view.kind === 'todo') { drawTodo(view); continue }
     if (view.kind === 'card' && !view.open && !view.asked) drafts.delete(view.id)
     if (view.kind === 'card' && (view.open || view.asked) && !known && view.card !== 'task' && !message.reset) spoken.textContent = view.title
@@ -583,6 +663,7 @@ app.addEventListener('message', ({ data }) => {
     newest.textContent = say('PageNewest')
     list.setAttribute('aria-label', say('PageConversation'))
   } else if (data.type === 'items') take(data)
+  else if (data.type === 'turns') takeTurns(data.turns)
   else if (data.type === 'look') {
     document.body.classList.toggle('calm', data.calm)
     if (following) toEnd()

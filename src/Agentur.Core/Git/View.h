@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "Chat/Item.h"
+#include "Chat/Describe.h"
 #include "Chat/Words.h"
 #include "Git/Git.h"
 
@@ -47,4 +48,12 @@ namespace Agentur::Core::Git
     void TakeEditBlocks(Json::Value& blocks, std::vector<Chat::Item> const& items, std::wstring_view path);
     /// Rows like FileRows'. Files outside the folder keep their whole path.
     Json::Value EditRows(std::vector<Edited> const& edits, std::wstring_view folder, Chat::Say const& say);
+
+    /// What each turn changed, for a line at its end (DESIGN.md section 8,
+    /// "Changes of a turn"): [{ id, before, line, added, removed, files:
+    /// [{ name, where, path, added, removed, members }] }]. "before" is the
+    /// user's next message, or empty for the last turn. Items are in their
+    /// order; from is whether the first of them begins the conversation, and
+    /// over whether the last turn is.
+    Json::Value TurnChanges(std::vector<Chat::Item const*> const& items, bool from, bool over, Chat::Setting const& setting);
 }

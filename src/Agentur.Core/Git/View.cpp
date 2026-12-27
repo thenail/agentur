@@ -258,4 +258,79 @@ namespace Agentur::Core::Git
         view.Set(L"size", Lines(added, removed));
         return view;
     }
+
+    Value TurnChanges(std::vector<Chat::Item const*> const& items, bool from, bool over, Chat::Setting const& setting)
+    {
+        struct File
+        {
+            Edited Is;
+            Value Members{ Value::MakeArray() };
+        };
+        std::vector<File> files;
+        size_t edits = 0;
+        std::wstring turn;
+        auto all = Value::MakeArray();
+        auto end = [&](std::wstring const& before)
+        {
+            // One change alone has just been seen.
+            if (from && edits > 1)
+            {
+                auto list = Value::MakeArray();
+                int added = 0, removed = 0;
+                for (auto const& file : files)
+                {
+                    added += file.Is.Added;
+                    removed += file.Is.Removed;
+                    auto name = Chat::FileName(file.Is.Path);
+                    auto where = file.Is.Path.substr(0, file.Is.Path.size() - (std::min)(file.Is.Path.size(), name.size() + 1));
+                    auto const& folder = setting.Folder;
+                    if (!folder.empty() && Same(std::wstring_view(where).substr(0, folder.size()), folder)) where = where.substr((std::min)(where.size(), folder.size() + 1));
+                    auto each = Value::MakeObject();
+                    each.Set(L"name", Chat::Visible(name));
+                    each.Set(L"where", Chat::Visible(where));
+                    each.Set(L"path", file.Is.Path);
+                    each.Set(L"added", file.Is.Added);
+                    each.Set(L"removed", file.Is.Removed);
+                    each.Set(L"members", file.Members);
+                    list.Append(each);
+                }
+                auto line = Value::MakeObject();
+                line.Set(L"id", L"changes:" + turn);
+                line.Set(L"before", before);
+                line.Set(L"line", setting.Say(files.size() == 1 ? L"ChangedOne" : L"ChangedMany", { std::to_wstring(files.size()) }));
+                line.Set(L"added", added);
+                line.Set(L"removed", removed);
+                line.Set(L"files", list);
+                all.Append(line);
+            }
+            files.clear();
+            edits = 0;
+        };
+        for (auto item : items)
+        {
+            if (item->Removed) continue;
+            if (item->Kind == Chat::Kind::User && item->Parent.empty())
+            {
+                end(item->Id);
+                from = true;
+                turn = item->Id;
+            }
+            if (!Counts(*item)) continue;
+            auto path = Chat::ChangedFile(*item);
+            auto known = std::find_if(files.begin(), files.end(), [&](auto const& each) { return Same(each.Is.Path, path); });
+            if (known == files.end())
+            {
+                files.push_back({});
+                known = files.end() - 1;
+                known->Is.Path = path;
+            }
+            auto rows = Chat::ChangeOf(item->Name, item->Input, item->Output);
+            known->Is.Added += Render::Added(rows);
+            known->Is.Removed += Render::Removed(rows);
+            known->Members.Append(item->Id);
+            ++edits;
+        }
+        if (over) end({});
+        return all;
+    }
 }

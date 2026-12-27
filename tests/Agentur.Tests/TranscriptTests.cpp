@@ -1,4 +1,5 @@
 #include "Test.h"
+#include "Git/View.h"
 #include "Recording.h"
 #include "Agents/Claude/Transcript.h"
 #include "Chat/Describe.h"
@@ -382,4 +383,44 @@ TEST(Transcript_TokensAreCountedOnce)
     { std::ofstream file(made.Path, std::ios::binary | std::ios::app); file << R"({"type":"assistant","message":{"id":"half)"; }
     CHECK_EQ(Transcript::Replies(made.Path.wstring(), to, take), to);
     CHECK_EQ(replies.size(), size_t{ 2 });
+}
+
+TEST(Turns_SayWhatTheyChanged)
+{
+    auto user = [](wchar_t const* id) { Item item; item.Id = id; item.Kind = Kind::User; return item; };
+    auto edit = [](wchar_t const* path, wchar_t const* before, wchar_t const* after, State state = State::Done)
+    {
+        auto item = Tool(L"Edit", path, state);
+        item.Input.Set(L"old_string", before);
+        item.Input.Set(L"new_string", after);
+        return item;
+    };
+    auto of = [](std::vector<Item> const& items, bool from, bool over)
+    {
+        std::vector<Item const*> all;
+        for (auto const& item : items) all.push_back(&item);
+        auto setting = Recording::English();
+        setting.Folder = L"C:\\garden";
+        return Agentur::Core::Git::TurnChanges(all, from, over, setting);
+    };
+    using Agentur::Core::Json::TextOf;
+    std::vector<Item> items{ user(L"u1"), edit(L"C:\\garden\\src\\a.cpp", L"x", L"y\nz"), edit(L"c:/garden/src/a.cpp", L"", L"w"), edit(L"C:\\garden\\b.cpp", L"q", L""),
+                             edit(L"C:\\garden\\c.cpp", L"q", L"", State::Failed), user(L"u2"), edit(L"C:\\garden\\b.cpp", L"", L"1"), edit(L"C:\\garden\\b.cpp", L"", L"2") };
+    auto turns = of(items, true, true);
+    CHECK_EQ(turns.Items().size(), size_t{ 2 });
+    auto const& first = turns.Items()[0];
+    CHECK_EQ(TextOf(first, L"line"), std::wstring(L"2 files changed"));
+    CHECK_EQ(TextOf(first, L"before"), std::wstring(L"u2"));
+    CHECK(first.Find(L"added")->AsNumber() == 3.0 && first.Find(L"removed")->AsNumber() == 2.0);
+    auto const& file = first.Find(L"files")->Items()[0];
+    CHECK_EQ(TextOf(file, L"name"), std::wstring(L"a.cpp"));
+    CHECK_EQ(TextOf(file, L"where"), std::wstring(L"src"));
+    CHECK_EQ(file.Find(L"members")->Items().size(), size_t{ 2 });
+    CHECK_EQ(TextOf(turns.Items()[1], L"line"), std::wstring(L"1 file changed"));
+    // Not while it goes on, nor when its beginning is not here.
+    CHECK_EQ(of(items, true, false).Items().size(), size_t{ 1 });
+    items.erase(items.begin());
+    CHECK_EQ(of(items, false, true).Items().size(), size_t{ 1 });
+    // One change alone has just been seen.
+    CHECK(of({ user(L"u"), edit(L"C:\\garden\\b.cpp", L"", L"1") }, true, true).Items().empty());
 }
