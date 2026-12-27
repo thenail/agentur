@@ -578,6 +578,7 @@ namespace Agentur::Core::Agents::Claude
         else if (type == L"rate_limit_event")
         {
             auto info = message.Find(L"rate_limit_info");
+            if (info) m_limits = Control::LimitsIn(*info);
             if (info && TextOf(*info, L"status") == L"rejected" && !Json::IsSet(*info, L"isUsingOverage"))
                 Notice(L"limit", {}, *info, State::Failed);
         }

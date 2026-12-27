@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Agents/Claude/Control.h"
+#include "Times.h"
 
 namespace Agentur::Core::Agents::Claude::Control
 {
@@ -119,6 +120,59 @@ namespace Agentur::Core::Agents::Claude::Control
         request.Set(L"subtype", L"initialize");
         request.Set(L"perTaskStopAffordance", true);
         return Request(requestId, std::move(request));
+    }
+
+    namespace
+    {
+        constexpr wchar_t AskedPlan[] = L"plan";
+        /// Others are for things the user has not heard of.
+        constexpr wchar_t const* Limits[]{ L"five_hour", L"seven_day", L"seven_day_opus", L"seven_day_sonnet" };
+    }
+
+    std::vector<std::wstring> PlanArguments()
+    {
+        return { L"-p", L"--input-format", L"stream-json", L"--output-format", L"stream-json", L"--verbose", L"--no-session-persistence", L"--strict-mcp-config" };
+    }
+
+    std::vector<std::string> PlanQuestion()
+    {
+        auto request = Json::Value::MakeObject();
+        request.Set(L"subtype", L"get_usage");
+        // What it says of the user's habits takes long, and is not shown.
+        request.Set(L"skip_behaviors", true);
+        return { Initialize(L"start"), Request(AskedPlan, std::move(request)) };
+    }
+
+    std::optional<std::vector<Usage::Limit>> PlanAnswer(std::string_view line)
+    {
+        auto message = Json::Parse(Json::FromUtf8(line));
+        if (!message || TextOf(*message, L"type") != L"control_response") return std::nullopt;
+        auto outer = message->Find(L"response");
+        if (!outer || TextOf(*outer, L"request_id") != AskedPlan) return std::nullopt;
+        // An error, or paid by use, is an answer too: that there are none.
+        std::vector<Usage::Limit> limits;
+        auto answer = outer->Find(L"response");
+        auto all = answer ? answer->Find(L"rate_limits") : nullptr;
+        for (auto kind : Limits)
+            if (auto each = all ? all->Find(kind) : nullptr)
+                if (auto used = each->Find(L"utilization"); used && used->AsNumber())
+                    limits.push_back({ kind, *used->AsNumber(), Time::Parse(TextOf(*each, L"resets_at")) });
+        return limits;
+    }
+
+    std::vector<Usage::Limit> LimitsIn(Json::Value const& info)
+    {
+        std::vector<Usage::Limit> limits;
+        auto all = info.Find(L"unifiedWindows");
+        for (auto kind : Limits)
+            if (auto each = all ? all->Find(kind) : nullptr)
+                if (auto used = each->Find(L"utilization"); used && used->AsNumber())
+                {
+                    // Here it is a share of one, and seconds.
+                    auto resets = each->Find(L"resetsAt");
+                    limits.push_back({ kind, *used->AsNumber() * 100, resets ? resets->AsNumber().value_or(0) * 1000 : 0 });
+                }
+        return limits;
     }
 
     std::vector<Chat::Command> CommandsIn(Json::Value const& holder)

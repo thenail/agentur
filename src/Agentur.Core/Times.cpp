@@ -62,6 +62,13 @@ namespace Agentur::Core::Time
         return text;
     }
 
+    std::wstring Ahead(double time, double now, std::wstring const& language)
+    {
+        constexpr double OneDay = 24 * 60 * 60 * 1000.0;
+        if (time - now >= 6 * OneDay) return Date(Local(time), DATE_SHORTDATE, nullptr, {});
+        return time - now < OneDay ? Clock(time) : Date(Local(time), 0, L"ddd", language) + L" " + Clock(time);
+    }
+
     std::wstring Ago(double time, double now, Chat::Say const& say, std::wstring const& language)
     {
         if (time <= 0) return {};

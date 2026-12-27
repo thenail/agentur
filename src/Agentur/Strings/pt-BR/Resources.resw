@@ -630,6 +630,9 @@
   <data name="MenuHide" xml:space="preserve">
     <value>Ocultar</value>
   </data>
+  <data name="MenuRemoveProject" xml:space="preserve">
+    <value>Remover do Agentur</value>
+  </data>
   <data name="MenuFolder" xml:space="preserve">
     <value>Abrir pasta</value>
   </data>
@@ -652,13 +655,13 @@
     <value>Cancelar</value>
   </data>
   <data name="HideTitle" xml:space="preserve">
-    <value>Ocultar &quot;{0}&quot;?</value>
+    <value>Remover &quot;{0}&quot; do Agentur?</value>
   </data>
   <data name="HideProjectText" xml:space="preserve">
-    <value>Ele fica oculto apenas no Agentur. Nada na pasta é alterado. Ele volta quando você inicia uma conversa nele.</value>
+    <value>A pasta e tudo o que há nela ficam como estão, assim como as conversas. O projeto volta quando você o adiciona ou inicia uma conversa nele.</value>
   </data>
   <data name="HideYes" xml:space="preserve">
-    <value>Ocultar</value>
+    <value>Remover</value>
   </data>
   <data name="NoFolder" xml:space="preserve">
     <value>A pasta não existe mais, por isso esta conversa pode ser lida, mas não continuada.</value>
@@ -818,6 +821,33 @@
   </data>
   <data name="UseMemory" xml:space="preserve">
     <value>Memória {0}</value>
+  </data>
+  <data name="MeterMemory" xml:space="preserve">
+    <value>Mem.</value>
+  </data>
+  <data name="PlanResets" xml:space="preserve">
+    <value>reinicia: {0}</value>
+  </data>
+  <data name="PlanWeek" xml:space="preserve">
+    <value>Limite semanal</value>
+  </data>
+  <data name="PlanPremium" xml:space="preserve">
+    <value>Solicitações premium neste mês</value>
+  </data>
+  <data name="PlanChat" xml:space="preserve">
+    <value>Chat neste mês</value>
+  </data>
+  <data name="ShortMonth" xml:space="preserve">
+    <value>1 mês</value>
+  </data>
+  <data name="PlanFiveHours" xml:space="preserve">
+    <value>Limite de 5 horas</value>
+  </data>
+  <data name="PlanOf" xml:space="preserve">
+    <value>Plano do {0}</value>
+  </data>
+  <data name="MeterDisk" xml:space="preserve">
+    <value>Disco</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Memória</value>
@@ -1488,9 +1518,6 @@
   <data name="TokensCounting" xml:space="preserve">
     <value>Ainda contando: conversas mais antigas estão sendo lidas.</value>
   </data>
-  <data name="PageSideBySide" xml:space="preserve">
-    <value>Lado a lado</value>
-  </data>
   <data name="FeatureLeftOne" xml:space="preserve">
     <value>{0} restante</value>
   </data>
@@ -1547,5 +1574,62 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Luz do dia</value>
+  </data>
+  <data name="TodoPage" xml:space="preserve">
+    <value>A fazer</value>
+  </data>
+  <data name="TodoLate" xml:space="preserve">
+    <value>Atrasado</value>
+  </data>
+  <data name="TodoSoon" xml:space="preserve">
+    <value>Próximos 14 dias</value>
+  </data>
+  <data name="TodoDoneLately" xml:space="preserve">
+    <value>Concluído nos últimos 7 dias</value>
+  </data>
+  <data name="TodoYou" xml:space="preserve">
+    <value>Você</value>
+  </data>
+  <data name="TodoStart" xml:space="preserve">
+    <value>Começar isto</value>
+  </data>
+  <data name="TodoStartAll" xml:space="preserve">
+    <value>Fazer todas as etapas</value>
+  </data>
+  <data name="TodoDone" xml:space="preserve">
+    <value>Marcar como concluído</value>
+  </data>
+  <data name="TodoUndo" xml:space="preserve">
+    <value>Ainda não concluído</value>
+  </data>
+  <data name="TodoDelete" xml:space="preserve">
+    <value>Remover</value>
+  </data>
+  <data name="TodoNothing" xml:space="preserve">
+    <value>Nada a fazer. Os agentes adicionam o que resta depois do trabalho deles e o que tem data.</value>
+  </data>
+  <data name="TodoUnread" xml:space="preserve">
+    <value>Não é possível ler a lista agora.</value>
+  </data>
+  <data name="TodoPressing" xml:space="preserve">
+    <value>para agora: {0}</value>
+  </data>
+  <data name="TodoMessage" xml:space="preserve">
+    <value>Faça isto da minha lista de afazeres e marque como concluído lá quando terminar (#{0}): {1}</value>
+  </data>
+  <data name="TodoMessageAll" xml:space="preserve">
+    <value>Faça estas etapas da minha lista de afazeres para &quot;{0}&quot;, nesta ordem:</value>
+  </data>
+  <data name="TodoMessageHow" xml:space="preserve">
+    <value>Leia os detalhes de cada uma na lista e marque-a como concluída antes da próxima. Quando chegar a uma que só eu posso fazer, pare e me diga o que fazer.</value>
+  </data>
+  <data name="TodoNoList" xml:space="preserve">
+    <value>Ainda sem lista</value>
+  </data>
+  <data name="TodoFill" xml:space="preserve">
+    <value>Pedir a um agente que faça a lista</value>
+  </data>
+  <data name="TodoMessageFill" xml:space="preserve">
+    <value>Percorra os documentos e as anotações deste projeto e adicione à minha lista de tarefas o que falta fazer e tudo o que tem data. Deixe de fora o que já foi feito e o que o projeto mantém como tarefas próprias. Não altere mais nada.</value>
   </data>
 </root>

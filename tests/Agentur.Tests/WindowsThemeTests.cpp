@@ -169,16 +169,16 @@ TEST(WindowsTheme_TextInAgentursOwnCanBeRead)
         auto contrast = [](uint32_t a, uint32_t b) { return Contrast(Luminance(Palette::Rgb(a)), Luminance(Palette::Rgb(b))); };
         for (auto text : { p->Text, p->Second, p->Accent, p->Good, p->Waiting, p->Bad, p->Keyword, p->String, p->Comment, p->Number, p->Function, p->Variable })
         {
-            for (auto ground : { p->Window, p->Side, p->Menu, p->Card }) CHECK(contrast(text, ground) >= 4.5);
+            for (auto ground : { p->Window, p->Side, p->Menu, p->Card, p->Code }) CHECK(contrast(text, ground) >= 4.5);
         }
         for (auto text : { p->Text, p->Second })
             for (auto ground : { p->Window, p->Side, p->Menu })
                 for (auto row : { p->Hover, p->Selected }) CHECK(contrast(text, over(row, ground)) >= 4.5);
         for (auto code : { p->Text, p->Keyword, p->String, p->Comment, p->Number, p->Function, p->Variable })
         {
-            for (auto line : { p->In, p->Out }) CHECK(contrast(code, over(line, p->Card)) >= 4.5);
-            // Fainter than at GitHub in Midnight, where code is on a card.
-            for (auto part : { p->InPart, p->OutPart }) CHECK(contrast(code, over(part, over(part == p->InPart ? p->In : p->Out, p->Card))) >= 3.5);
+            for (auto line : { p->In, p->Out }) CHECK(contrast(code, over(line, p->Code)) >= 4.5);
+            // Fainter than at GitHub in Midnight.
+            for (auto part : { p->InPart, p->OutPart }) CHECK(contrast(code, over(part, over(part == p->InPart ? p->In : p->Out, p->Code))) >= 3.5);
         }
         CHECK(contrast(p->OnButton, p->Button) >= 4.5);
     }
@@ -188,7 +188,9 @@ TEST(WindowsTheme_ThePagesGetEveryColour)
 {
     auto css = Palette::Midnight.Css();
     auto has = [&](wchar_t const* name, wchar_t const* colour) { return std::find(css.begin(), css.end(), std::pair<std::wstring, std::wstring>(name, colour)) != css.end(); };
-    CHECK(has(L"--ground", L"#0d1117ff"));
-    CHECK(has(L"--menu", L"#010409ff"));
-    CHECK(has(L"--in", L"#2ea04326"));
+    CHECK(has(L"--ground", L"#24292eff"));
+    CHECK(has(L"--menu", L"#1f2428ff"));
+    CHECK(has(L"--in", L"#28a74526"));
+    CHECK(has(L"--card", L"#2f363dff"));
+    CHECK(has(L"--code", L"#1f2428ff"));
 }

@@ -70,11 +70,12 @@ namespace Agentur::Link
         inline constexpr wchar_t CheckWorktree[] = L"checkWorktree";     // { id }: what would be lost with it
         inline constexpr wchar_t RemoveWorktree[] = L"removeWorktree";   // { id, branch, seen }
         inline constexpr wchar_t LookAtAgents[] = L"lookAtAgents";       // answered with agents, once they have been looked for
+        inline constexpr wchar_t LookAtPlans[] = L"lookAtPlans";         // while the window is seen: agents, when more of a plan is used
         inline constexpr wchar_t SetUpAgent[] = L"setUpAgent";           // { agent, what: install, signIn or key }; key: it has another one now, or none
         inline constexpr wchar_t DeleteStored[] = L"deleteStored";       // every conversation that Agentur keeps
         inline constexpr wchar_t WatchUse[] = L"watchUse";               // { on }: usage, every other second
         // Host -> UI
-        // { agents: [{ id, state: looking, missing or there, version, signedIn?, key: own, windows or empty }] }
+        // { agents: [{ id, state: looking, missing or there, version, signedIn?, key: own, windows or empty, plan?: Usage::Plan }] }
         inline constexpr wchar_t AgentStates[] = L"agents";
         inline constexpr wchar_t Deleted[] = L"deleted";                 // { id }
         inline constexpr wchar_t Conversation[] = L"conversation";       // { conversation, show? } - new, or changed

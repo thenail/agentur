@@ -1,7 +1,9 @@
 #include "pch.h"
 #include "Conversations.h"
 #include "Link.h"
+#include "Times.h"
 #include "Trace.h"
+#include "Native/ChildProcess.h"
 #include "Native/Credentials.h"
 #include "Native/Editor.h"
 #include "Native/Tools.h"
@@ -63,6 +65,7 @@ namespace Agentur
             return;
         }
         if (!fresh) return;
+        if (m_plansWanted) LookAtPlans();
         AskForLists();
         for (auto& conversation : m_all)
             if (conversation->Shown && conversation->Is.Agent == agent) LookInto(*conversation);
@@ -81,11 +84,81 @@ namespace Agentur
             each.Set(L"version", tool.Version);
             if (tool.SignedIn) each.Set(L"signedIn", *tool.SignedIn);
             each.Set(L"key", KeyOf(agent));
+            if (auto plan = m_plans.find(agent.Id); plan != m_plans.end()) each.Set(L"plan", plan->second.ToJson());
             list.Append(each);
         }
         auto message = Link::Make(Link::Type::AgentStates);
         message.Set(L"agents", list);
         m_send(message);
+    }
+
+    void Conversations::OnLimits(std::wstring const& agent, std::vector<Core::Usage::Limit> const& limits)
+    {
+        if (m_plans[agent].Take(limits, Core::Time::Now())) TellAgents();
+    }
+
+    void Conversations::LookAtPlans()
+    {
+        constexpr double Between = 5 * 60 * 1000;
+        if (!m_recording.empty()) return;
+        for (auto const& agent : Agents::All())
+        {
+            auto const& tool = m_tools[agent.Id];
+            // With a key, it is paid by use and has no plan.
+            if (!agent.PlanQuestion || tool.Path.empty() || !tool.SignedIn.value_or(true) || !KeyOf(agent).empty()) continue;
+            auto now = Core::Time::Now();
+            // One at work tells by itself.
+            if (now - (std::max)(m_planAsked[agent.Id], m_plans[agent.Id].At) < Between) continue;
+            m_planAsked[agent.Id] = now;
+            std::thread([this, id = agent.Id, program = tool.Path, alive = std::weak_ptr(m_alive), dispatcher = m_dispatcher]
+            {
+                auto const& who = Agents::Of(id);
+                struct Heard
+                {
+                    std::mutex Lock;
+                    std::condition_variable Some;
+                    bool Over{ false };
+                    std::string Text;
+                    std::vector<Core::Usage::Limit> Limits;
+                } heard;
+                Native::ChildProcess::Options options;
+                options.Program = program;
+                options.Arguments = who.PlanArguments;
+                // Not a project's folder: nothing in one has to do with it.
+                wchar_t folder[MAX_PATH]{};
+                GetTempPathW(MAX_PATH, folder);
+                options.Folder = folder;
+                options.Raw = [&](std::string_view text)
+                {
+                    std::lock_guard guard(heard.Lock);
+                    if (heard.Over) return;
+                    heard.Text += text;
+                    auto limits = who.PlanAnswer(heard.Text);
+                    if (!limits) return;
+                    heard.Limits = std::move(*limits);
+                    heard.Over = true;
+                    heard.Some.notify_all();
+                };
+                options.Closed = [&]
+                {
+                    std::lock_guard guard(heard.Lock);
+                    heard.Over = true;
+                    heard.Some.notify_all();
+                };
+                {
+                    Native::ChildProcess process(std::move(options));
+                    if (!process.Started()) return;
+                    for (auto const& line : who.PlanQuestion()) process.Write(line);
+                    std::unique_lock guard(heard.Lock);
+                    heard.Some.wait_for(guard, std::chrono::seconds(20), [&] { return heard.Over; });
+                    guard.unlock();
+                    process.CloseInput();
+                    process.Wait(2000);
+                }
+                if (heard.Limits.empty()) return Trace::Log(id + L": did not say how much of the plan is used");
+                dispatcher.TryEnqueue([this, id, alive, limits = std::move(heard.Limits)] { if (alive.lock()) OnLimits(id, limits); });
+            }).detach();
+        }
     }
 
     std::wstring Conversations::KeyOf(Agents::Agent const& agent) const

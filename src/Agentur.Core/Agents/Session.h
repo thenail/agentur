@@ -4,11 +4,13 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 #include "Agents/Message.h"
 #include "Chat/Context.h"
 #include "Chat/Item.h"
 #include "Chat/Mentions.h"
+#include "Usage/Plan.h"
 
 namespace Agentur::Core::Agents
 {
@@ -154,6 +156,10 @@ namespace Agentur::Core::Agents
         std::map<std::wstring, double> const& Rooms() const { return m_rooms; }
         void SetRooms(std::map<std::wstring, double> rooms) { m_rooms = std::move(rooms); }
 
+        /// The limits of the user's plan, when it has told of them since last
+        /// asked. They are the account's, and not only this conversation's.
+        std::vector<Usage::Limit> TakeLimits() { return std::exchange(m_limits, {}); }
+
         /// Something that Agentur has seen itself, among what is said.
         void Tell(std::wstring name, Json::Value input);
 
@@ -192,6 +198,7 @@ namespace Agentur::Core::Agents
         double m_writing{ 0 };
         Agents::Remote m_remote;
         Chat::Context m_context;
+        std::vector<Usage::Limit> m_limits;
         std::map<std::wstring, double> m_rooms;
         std::wstring m_folder;
         std::wstring m_id, m_model, m_mode, m_effort, m_effortInUse, m_title;

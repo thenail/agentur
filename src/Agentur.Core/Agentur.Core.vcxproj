@@ -99,7 +99,11 @@
     <ClInclude Include="Tasks\Backlog.h" />
     <ClInclude Include="Tasks\Net.h" />
     <ClInclude Include="Tasks\View.h" />
+    <ClInclude Include="Todo\TodoList.h" />
+    <ClInclude Include="Todo\TodoServer.h" />
+    <ClInclude Include="Todo\TodoView.h" />
     <ClInclude Include="Usage\Meter.h" />
+    <ClInclude Include="Usage\Plan.h" />
     <ClInclude Include="Agents\Session.h" />
     <ClInclude Include="Agents\Acp\Listing.h" />
     <ClInclude Include="Agents\Acp\Session.h" />
@@ -153,6 +157,10 @@
     </ClCompile>
     <ClCompile Include="Shortcut.cpp" />
     <ClCompile Include="Usage\Meter.cpp" />
+    <ClCompile Include="Todo\TodoList.cpp" />
+    <ClCompile Include="Todo\TodoServer.cpp" />
+    <ClCompile Include="Todo\TodoView.cpp" />
+    <ClCompile Include="Usage\Plan.cpp" />
     <ClCompile Include="Agents\Session.cpp">
       <ObjectFileName>$(IntDir)Agents\</ObjectFileName>
     </ClCompile>

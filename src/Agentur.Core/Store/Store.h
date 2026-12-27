@@ -186,6 +186,11 @@ namespace Agentur::Core::Store
         void PutRoom(std::wstring const& model, double tokens);
         std::map<std::wstring, double> Rooms();
 
+        /// The models and modes that an agent last said it has, as JSON: it
+        /// tells of them only once it runs.
+        void PutChoices(std::wstring const& agent, std::wstring const& models, std::wstring const& modes);
+        std::map<std::wstring, std::pair<std::wstring, std::wstring>> Choices();
+
         /// What the user was asked for permission to, and answered.
         void Log(std::wstring const& conversation, double time, std::wstring const& tool, std::wstring const& what, std::wstring const& answer);
         /// The latest first, with only the beginning of what is long.

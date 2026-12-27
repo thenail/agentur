@@ -1,0 +1,252 @@
+#include "pch.h"
+#include "Todo/TodoView.h"
+#include "Render/Markdown.h"
+
+namespace Agentur::Core::Todo
+{
+    using Chat::Say;
+    using Json::Value;
+
+    namespace
+    {
+        constexpr int Soon = 14;
+        constexpr double ShownDone = 7 * 24 * 60 * 60 * 1000.0;
+
+        /// "January 7", in the user's language.
+        std::wstring DayText(std::wstring const& due, std::wstring const& language)
+        {
+            SYSTEMTIME day{};
+            day.wYear = static_cast<WORD>(_wtoi(due.substr(0, 4).c_str()));
+            day.wMonth = static_cast<WORD>(_wtoi(due.substr(5, 2).c_str()));
+            day.wDay = static_cast<WORD>(_wtoi(due.substr(8, 2).c_str()));
+            wchar_t how[80]{}, text[80]{};
+            return GetLocaleInfoEx(language.c_str(), LOCALE_SMONTHDAY, how, 80) && GetDateFormatEx(language.c_str(), 0, &day, how, text, 80, nullptr) ? text : due;
+        }
+
+        Value Button(std::wstring const& key, wchar_t const* sign, std::wstring const& text)
+        {
+            auto tool = Value::MakeObject();
+            tool.Set(L"key", key);
+            tool.Set(L"sign", sign);
+            tool.Set(L"text", text);
+            return tool;
+        }
+
+        bool Before(Item const* a, Item const* b)
+        {
+            // Those without a day last.
+            if (a->Due != b->Due) return b->Due.empty() || (!a->Due.empty() && a->Due < b->Due);
+            return a->Number < b->Number;
+        }
+
+        Value RowOf(Item const& item, bool withProject, bool withDay, Say const& say, std::wstring const& language)
+        {
+            auto number = std::to_wstring(item.Number) + L"|" + item.Project;
+            auto row = Value::MakeObject();
+            row.Set(L"key", L"todo " + number);
+            row.Set(L"title", Chat::Visible(item.Title));
+            std::wstring end;
+            auto add = [&](std::wstring const& text) { end += (end.empty() ? L"" : L" \x00B7 ") + text; };
+            if (item.ForUser && item.Done <= 0) add(say(L"TodoYou", {}));
+            if (withProject) add(Chat::Visible(Chat::FileName(item.Project)));
+            if (withDay && !item.Due.empty()) add(DayText(item.Due, language));
+            if (!end.empty()) row.Set(L"end", end);
+            auto tools = Value::MakeArray();
+            if (item.Done > 0) tools.Append(Button(L"undo " + number, L"undo", say(L"TodoUndo", {})));
+            else
+            {
+                tools.Append(Button(L"start " + number, L"start", say(L"TodoStart", {})));
+                tools.Append(Button(L"done " + number, L"done", say(L"TodoDone", {})));
+                tools.Append(Button(L"delete " + number, L"delete", say(L"TodoDelete", {})));
+            }
+            row.Set(L"tools", tools);
+            return row;
+        }
+
+        std::vector<Item const*> Steps(List const& list, Item const& one)
+        {
+            std::vector<Item const*> all;
+            for (auto const& each : list.Items)
+                if (each.Done <= 0 && each.Group == one.Group && SameFolder(each.Project, one.Project)) all.push_back(&each);
+            // In the order they were given.
+            return all;
+        }
+    }
+
+    int Pressing(List const& list, std::wstring const& today)
+    {
+        return static_cast<int>(std::count_if(list.Items.begin(), list.Items.end(), [&](auto const& each) { return each.Done <= 0 && !each.Due.empty() && each.Due <= today; }));
+    }
+
+    Value Page(List const& list, std::wstring const& today, double now, Say const& say, std::wstring const& language, std::vector<std::wstring> const& unread, std::vector<std::wstring> const& bare)
+    {
+        std::vector<Item const*> late, due, soon, done;
+        struct Project
+        {
+            std::wstring Folder;
+            std::vector<Item const*> Items;
+        };
+        std::vector<Project> projects;
+        for (auto const& item : list.Items)
+        {
+            if (item.Done > 0)
+            {
+                if (now - item.Done < ShownDone) done.push_back(&item);
+                continue;
+            }
+            if (!item.Due.empty())
+                if (auto days = DaysTo(today, item.Due); days <= Soon)
+                {
+                    (days < 0 ? late : days == 0 ? due : soon).push_back(&item);
+                    continue;
+                }
+            auto its = std::find_if(projects.begin(), projects.end(), [&](auto const& each) { return SameFolder(each.Folder, item.Project); });
+            if (its == projects.end()) its = projects.insert(projects.end(), { item.Project, {} });
+            its->Items.push_back(&item);
+        }
+
+        auto groups = Value::MakeArray();
+        auto add = [&](std::wstring const& name, Value features, Value rows)
+        {
+            auto group = Value::MakeObject();
+            group.Set(L"name", name);
+            group.Set(L"features", std::move(features));
+            group.Set(L"rows", std::move(rows));
+            groups.Append(group);
+        };
+        auto plain = [&](std::wstring const& name, std::vector<Item const*>& items, bool withDay)
+        {
+            if (items.empty()) return;
+            auto rows = Value::MakeArray();
+            for (auto each : items) rows.Append(RowOf(*each, true, withDay, say, language));
+            add(name, Value::MakeArray(), rows);
+        };
+        for (auto items : { &late, &due, &soon }) std::sort(items->begin(), items->end(), Before);
+        plain(say(L"TodoLate", {}), late, true);
+        plain(say(L"Today", {}), due, false);
+        plain(say(L"TodoSoon", {}), soon, true);
+
+        std::sort(projects.begin(), projects.end(), [](auto const& a, auto const& b)
+        {
+            auto x = Chat::FileName(a.Folder), y = Chat::FileName(b.Folder);
+            return CompareStringEx(LOCALE_NAME_USER_DEFAULT, NORM_IGNORECASE | SORT_DIGITSASNUMBERS, x.c_str(), -1, y.c_str(), -1, nullptr, nullptr, 0) == CSTR_LESS_THAN;
+        });
+        for (auto& project : projects)
+        {
+            auto features = Value::MakeArray(), rows = Value::MakeArray();
+            std::set<std::wstring> seen;
+            std::vector<Item const*> single;
+            for (auto item : project.Items)
+            {
+                if (item->Group.empty())
+                {
+                    single.push_back(item);
+                    continue;
+                }
+                if (!seen.insert(item->Group).second) continue;
+                auto parts = Value::MakeArray();
+                size_t count = 0;
+                for (auto each : project.Items)
+                    if (each->Group == item->Group)
+                    {
+                        parts.Append(RowOf(*each, false, true, say, language));
+                        ++count;
+                    }
+                auto number = std::to_wstring(item->Number) + L"|" + item->Project;
+                auto one = Value::MakeObject();
+                // Stays the same when its first step is done.
+                one.Set(L"key", L"group " + project.Folder + L"|" + item->Group);
+                one.Set(L"title", Chat::Visible(item->Group));
+                one.Set(L"end", say(count == 1 ? L"FeatureLeftOne" : L"FeatureLeftMany", { std::to_wstring(count) }));
+                one.Set(L"rows", parts);
+                auto tools = Value::MakeArray();
+                tools.Append(Button(L"start group " + number, L"start", say(L"TodoStartAll", {})));
+                one.Set(L"tools", tools);
+                features.Append(one);
+            }
+            std::sort(single.begin(), single.end(), Before);
+            for (auto each : single) rows.Append(RowOf(*each, false, true, say, language));
+            add(Chat::Visible(Chat::FileName(project.Folder)), features, rows);
+        }
+
+        for (auto const& folder : unread)
+        {
+            auto row = Value::MakeObject();
+            row.Set(L"key", L"unread 0|" + folder);
+            row.Set(L"title", say(L"TodoUnread", {}));
+            auto rows = Value::MakeArray();
+            rows.Append(row);
+            add(Chat::Visible(Chat::FileName(folder)), Value::MakeArray(), rows);
+        }
+
+        std::sort(done.begin(), done.end(), [](auto a, auto b) { return a->Done != b->Done ? a->Done > b->Done : a->Number > b->Number; });
+        plain(say(L"TodoDoneLately", {}), done, false);
+
+        auto view = Value::MakeObject();
+        if (groups.Items().empty()) view.Set(L"nothing", say(L"TodoNothing", {}));
+        if (!bare.empty())
+        {
+            auto rows = Value::MakeArray();
+            for (auto const& folder : bare)
+            {
+                auto row = Value::MakeObject();
+                row.Set(L"key", L"fill 0|" + folder);
+                row.Set(L"title", Chat::Visible(Chat::FileName(folder)));
+                row.Set(L"goes", true);
+                auto tools = Value::MakeArray();
+                tools.Append(Button(L"fill 0|" + folder, L"start", say(L"TodoFill", {})));
+                row.Set(L"tools", tools);
+                rows.Append(row);
+            }
+            add(say(L"TodoNoList", {}), Value::MakeArray(), rows);
+        }
+        view.Set(L"groups", groups);
+        return view;
+    }
+
+    Of WhichOf(std::wstring const& key)
+    {
+        auto bar = key.find(L'|');
+        if (bar == std::wstring::npos) return {};
+        auto space = key.rfind(L' ', bar);
+        return { _wtoi(key.substr(space == std::wstring::npos ? 0 : space + 1).c_str()), key.substr(bar + 1) };
+    }
+
+    Value Details(Item const& item)
+    {
+        auto blocks = Value::MakeArray();
+        auto add = [&](std::wstring const& markdown)
+        {
+            auto block = Value::MakeObject();
+            block.Set(L"t", L"html");
+            block.Set(L"html", Render::MarkdownToHtml(markdown));
+            blocks.Append(block);
+        };
+        if (!item.Text.empty()) add(item.Text);
+        // The line itself may be cut off.
+        else
+        {
+            auto block = Value::MakeObject();
+            block.Set(L"t", L"text");
+            block.Set(L"text", Chat::Visible(item.Title));
+            blocks.Append(block);
+        }
+        auto details = Value::MakeObject();
+        details.Set(L"blocks", blocks);
+        return details;
+    }
+
+    std::wstring MessageFor(Item const& item, Say const& say)
+    {
+        auto text = say(L"TodoMessage", { std::to_wstring(item.Number), Chat::Visible(item.Title) });
+        if (!item.Text.empty()) text += L"\n\n" + Chat::Visible(item.Text);
+        return text;
+    }
+
+    std::wstring MessageForGroup(List const& list, Item const& one, Say const& say)
+    {
+        std::wstring steps;
+        for (auto each : Steps(list, one)) steps += L"- #" + std::to_wstring(each->Number) + L": " + Chat::Visible(each->Title) + L"\n";
+        return say(L"TodoMessageAll", { Chat::Visible(one.Group) }) + L"\n\n" + steps + L"\n" + say(L"TodoMessageHow", {});
+    }
+}

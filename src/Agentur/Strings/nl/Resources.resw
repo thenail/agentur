@@ -630,6 +630,9 @@
   <data name="MenuHide" xml:space="preserve">
     <value>Verbergen</value>
   </data>
+  <data name="MenuRemoveProject" xml:space="preserve">
+    <value>Verwijderen uit Agentur</value>
+  </data>
   <data name="MenuFolder" xml:space="preserve">
     <value>Map openen</value>
   </data>
@@ -652,13 +655,13 @@
     <value>Annuleren</value>
   </data>
   <data name="HideTitle" xml:space="preserve">
-    <value>&quot;{0}&quot; verbergen?</value>
+    <value>&quot;{0}&quot; verwijderen uit Agentur?</value>
   </data>
   <data name="HideProjectText" xml:space="preserve">
-    <value>Het project wordt alleen in Agentur verborgen. Er verandert niets in de map. Het komt terug als je er een gesprek in begint.</value>
+    <value>De map en alles erin blijft zoals het is, en de gesprekken ook. Het project komt terug als je het toevoegt of er een gesprek in begint.</value>
   </data>
   <data name="HideYes" xml:space="preserve">
-    <value>Verbergen</value>
+    <value>Verwijderen</value>
   </data>
   <data name="NoFolder" xml:space="preserve">
     <value>De map bestaat niet meer, dus je kunt dit gesprek wel lezen maar niet voortzetten.</value>
@@ -818,6 +821,33 @@
   </data>
   <data name="UseMemory" xml:space="preserve">
     <value>Geheugen {0}</value>
+  </data>
+  <data name="MeterMemory" xml:space="preserve">
+    <value>Geh.</value>
+  </data>
+  <data name="PlanResets" xml:space="preserve">
+    <value>opnieuw vanaf {0}</value>
+  </data>
+  <data name="PlanWeek" xml:space="preserve">
+    <value>Weeklimiet</value>
+  </data>
+  <data name="PlanPremium" xml:space="preserve">
+    <value>Premiumaanvragen deze maand</value>
+  </data>
+  <data name="PlanChat" xml:space="preserve">
+    <value>Chat deze maand</value>
+  </data>
+  <data name="ShortMonth" xml:space="preserve">
+    <value>1 mnd</value>
+  </data>
+  <data name="PlanFiveHours" xml:space="preserve">
+    <value>Limiet van 5 uur</value>
+  </data>
+  <data name="PlanOf" xml:space="preserve">
+    <value>{0}-abonnement</value>
+  </data>
+  <data name="MeterDisk" xml:space="preserve">
+    <value>Schijf</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Geheugen</value>
@@ -1488,9 +1518,6 @@
   <data name="TokensCounting" xml:space="preserve">
     <value>Er wordt nog geteld: oudere gesprekken worden gelezen.</value>
   </data>
-  <data name="PageSideBySide" xml:space="preserve">
-    <value>Naast elkaar</value>
-  </data>
   <data name="FeatureLeftOne" xml:space="preserve">
     <value>Nog {0}</value>
   </data>
@@ -1547,5 +1574,62 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Daglicht</value>
+  </data>
+  <data name="TodoPage" xml:space="preserve">
+    <value>Te doen</value>
+  </data>
+  <data name="TodoLate" xml:space="preserve">
+    <value>Te laat</value>
+  </data>
+  <data name="TodoSoon" xml:space="preserve">
+    <value>Komende 14 dagen</value>
+  </data>
+  <data name="TodoDoneLately" xml:space="preserve">
+    <value>Klaar in de afgelopen 7 dagen</value>
+  </data>
+  <data name="TodoYou" xml:space="preserve">
+    <value>Jij</value>
+  </data>
+  <data name="TodoStart" xml:space="preserve">
+    <value>Hiermee beginnen</value>
+  </data>
+  <data name="TodoStartAll" xml:space="preserve">
+    <value>Alle stappen doen</value>
+  </data>
+  <data name="TodoDone" xml:space="preserve">
+    <value>Markeren als klaar</value>
+  </data>
+  <data name="TodoUndo" xml:space="preserve">
+    <value>Toch niet klaar</value>
+  </data>
+  <data name="TodoDelete" xml:space="preserve">
+    <value>Verwijderen</value>
+  </data>
+  <data name="TodoNothing" xml:space="preserve">
+    <value>Niets te doen. Agents voegen toe wat er na hun werk overblijft en wat een datum heeft.</value>
+  </data>
+  <data name="TodoUnread" xml:space="preserve">
+    <value>De lijst kan nu niet worden gelezen.</value>
+  </data>
+  <data name="TodoPressing" xml:space="preserve">
+    <value>nu te doen: {0}</value>
+  </data>
+  <data name="TodoMessage" xml:space="preserve">
+    <value>Doe dit van mijn takenlijst en markeer het daar als klaar wanneer het gedaan is (#{0}): {1}</value>
+  </data>
+  <data name="TodoMessageAll" xml:space="preserve">
+    <value>Doe deze stappen van mijn takenlijst voor &quot;{0}&quot;, in deze volgorde:</value>
+  </data>
+  <data name="TodoMessageHow" xml:space="preserve">
+    <value>Lees de details van elke stap in de lijst en markeer hem als klaar vóór de volgende. Kom je bij een stap die alleen ik kan doen, stop dan en vertel me wat ik moet doen.</value>
+  </data>
+  <data name="TodoNoList" xml:space="preserve">
+    <value>Nog geen lijst</value>
+  </data>
+  <data name="TodoFill" xml:space="preserve">
+    <value>Laat een agent de lijst maken</value>
+  </data>
+  <data name="TodoMessageFill" xml:space="preserve">
+    <value>Neem de documenten en notities van dit project door en zet op mijn takenlijst wat nog te doen is en alles met een datum. Laat weg wat al klaar is en wat het project zelf als taken bijhoudt. Verander verder niets.</value>
   </data>
 </root>

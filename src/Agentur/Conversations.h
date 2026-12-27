@@ -112,6 +112,9 @@ namespace Agentur
             double Since1970{ 0 };
             /// Open in another program now.
             bool Elsewhere{ false };
+            /// Asked when its file was last read only to know whether it is
+            /// at work there.
+            int Peeked{ -1 };
             /// Its process is there only to tell what is in it.
             bool OnlyLooking{ false };
             /// What the process has told is among the items.
@@ -167,6 +170,9 @@ namespace Agentur
         void FindTool(std::wstring const& agent);
         void OnTool(std::wstring const& agent, Tool const& tool);
         void TellAgents();
+        /// How much of the plans is used; asks the programs now and then.
+        void LookAtPlans();
+        void OnLimits(std::wstring const& agent, std::vector<Core::Usage::Limit> const& limits);
         /// Whose key its use is paid with: "own", the one given to Agentur;
         /// "windows", one in the environment; or empty.
         std::wstring KeyOf(Agent const& agent) const;
@@ -260,6 +266,8 @@ namespace Agentur
         void KeepItems(Conversation& conversation, bool all);
         /// What another program has added to its file.
         void Follow(Conversation& conversation);
+        /// Whether one open in another program is at work, when no chat shows it.
+        void Peek(Conversation& conversation);
         void Safely(std::function<void()> const& work);
 
         void OnLooked(Library::Seen const& seen);
@@ -299,6 +307,10 @@ namespace Agentur
         int m_begun{ 0 };
 
         std::map<std::wstring, Tool> m_tools; // by agent
+        std::map<std::wstring, Core::Usage::Plan> m_plans;
+        std::map<std::wstring, double> m_planAsked;
+        /// A window has asked for them.
+        bool m_plansWanted{ false };
         std::map<std::wstring, Asked> m_lists;
         /// There is a window, or was.
         bool m_wantsLists{ false };

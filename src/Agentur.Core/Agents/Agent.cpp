@@ -3,6 +3,7 @@
 #include "Agents/Acp/Listing.h"
 #include "Agents/Acp/Session.h"
 #include "Agents/Claude/Session.h"
+#include "Todo/TodoServer.h"
 #include <algorithm>
 
 namespace Agentur::Core::Agents
@@ -20,13 +21,29 @@ namespace Agentur::Core::Agents
                                  { { Claude::Control::TaskListVariable, L"1" } } };
               },
               {}, {},
-              [](std::wstring const& session) { return std::vector<std::wstring>{ L"--resume", session }; } },
+              [](std::wstring const& session) { return std::vector<std::wstring>{ L"--resume", session }; },
+              Claude::Control::PlanArguments(), Claude::Control::PlanQuestion,
+              [](std::string& heard) -> std::optional<std::vector<Usage::Limit>>
+              {
+                  for (size_t end; (end = heard.find('\n')) != std::string::npos;)
+                  {
+                      auto limits = Claude::Control::PlanAnswer(std::string_view(heard).substr(0, end));
+                      heard.erase(0, end + 1);
+                      if (limits) return limits;
+                  }
+                  return std::nullopt;
+              },
+              { L"default", L"acceptEdits", L"plan", L"bypassPermissions" },
+              [](std::wstring const& settings) { return std::vector<std::wstring>{ L"--mcp-config", settings, L"--allowedTools", std::wstring(L"mcp__") + Todo::ServerName }; } },
             { L"copilot", { L"GitHub Copilot", L"Copilot CLI" }, L"Copilot",
               L"copilot.exe", { LR"(%LOCALAPPDATA%\Microsoft\WinGet\Links)" }, L"GitHub.Copilot", { L"login" }, {}, nullptr, {}, false, false,
               [](Session::Sender send) { return std::make_unique<Acp::Session>(std::move(send)); },
               [](Session const&, std::wstring const&) { return Launch{ Acp::Arguments(), { { L"COPILOT_AUTO_UPDATE", L"false" } } }; },
               [] { return Acp::Marks(); }, [](std::wstring const& session) { return Acp::Changed(session); },
-              [](std::wstring const& session) { return std::vector<std::wstring>{ L"--resume=" + session }; } },
+              [](std::wstring const& session) { return std::vector<std::wstring>{ L"--resume=" + session }; },
+              Acp::PlanArguments(), Acp::PlanQuestion, Acp::PlanAnswer, {},
+              [](std::wstring const& settings) { return std::vector<std::wstring>{ L"--additional-mcp-config", settings, std::wstring(L"--allow-tool=") + Todo::ServerName }; },
+              L"COPILOT_CUSTOM_INSTRUCTIONS_DIRS" },
         };
         return all;
     }

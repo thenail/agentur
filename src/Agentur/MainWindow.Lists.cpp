@@ -6,6 +6,7 @@
 #include "Strings.h"
 #include "Tasks/View.h"
 #include "Times.h"
+#include "Todo/TodoView.h"
 
 // The pages that are lists of lines which open (DESIGN.md section 8): a
 // project's tasks and history, what the user has allowed and denied, and the tokens.
@@ -20,6 +21,7 @@ namespace Chat = ::Agentur::Core::Chat;
 namespace Link = ::Agentur::Link;
 namespace Strings = ::Agentur::Strings;
 namespace Tasks = ::Agentur::Core::Tasks;
+namespace Todo = ::Agentur::Core::Todo;
 
 namespace winrt::Agentur::implementation
 {
@@ -37,6 +39,7 @@ namespace winrt::Agentur::implementation
         hear(m_services->ProjectsChanged, [this]
         {
             ReadTasksAsync();
+            ReadTodoAsync();
             // Its limits.
             if (m_page == Shown::Tokens && m_tokensProject) DrawTokens();
         });
@@ -64,12 +67,12 @@ namespace winrt::Agentur::implementation
         });
         m_taskRounds = DispatcherQueue().CreateTimer();
         m_taskRounds.Interval(std::chrono::seconds(10));
-        m_taskRounds.Tick([this](auto&&, auto&&) { if (m_seen) m_page == Shown::Tokens && m_projectTab == ProjectTab::Tokens ? AskTokens() : m_projectTab == ProjectTab::Conversations ? DrawConversations() : (void)ReadTasksAsync(); });
+        m_taskRounds.Tick([this](auto&&, auto&&) { if (m_seen) m_page == Shown::Todo ? (void)ReadTodoAsync() : m_page == Shown::Tokens && m_projectTab == ProjectTab::Tokens ? AskTokens() : m_projectTab == ProjectTab::Conversations ? DrawConversations() : (void)ReadTasksAsync(); });
     }
 
     void MainWindow::PlaceList()
     {
-        bool shown = m_page == Shown::Permissions || m_page == Shown::Tokens;
+        bool shown = m_page == Shown::Permissions || m_page == Shown::Tokens || m_page == Shown::Todo;
         ListPlace().Visibility(shown ? Visibility::Visible : Visibility::Collapsed);
         // Its page takes memory of its own, and is soon made again.
         if (m_list)
@@ -78,7 +81,7 @@ namespace winrt::Agentur::implementation
             m_list->Leave();
             m_list = nullptr;
         }
-        if (m_taskRounds) m_page == Shown::Tokens ? m_taskRounds.Start() : m_taskRounds.Stop();
+        if (m_taskRounds) m_page == Shown::Tokens || m_page == Shown::Todo ? m_taskRounds.Start() : m_taskRounds.Stop();
         if (!shown || !m_services) return;
 
         m_list = make_self<ListPage>();
@@ -142,6 +145,21 @@ namespace winrt::Agentur::implementation
             m_tokensKnown = false;
             ShowProjectTab(m_projectTab);
         }
+        else if (m_page == Shown::Todo)
+        {
+            m_list->Open = [this, later](std::wstring const& key)
+            {
+                if (key.starts_with(L"fill ")) return later([this, key] { DoTodo(key); });
+                auto [number, project] = Todo::WhichOf(key);
+                auto item = std::find_if(m_todo.Items.begin(), m_todo.Items.end(), [&, number = number, &project = project](auto const& each) { return each.Number == number && Todo::SameFolder(each.Project, project); });
+                Todo::Item unread;
+                unread.Title = Strings::Get(L"TodoUnread");
+                m_list->Tell(key, Todo::Details(item == m_todo.Items.end() ? unread : *item));
+            };
+            m_list->Button = [this, later](std::wstring const& key) { later([this, key] { DoTodo(key); }); };
+            DrawTodo();
+            ReadTodoAsync();
+        }
         else
         {
             m_list->Open = [this](std::wstring const& key) { Ask(Link::Type::Permissions, { { L"number", static_cast<double>(_wtoi64(key.c_str())) } }); };
@@ -191,6 +209,111 @@ namespace winrt::Agentur::implementation
             else m_readTasksAgain = true;
         } while (m_readTasksAgain);
         m_readingTasks = false;
+    }
+
+    // ------------------------------------------------- what is to be done
+
+    void MainWindow::ShowTodo()
+    {
+        m_syncing = true;
+        Nav().SelectedItem(nullptr);
+        m_syncing = false;
+        ShowPage(Shown::Todo);
+    }
+
+    void MainWindow::OnTodo(IInspectable const&, RoutedEventArgs const&)
+    {
+        ShowTodo();
+        // Where the left side only lies over the page, it goes as for the other rows.
+        if (Nav().DisplayMode() != Controls::NavigationViewDisplayMode::Expanded) Nav().IsPaneOpen(false);
+    }
+
+    void MainWindow::PlaceTodo(bool compact)
+    {
+        NavTodo().Width(compact ? 40 : std::numeric_limits<double>::quiet_NaN());
+        NavTodoText().Visibility(compact ? Visibility::Collapsed : Visibility::Visible);
+        Controls::Grid::SetColumn(NavTodoCount(), compact ? 0 : 2);
+        NavTodoCount().HorizontalAlignment(compact ? HorizontalAlignment::Right : HorizontalAlignment::Center);
+        NavTodoCount().VerticalAlignment(compact ? VerticalAlignment::Top : VerticalAlignment::Center);
+        NavTodoCount().Margin(compact ? Thickness{ 0, 2, 2, 0 } : Thickness{ 0, 0, 14, 0 });
+        Controls::ToolTipService::SetToolTip(NavTodo(), compact ? box_value(Strings::Get(L"TodoPage")) : nullptr);
+    }
+
+    fire_and_forget MainWindow::ReadTodoAsync()
+    {
+        if (!m_services || m_readingTodo)
+        {
+            m_readTodoAgain = m_readingTodo;
+            co_return;
+        }
+        m_readingTodo = true;
+        auto strong = get_strong();
+        apartment_context ui;
+        do
+        {
+            m_readTodoAgain = false;
+            std::vector<std::wstring> folders;
+            for (auto const& each : m_services->Projects)
+                if (!each.Gone && !each.Hidden && std::none_of(folders.begin(), folders.end(), [&](auto const& other) { return Todo::SameFolder(each.Folder, other); })) folders.push_back(each.Folder);
+            // One of them may be on a slow drive.
+            co_await resume_background();
+            Todo::List all;
+            std::vector<std::wstring> unread, bare;
+            for (auto const& folder : folders)
+            {
+                Todo::File file(folder);
+                auto its = file.Read();
+                if (!file.Exists()) bare.push_back(folder);
+                else if (!its) unread.push_back(folder);
+                else all.Items.insert(all.Items.end(), its->Items.begin(), its->Items.end());
+            }
+            co_await ui;
+            if (m_forget.empty()) co_return;
+            m_todo = std::move(all);
+            m_todoUnread = std::move(unread);
+            m_todoBare = std::move(bare);
+            m_todoKnown = true;
+            CountTodo();
+            DrawTodo();
+        } while (m_readTodoAgain);
+        m_readingTodo = false;
+    }
+
+    void MainWindow::DrawTodo()
+    {
+        if (!m_list || m_page != Shown::Todo || !m_todoKnown) return;
+        m_list->Show(Strings::Get(L"TodoPage"), Todo::Page(m_todo, Todo::Today(), ::Agentur::Core::Time::Now(), Say(), Strings::Language(), m_todoUnread, m_todoBare));
+    }
+
+    void MainWindow::CountTodo()
+    {
+        auto count = Todo::Pressing(m_todo, Todo::Today());
+        if (count) NavTodoCount().Value(count);
+        NavTodoCount().Visibility(count ? Visibility::Visible : Visibility::Collapsed);
+        auto name = Strings::Get(L"TodoPage");
+        Automation::AutomationProperties::SetName(NavTodo(), count ? name + L", " + Strings::Format(L"TodoPressing", { std::to_wstring(count) }) : name);
+    }
+
+    void MainWindow::DoTodo(std::wstring const& key)
+    {
+        auto [number, project] = Todo::WhichOf(key);
+        if (key.starts_with(L"fill ")) return (void)BeginInAsync(project, false, Strings::Get(L"TodoMessageFill"));
+        Todo::File file(project);
+        if (key.starts_with(L"start "))
+        {
+            auto list = file.Read();
+            auto item = list ? list->Find(number) : nullptr;
+            // An agent may have been first.
+            if (!item || item->Done > 0) return (void)ReadTodoAsync();
+            BeginInAsync(item->Project, false, key.starts_with(L"start group ") ? Todo::MessageForGroup(*list, *item, Say()) : Todo::MessageFor(*item, Say()));
+            return;
+        }
+        file.Change([&, number = number](Todo::List& list)
+        {
+            if (key.starts_with(L"delete ")) std::erase_if(list.Items, [&](auto const& each) { return each.Number == number; });
+            else if (auto item = list.Find(number)) item->Done = key.starts_with(L"done ") ? ::Agentur::Core::Time::Now() : 0;
+        });
+        ReadTodoAsync();
     }
 
     // ------------------------------------------------ a project's page
@@ -433,8 +556,16 @@ namespace winrt::Agentur::implementation
         // The box has line breaks of its own.
         auto there = draft.Text;
         std::replace(there.begin(), there.end(), L'\r', L'\n');
+        // One put there before that was neither sent nor changed was for something else.
+        if (auto at = m_putInBox.empty() ? std::wstring::npos : there.find(m_putInBox); at != std::wstring::npos)
+        {
+            there.erase(at, m_putInBox.size());
+            there.erase(there.find_last_not_of(L'\n') + 1);
+            draft.Text = there;
+        }
         // Not the same one twice, and beside what the user was about to say.
         if (there.find(::Agentur::Core::Chat::WithoutNotes(text)) == std::wstring::npos) draft.Text = draft.Text.empty() ? text : draft.Text + L"\n\n" + text;
+        m_putInBox = text;
         auto message = draft.ToJson();
         message.Set(L"type", Link::Type::Draft);
         message.Set(L"id", L"");

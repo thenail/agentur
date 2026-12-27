@@ -630,6 +630,9 @@
   <data name="MenuHide" xml:space="preserve">
     <value>Ukryj</value>
   </data>
+  <data name="MenuRemoveProject" xml:space="preserve">
+    <value>Usuń z Agentur</value>
+  </data>
   <data name="MenuFolder" xml:space="preserve">
     <value>Otwórz folder</value>
   </data>
@@ -652,13 +655,13 @@
     <value>Anuluj</value>
   </data>
   <data name="HideTitle" xml:space="preserve">
-    <value>Ukryć „{0}”?</value>
+    <value>Usunąć „{0}” z Agentur?</value>
   </data>
   <data name="HideProjectText" xml:space="preserve">
-    <value>Projekt zostanie ukryty tylko w Agentur. Nic w folderze się nie zmieni. Projekt wróci, gdy rozpoczniesz w nim rozmowę.</value>
+    <value>Folder i cała jego zawartość pozostaną bez zmian, podobnie jak rozmowy. Projekt wróci, gdy go dodasz lub rozpoczniesz w nim rozmowę.</value>
   </data>
   <data name="HideYes" xml:space="preserve">
-    <value>Ukryj</value>
+    <value>Usuń</value>
   </data>
   <data name="NoFolder" xml:space="preserve">
     <value>Folder już nie istnieje, więc tę rozmowę można czytać, ale nie kontynuować.</value>
@@ -818,6 +821,33 @@
   </data>
   <data name="UseMemory" xml:space="preserve">
     <value>Pamięć: {0}</value>
+  </data>
+  <data name="MeterMemory" xml:space="preserve">
+    <value>Pam.</value>
+  </data>
+  <data name="PlanResets" xml:space="preserve">
+    <value>odnowienie: {0}</value>
+  </data>
+  <data name="PlanWeek" xml:space="preserve">
+    <value>Limit tygodniowy</value>
+  </data>
+  <data name="PlanPremium" xml:space="preserve">
+    <value>Żądania premium w tym miesiącu</value>
+  </data>
+  <data name="PlanChat" xml:space="preserve">
+    <value>Czat w tym miesiącu</value>
+  </data>
+  <data name="ShortMonth" xml:space="preserve">
+    <value>1 mies.</value>
+  </data>
+  <data name="PlanFiveHours" xml:space="preserve">
+    <value>Limit 5-godzinny</value>
+  </data>
+  <data name="PlanOf" xml:space="preserve">
+    <value>Plan {0}</value>
+  </data>
+  <data name="MeterDisk" xml:space="preserve">
+    <value>Dysk</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Pamięć</value>
@@ -1488,9 +1518,6 @@
   <data name="TokensCounting" xml:space="preserve">
     <value>Trwa liczenie: odczytywane są starsze rozmowy.</value>
   </data>
-  <data name="PageSideBySide" xml:space="preserve">
-    <value>Obok siebie</value>
-  </data>
   <data name="FeatureLeftOne" xml:space="preserve">
     <value>Pozostało: {0}</value>
   </data>
@@ -1547,5 +1574,62 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Światło dzienne</value>
+  </data>
+  <data name="TodoPage" xml:space="preserve">
+    <value>Do zrobienia</value>
+  </data>
+  <data name="TodoLate" xml:space="preserve">
+    <value>Zaległe</value>
+  </data>
+  <data name="TodoSoon" xml:space="preserve">
+    <value>Najbliższe 14 dni</value>
+  </data>
+  <data name="TodoDoneLately" xml:space="preserve">
+    <value>Ukończone w ciągu ostatnich 7 dni</value>
+  </data>
+  <data name="TodoYou" xml:space="preserve">
+    <value>Ty</value>
+  </data>
+  <data name="TodoStart" xml:space="preserve">
+    <value>Zacznij</value>
+  </data>
+  <data name="TodoStartAll" xml:space="preserve">
+    <value>Wykonaj wszystkie kroki</value>
+  </data>
+  <data name="TodoDone" xml:space="preserve">
+    <value>Oznacz jako ukończone</value>
+  </data>
+  <data name="TodoUndo" xml:space="preserve">
+    <value>Jednak nieukończone</value>
+  </data>
+  <data name="TodoDelete" xml:space="preserve">
+    <value>Usuń</value>
+  </data>
+  <data name="TodoNothing" xml:space="preserve">
+    <value>Nic do zrobienia. Agenci dodają to, co zostało po ich pracy, i to, co ma termin.</value>
+  </data>
+  <data name="TodoUnread" xml:space="preserve">
+    <value>Nie można teraz odczytać listy.</value>
+  </data>
+  <data name="TodoPressing" xml:space="preserve">
+    <value>na teraz: {0}</value>
+  </data>
+  <data name="TodoMessage" xml:space="preserve">
+    <value>Zrób to z mojej listy zadań i oznacz tam jako ukończone, gdy będzie gotowe (#{0}): {1}</value>
+  </data>
+  <data name="TodoMessageAll" xml:space="preserve">
+    <value>Wykonaj te kroki z mojej listy zadań dla „{0}” w tej kolejności:</value>
+  </data>
+  <data name="TodoMessageHow" xml:space="preserve">
+    <value>Przeczytaj szczegóły każdego kroku na liście i oznacz go jako ukończony przed następnym. Gdy dojdziesz do kroku, który tylko ja mogę wykonać, zatrzymaj się i powiedz mi, co mam zrobić.</value>
+  </data>
+  <data name="TodoNoList" xml:space="preserve">
+    <value>Jeszcze bez listy</value>
+  </data>
+  <data name="TodoFill" xml:space="preserve">
+    <value>Zleć agentowi utworzenie listy</value>
+  </data>
+  <data name="TodoMessageFill" xml:space="preserve">
+    <value>Przejrzyj dokumenty i notatki tego projektu i dodaj do mojej listy zadań to, co zostało do zrobienia, oraz wszystko, co ma datę. Pomiń to, co już zrobione, i to, co projekt prowadzi jako własne zadania. Nie zmieniaj niczego innego.</value>
   </data>
 </root>

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Agents/Acp/Session.h"
+#include "Times.h"
 #include "Agents/Acp/Tools.h"
 #include "Chat/Describe.h"
 #include "Chat/Form.h"
@@ -67,6 +68,41 @@ namespace Agentur::Core::Agents::Acp
     }
 
     std::vector<std::wstring> Arguments() { return { L"--acp", L"--stdio", L"--no-auto-update" }; }
+
+    std::vector<std::wstring> PlanArguments() { return { L"--headless", L"--stdio", L"--no-auto-update" }; }
+
+    std::vector<std::string> PlanQuestion()
+    {
+        auto message = Message(1, L"account.getQuota", Value::MakeObject());
+        // One more, for the line ending that is written after it.
+        return { "Content-Length: " + std::to_string(message.size() + 1) + "\r\n\r\n" + message };
+    }
+
+    std::optional<std::vector<Usage::Limit>> PlanAnswer(std::string& heard)
+    {
+        constexpr std::string_view Length = "Content-Length:";
+        for (;;)
+        {
+            auto end = heard.find("\r\n\r\n"), at = heard.find(Length);
+            if (end == std::string::npos || at > end) return std::nullopt;
+            auto size = std::strtoull(heard.c_str() + at + Length.size(), nullptr, 10);
+            if (heard.size() - end - 4 < size) return std::nullopt;
+            auto message = Json::Parse(Json::FromUtf8(std::string_view(heard).substr(end + 4, size)));
+            heard.erase(0, end + 4 + size);
+            auto id = message ? message->Find(L"id") : nullptr;
+            if (!id || id->AsInt() != 1 || message->Find(L"method")) continue;
+
+            std::vector<Usage::Limit> limits;
+            auto result = message->Find(L"result");
+            auto all = result ? result->Find(L"quotaSnapshots") : nullptr;
+            // Completions are for editors.
+            for (auto kind : { L"premium_interactions", L"chat" })
+                if (auto each = all ? all->Find(kind) : nullptr; each && Json::IsSet(*each, L"hasQuota") && !Json::IsSet(*each, L"isUnlimitedEntitlement"))
+                    if (auto left = each->Find(L"remainingPercentage"); left && left->AsNumber())
+                        limits.push_back({ kind, 100 - *left->AsNumber(), Time::Parse(TextOf(*each, L"resetDate")) });
+            return limits;
+        }
+    }
 
     std::string Message(int id, wchar_t const* method, Value params)
     {

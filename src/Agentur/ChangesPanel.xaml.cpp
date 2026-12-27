@@ -26,7 +26,7 @@ namespace winrt::Agentur::implementation
 {
     namespace
     {
-        constexpr wchar_t const* PageTexts[]{ L"PageShowAll", L"GitOpenFile", L"GitStaged", L"Close", L"PageSideBySide" };
+        constexpr wchar_t const* PageTexts[]{ L"PageShowAll", L"GitStaged", L"Close" };
 
         Core::Chat::Say Say()
         {

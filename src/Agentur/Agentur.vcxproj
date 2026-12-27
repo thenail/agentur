@@ -171,6 +171,7 @@
     <ClInclude Include="Resources.h" />
     <ClInclude Include="Native\Job.h" />
     <ClInclude Include="Native\Gauge.h" />
+    <ClInclude Include="Native\PcMeter.h" />
     <ClInclude Include="Link.h" />
     <ClInclude Include="Probes.h" />
     <ClInclude Include="Services.h" />
@@ -241,6 +242,7 @@
     <ClCompile Include="MainWindow.Use.cpp" />
     <ClCompile Include="Native\Job.cpp" />
     <ClCompile Include="Native\Gauge.cpp" />
+    <ClCompile Include="Native\PcMeter.cpp" />
     <ClCompile Include="Link.cpp" />
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="Probes.cpp" />
@@ -317,6 +319,9 @@
     <CopyFileToFolders Include="..\..\third_party\primer\LICENSE">
       <DestinationFolders>$(OutDir)licenses\Primer</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\third_party\github-vscode-theme\LICENSE">
+      <DestinationFolders>$(OutDir)licenses\GitHubTheme</DestinationFolders>
+    </CopyFileToFolders>
     <!--
       Licence notices, shipped with the binaries as the licences require:
       ours for the Fluent UI gear, and each bundled package's own,
@@ -343,7 +348,8 @@
   <!-- All of them again in one file, which About in Settings opens. -->
   <ItemGroup>
     <Notice Include="..\..\third_party\notices.txt" />
-    <Notice Include="..\..\third_party\primer\LICENSE" Title="Primer: the colors of the themes Midnight and Daylight" />
+    <Notice Include="..\..\third_party\primer\LICENSE" Title="Primer: the colors of the theme Daylight" />
+    <Notice Include="..\..\third_party\github-vscode-theme\LICENSE" Title="GitHub Theme for VS Code: the colors of the theme Midnight" />
     <Notice Include="..\..\third_party\fluent-icons\LICENSE" Title="Fluent UI System Icons" />
     <Notice Include="..\..\third_party\highlight\LICENSE" Title="highlight.js" />
     <Notice Include="..\..\third_party\md4c\LICENSE.md" Title="md4c" />

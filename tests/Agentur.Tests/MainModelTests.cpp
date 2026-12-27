@@ -18,6 +18,7 @@ namespace
         value.Set(L"title", L"About " + id);
         value.Set(L"id", std::move(id));
         value.Set(L"project", project);
+        value.Set(L"folder", L"C:\\Dev\\Somewhere");
         value.Set(L"used", Now - days * Day);
         value.Set(L"state", state);
         return value;
@@ -29,16 +30,16 @@ namespace
         std::vector<Project> Projects{ { 1, L"C:\\Dev\\One" }, { 2, L"C:\\Dev\\Two" } };
         MainModel Model;
 
-        std::vector<Row> Rows(bool compact = false)
+        std::vector<Row> Rows()
         {
             Model.SetConversations(Conversations);
             Model.SetProjects(Projects);
-            return Model.Rows(compact, Now, Recording::English().Say, L"en-US");
+            return Model.Rows(Now, Recording::English().Say, L"en-US");
         }
-        std::wstring Order(bool compact = false)
+        std::wstring Order()
         {
             std::wstring all;
-            for (auto const& row : Rows(compact)) all += (row.Is == Kind::Project ? L"#" : row.Is == Kind::More ? L"+" : row.Is == Kind::MoreProjects ? L"~" : L"") + row.Id + L" ";
+            for (auto const& row : Rows()) all += (row.Is == Kind::Project ? L"#" : row.Is == Kind::More ? L"+" : row.Is == Kind::MoreProjects ? L"~" : L"") + row.Id + L" ";
             return all;
         }
     };
@@ -54,13 +55,10 @@ TEST(Main_NeedsYouThenPinnedThenLatest)
     CHECK_EQ(rows[0].Title, std::wstring(L"Two"));
     CHECK_EQ(rows[1].Second, std::wstring(L"Yesterday"));
     CHECK_EQ(rows[3].Second, std::wstring(L"Needs you"));
-    // One that waits for its turn is at work too, after those that are.
     given.Conversations.push_back(Conversation(L"q", 1, 9, L"queued"));
-    CHECK_EQ(given.Order(true), std::wstring(L"c q "));
-    CHECK_EQ(given.Rows(true)[1].Second, std::wstring(L"Waiting for its turn"));
+    CHECK_EQ(given.Order(), std::wstring(L"#2 e #1 c d b a q "));
+    CHECK_EQ(given.Rows().back().Second, std::wstring(L"Waiting for its turn"));
     given.Conversations.pop_back();
-    // Only a row of icons, for what is going on.
-    CHECK_EQ(given.Order(true), std::wstring(L"c "));
 }
 
 TEST(Main_SaysWhatThePhoneCanReach)
@@ -218,7 +216,7 @@ TEST(Main_WordsAndBold)
     given.Conversations[1].Set(L"agent", L"copilot");
     auto rows = given.Rows();
     CHECK_EQ(rows[1].Second, std::wstring(L"Reading Strings.cpp"));
-    CHECK_EQ(rows[1].Tip, std::wstring(L"About a\nReading Strings.cpp\n"));
+    CHECK_EQ(rows[1].Tip, std::wstring(L"About a\nReading Strings.cpp"));
     CHECK_EQ(rows[1].When, std::wstring(L"now"));
     CHECK_EQ(rows[2].When, std::wstring(L"1d"));
     CHECK(rows[2].Bold && !rows[1].Bold);
@@ -226,6 +224,32 @@ TEST(Main_WordsAndBold)
     CHECK_EQ(rows[2].Spoken, std::wstring(L"About b, new answer, Yesterday, Copilot"));
     CHECK_EQ(rows[1].Labels.at(0), std::wstring(L"Claude"));
     CHECK(rows[3].State == Showing::Failed);
+}
+
+TEST(Main_OneSignForWhatMattersMost)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 1, L"waiting"), Conversation(L"b", 1, 2, L"working"), Conversation(L"c", 1, 3, L"queued"),
+                            Conversation(L"d", 1, 4), Conversation(L"e", 1, 5, L"background"), Conversation(L"f", 2, 6, L"background"), Conversation(L"g", 2, 7) };
+    for (int i : { 0, 1, 3, 4 }) given.Conversations[i].Set(L"unread", true);
+    std::vector<Sign> signs;
+    for (auto const& row : given.Rows()) if (row.Is == Kind::Conversation) signs.push_back(row.Shows);
+    CHECK((signs == std::vector<Sign>{ Sign::Waiting, Sign::Working, Sign::Queued, Sign::Unread, Sign::Unread, Sign::Background, Sign::None }));
+    given.Conversations[3].Set(L"failed", true);
+    CHECK(given.Rows()[4].Shows == Sign::Failed);
+    // Also one that another program runs.
+    given.Conversations[6].Set(L"elsewhere", true);
+    CHECK(given.Rows().back().Shows == Sign::None);
+    given.Conversations[6].Set(L"elsewhereWorks", true);
+    CHECK(given.Rows().back().Shows == Sign::Working);
+    given.Conversations[6].Set(L"elsewhereWorks", false);
+
+    // An open project leaves it to its conversations; a closed one tells the first.
+    CHECK(given.Rows()[0].Shows == Sign::None);
+    given.Projects[0].Closed = given.Projects[1].Closed = true;
+    auto rows = given.Rows();
+    CHECK(rows[0].Shows == Sign::Waiting && rows[1].Shows == Sign::Background);
+    CHECK(rows[1].Spoken.starts_with(L"Two, "));
 }
 
 TEST(Main_ProjectsAreMoved)

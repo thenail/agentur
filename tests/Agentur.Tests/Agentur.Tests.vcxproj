@@ -89,6 +89,7 @@
     <ClCompile Include="HandOverTests.cpp" />
     <ClCompile Include="PermissionsTests.cpp" />
     <ClCompile Include="TasksTests.cpp" />
+    <ClCompile Include="TodoTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Agentur.Core\Agentur.Core.vcxproj">

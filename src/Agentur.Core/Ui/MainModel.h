@@ -35,6 +35,10 @@ namespace Agentur::Core::Ui
     /// The states of section 5, those that need the user first.
     enum class Showing { Waiting, Working, Queued, Failed, Background, Idle };
 
+    /// The one sign before a title: what matters most of its state and an
+    /// unread answer. In that order.
+    enum class Sign { Waiting, Working, Queued, Failed, Unread, Background, None };
+
     struct Row
     {
         enum class Kind { Project, Conversation, More, MoreProjects };
@@ -56,6 +60,8 @@ namespace Agentur::Core::Ui
         /// A project under git: "3 files", when some are not committed.
         std::wstring Files;
         Showing State{ Showing::Idle };
+        /// Of a closed project, what matters most among its conversations.
+        Sign Shows{ Sign::None };
         bool Bold{ false };
         bool Pinned{ false };
         /// Project: open. MoreProjects: they are shown.
@@ -90,8 +96,8 @@ namespace Agentur::Core::Ui
         void ShowMore(long long project) { m_more[project] += More; }
         void ToggleOldProjects() { m_old = !m_old; }
 
-        /// compact: only a row of icons, for what is going on.
-        std::vector<Row> Rows(bool compact, double now, Chat::Say const& say, std::wstring const& language) const;
+        /// The same when the left side is collapsed: then each is an icon.
+        std::vector<Row> Rows(double now, Chat::Say const& say, std::wstring const& language) const;
 
         /// All of a project's, for the page Chat\list.js: those on the left
         /// side, the latest first, and then those that are hidden. Each can

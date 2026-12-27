@@ -8,13 +8,13 @@ using namespace Agentur::Core;
 namespace
 {
     constexpr double Minute = 60'000;
-    Json::Value Usage(std::wstring const& json) { return *Json::Parse(json); }
+    Json::Value Told(std::wstring const& json) { return *Json::Parse(json); }
 
     Chat::Context Large(int lifetime)
     {
         Chat::Context context;
         context.Room = 1'000'000;
-        context.Take(Usage(L"{\"input_tokens\":10,\"cache_read_input_tokens\":419000,\"cache_creation_input_tokens\":900,\"output_tokens\":90,\"cache_creation\":{\"ephemeral_1h_input_tokens\":" +
+        context.Take(Told(L"{\"input_tokens\":10,\"cache_read_input_tokens\":419000,\"cache_creation_input_tokens\":900,\"output_tokens\":90,\"cache_creation\":{\"ephemeral_1h_input_tokens\":" +
                            std::to_wstring(lifetime == 60 ? 900 : 0) + L",\"ephemeral_5m_input_tokens\":" + std::to_wstring(lifetime == 5 ? 900 : 0) + L"}}"),
                      1'000'000 * Minute);
         return context;
@@ -33,11 +33,11 @@ TEST(Context_CountsTheLastRequest)
     CHECK_EQ(Chat::Tell(context, context.At, Recording::English().Say).Percent, 42);
 
     // Several requests in one reply: only the last holds everything.
-    context.Take(Usage(LR"({"input_tokens":999999,"iterations":[{"input_tokens":5},{"input_tokens":100,"output_tokens":7}]})"), 5);
+    context.Take(Told(LR"({"input_tokens":999999,"iterations":[{"input_tokens":5},{"input_tokens":100,"output_tokens":7}]})"), 5);
     CHECK_EQ(context.Used, 107.0);
     // Nothing written says nothing about how long it lives.
     CHECK_EQ(context.Lifetime, 60);
-    context.Take(Usage(LR"({"input_tokens":0,"output_tokens":0})"), 9);
+    context.Take(Told(LR"({"input_tokens":0,"output_tokens":0})"), 9);
     CHECK_EQ(context.At, 5.0);
     CHECK(Chat::Context::FromJson(context.ToJson()).Used == 107.0);
 }

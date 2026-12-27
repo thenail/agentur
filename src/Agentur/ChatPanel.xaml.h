@@ -169,6 +169,9 @@ namespace winrt::Agentur::implementation
         /// What the agent offers, with its own name for one Agentur does not know.
         std::vector<std::pair<std::wstring, std::wstring>> m_modes;
         std::wstring m_mode;
+        /// The focus is in the message box, or on one of its buttons.
+        bool m_focused{ false };
+        void ShowEdge();
         /// In the order they came, by id.
         std::map<std::wstring, ::Agentur::Core::Chat::Item> m_items;
         std::vector<std::wstring> m_order;

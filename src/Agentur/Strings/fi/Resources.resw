@@ -630,6 +630,9 @@
   <data name="MenuHide" xml:space="preserve">
     <value>Piilota</value>
   </data>
+  <data name="MenuRemoveProject" xml:space="preserve">
+    <value>Poista Agenturista</value>
+  </data>
   <data name="MenuFolder" xml:space="preserve">
     <value>Avaa kansio</value>
   </data>
@@ -652,13 +655,13 @@
     <value>Peruuta</value>
   </data>
   <data name="HideTitle" xml:space="preserve">
-    <value>Piilotetaanko &quot;{0}&quot;?</value>
+    <value>Poistetaanko &quot;{0}&quot; Agenturista?</value>
   </data>
   <data name="HideProjectText" xml:space="preserve">
-    <value>Se piilotetaan vain Agentur-sovelluksessa. Kansiossa ei muutu mikään. Projekti tulee takaisin, kun aloitat siinä keskustelun.</value>
+    <value>Kansio ja kaikki sen sisältö säilyvät ennallaan, samoin keskustelut. Projekti tulee takaisin, kun lisäät sen tai aloitat siinä keskustelun.</value>
   </data>
   <data name="HideYes" xml:space="preserve">
-    <value>Piilota</value>
+    <value>Poista</value>
   </data>
   <data name="NoFolder" xml:space="preserve">
     <value>Kansiota ei enää ole, joten keskustelua voi lukea mutta ei jatkaa.</value>
@@ -818,6 +821,33 @@
   </data>
   <data name="UseMemory" xml:space="preserve">
     <value>Muisti {0}</value>
+  </data>
+  <data name="MeterMemory" xml:space="preserve">
+    <value>Muisti</value>
+  </data>
+  <data name="PlanResets" xml:space="preserve">
+    <value>nollautuu {0}</value>
+  </data>
+  <data name="PlanWeek" xml:space="preserve">
+    <value>Viikkoraja</value>
+  </data>
+  <data name="PlanPremium" xml:space="preserve">
+    <value>Premium-pyynnöt tässä kuussa</value>
+  </data>
+  <data name="PlanChat" xml:space="preserve">
+    <value>Keskustelu tässä kuussa</value>
+  </data>
+  <data name="ShortMonth" xml:space="preserve">
+    <value>1 kk</value>
+  </data>
+  <data name="PlanFiveHours" xml:space="preserve">
+    <value>5 tunnin raja</value>
+  </data>
+  <data name="PlanOf" xml:space="preserve">
+    <value>{0}-tilaus</value>
+  </data>
+  <data name="MeterDisk" xml:space="preserve">
+    <value>Levy</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Muisti</value>
@@ -1488,9 +1518,6 @@
   <data name="TokensCounting" xml:space="preserve">
     <value>Lasketaan vielä: vanhempia keskusteluja luetaan.</value>
   </data>
-  <data name="PageSideBySide" xml:space="preserve">
-    <value>Rinnakkain</value>
-  </data>
   <data name="FeatureLeftOne" xml:space="preserve">
     <value>{0} jäljellä</value>
   </data>
@@ -1547,5 +1574,62 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Päivänvalo</value>
+  </data>
+  <data name="TodoPage" xml:space="preserve">
+    <value>Tehtävälista</value>
+  </data>
+  <data name="TodoLate" xml:space="preserve">
+    <value>Myöhässä</value>
+  </data>
+  <data name="TodoSoon" xml:space="preserve">
+    <value>Seuraavat 14 päivää</value>
+  </data>
+  <data name="TodoDoneLately" xml:space="preserve">
+    <value>Valmiit viimeisten 7 päivän ajalta</value>
+  </data>
+  <data name="TodoYou" xml:space="preserve">
+    <value>Sinä</value>
+  </data>
+  <data name="TodoStart" xml:space="preserve">
+    <value>Aloita tämä</value>
+  </data>
+  <data name="TodoStartAll" xml:space="preserve">
+    <value>Tee kaikki vaiheet</value>
+  </data>
+  <data name="TodoDone" xml:space="preserve">
+    <value>Merkitse valmiiksi</value>
+  </data>
+  <data name="TodoUndo" xml:space="preserve">
+    <value>Ei sittenkään valmis</value>
+  </data>
+  <data name="TodoDelete" xml:space="preserve">
+    <value>Poista</value>
+  </data>
+  <data name="TodoNothing" xml:space="preserve">
+    <value>Ei tehtävää. Agentit lisäävät sen, mitä työn jälkeen on jäljellä, ja sen, millä on päivämäärä.</value>
+  </data>
+  <data name="TodoUnread" xml:space="preserve">
+    <value>Luetteloa ei voi lukea juuri nyt.</value>
+  </data>
+  <data name="TodoPressing" xml:space="preserve">
+    <value>tehtävä nyt: {0}</value>
+  </data>
+  <data name="TodoMessage" xml:space="preserve">
+    <value>Tee tämä tehtävälistaltani ja merkitse se siellä valmiiksi, kun se on tehty (#{0}): {1}</value>
+  </data>
+  <data name="TodoMessageAll" xml:space="preserve">
+    <value>Tee nämä tehtävälistani vaiheet kohteelle &quot;{0}&quot; tässä järjestyksessä:</value>
+  </data>
+  <data name="TodoMessageHow" xml:space="preserve">
+    <value>Lue kunkin vaiheen tiedot luettelosta ja merkitse se valmiiksi ennen seuraavaa. Kun vastaan tulee vaihe, jonka vain minä voin tehdä, pysähdy ja kerro, mitä minun pitää tehdä.</value>
+  </data>
+  <data name="TodoNoList" xml:space="preserve">
+    <value>Ei vielä luetteloa</value>
+  </data>
+  <data name="TodoFill" xml:space="preserve">
+    <value>Anna agentin tehdä luettelo</value>
+  </data>
+  <data name="TodoMessageFill" xml:space="preserve">
+    <value>Käy läpi tämän projektin asiakirjat ja muistiinpanot ja lisää tehtävälistaani se, mitä on vielä tekemättä, ja kaikki, millä on päivämäärä. Jätä pois jo tehdyt asiat ja ne, jotka projekti pitää omina tehtävinään. Älä muuta mitään muuta.</value>
   </data>
 </root>

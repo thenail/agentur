@@ -20,6 +20,10 @@ namespace Agentur::Core::Time
     /// of the week for a week, and then the date.
     std::wstring Ago(double time, double now, Chat::Say const& say, std::wstring const& language);
 
+    /// For what is to come: the clock within a day, the day of the week
+    /// before it within six, "Mon 12:00", and otherwise the date.
+    std::wstring Ahead(double time, double now, std::wstring const& language);
+
     /// For what is grouped by day: "Today", "Yesterday", the day of the week
     /// for a week, and then the date.
     std::wstring Day(double time, double now, Chat::Say const& say, std::wstring const& language);

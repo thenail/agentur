@@ -44,7 +44,7 @@ namespace winrt::Agentur::implementation
     {
         constexpr wchar_t const* PageTexts[]{
             L"PageAllow", L"PageDeny", L"PageDenyWhy", L"PageSend", L"PageBack", L"PageNext", L"PageOther", L"PageApprove",
-            L"PageApproveEdits", L"PageKeep", L"PageKeepWhat", L"PageDecline", L"PageStop", L"PageShowAll", L"PageSideBySide", L"GitOpenFile", L"Close", L"PageNewest", L"PageIn", L"PageOut",
+            L"PageApproveEdits", L"PageKeep", L"PageKeepWhat", L"PageDecline", L"PageStop", L"PageShowAll", L"Close", L"PageNewest", L"PageIn", L"PageOut",
             L"PageStep", L"PageConversation", L"PageOpenLink", L"PageDone", L"PageRequired", L"PageChoose", L"PageRange", L"PageLeast", L"PageMost" };
 
     }
@@ -78,9 +78,14 @@ namespace winrt::Agentur::implementation
         name(CloseButton(), L"CloseChat");
         SuggestionButton().Content(box_value(Strings::Get(L"WorktreeSuggestYes")));
         name(AttachButton(), L"AttachTip");
+        Box().GotFocus([this](auto&&, auto&&) { m_focused = true; ShowEdge(); });
+        Box().LostFocus([this](auto&&, auto&&) { m_focused = false; ShowEdge(); });
         Box().SizeChanged([this](auto&&, SizeChangedEventArgs const& e)
         {
-            ModelText().MaxWidth(std::clamp(e.NewSize().Width - 270.0, 80.0, 240.0));
+            // The mode has only its icon when there is little room.
+            bool wide = e.NewSize().Width >= 600;
+            ModeText().Visibility(wide ? Visibility::Visible : Visibility::Collapsed);
+            ModelText().MaxWidth(std::clamp(e.NewSize().Width - (wide ? 380.0 : 230.0), 80.0, 240.0));
             SuggestList().Width((std::min)(e.NewSize().Width - 2.0, 560.0));
             if (Grew) Grew();
         });
@@ -485,10 +490,12 @@ namespace winrt::Agentur::implementation
         TitleText().Opacity(m_active ? 1 : 0.62);
         // As wide as the page's column, which grows with its text.
         double wide = (m_calm || empty ? 680.0 : 812.0) * ::Agentur::Native::TextScale::Chosen;
+        Above().MaxWidth(wide);
         Waits().MaxWidth(wide);
         Greeting().Visibility(empty ? Visibility::Visible : Visibility::Collapsed);
         Below().Height(GridLength{ empty ? 1.0 : 0.0, GridUnitType::Star });
         Box().MaxWidth(wide);
+        Glow().MaxWidth(wide + 6);
 
         ShowGit();
         auto look = Value::MakeObject();
@@ -750,6 +757,7 @@ namespace winrt::Agentur::implementation
         ModelButton().Visibility(current ? Visibility::Visible : Visibility::Collapsed);
         if (!current) return;
 
+        std::wstring effortName;
         // "Default" says which one it is, if another entry has its name.
         auto text = TextOf(*current, L"name");
         if (model == L"default")
@@ -776,9 +784,11 @@ namespace winrt::Agentur::implementation
                 auto level = each.AsString().value_or(L"");
                 add(nameOf(level), L"effort", level == effort, Link::Type::SetEffort, L"effort", level);
             }
-            if (!effort.empty()) text += L" \x00B7 " + nameOf(effort);
+            if (!effort.empty()) effortName = nameOf(effort);
         }
-        ModelText().Text(text);
+        ModelName().Text(text);
+        ModelEffort().Text(effortName.empty() ? L"" : L"  " + effortName);
+        if (!effortName.empty()) text += L" \x00B7 " + effortName;
         ToolTipService::SetToolTip(ModelButton(), box_value(text));
         Automation::AutomationProperties::SetName(ModelButton(), Strings::Format(L"ModelAndEffort", { text }));
     }
@@ -796,6 +806,15 @@ namespace winrt::Agentur::implementation
             return icon;
         }
 
+        /// The message box's icons have the text's colour, and not colours of their own.
+        FontIcon Plain(wchar_t const* glyph, double size)
+        {
+            FontIcon icon;
+            icon.Glyph(glyph);
+            icon.FontSize(size);
+            return icon;
+        }
+
         constexpr wchar_t AsksNothing[] = L"bypassPermissions";
 
         struct ModeLook
@@ -807,12 +826,12 @@ namespace winrt::Agentur::implementation
         ModeLook LookOf(std::pair<std::wstring, std::wstring> const& mode)
         {
             constexpr struct { wchar_t const *Value, *Name, *Text, *Icon; } known[]{
-                { L"default", L"ModeManual", L"ModeManualText", L"asking" }, { L"acceptEdits", L"ModeEdits", L"ModeEditsText", L"edit" },
-                { L"plan", L"ModePlan", L"ModePlanText", L"plan" }, { L"auto", L"ModeAuto", L"ModeAutoText", L"auto" },
-                { AsksNothing, L"ModeBypass", L"ModeBypassText", L"bypass" } };
+                { L"default", L"ModeManual", L"ModeManualText", L"\xE9CE" }, { L"acceptEdits", L"ModeEdits", L"ModeEditsText", L"\xE70F" },
+                { L"plan", L"ModePlan", L"ModePlanText", L"\xE8FD" }, { L"auto", L"ModeAuto", L"ModeAutoText", L"\xE945" },
+                { AsksNothing, L"ModeBypass", L"ModeBypassText", L"\xE785" } };
             for (auto const& each : known)
                 if (mode.first == each.Value) return { Strings::Get(each.Name), Strings::Get(each.Text), each.Icon };
-            return { mode.second.empty() ? Core::Chat::Humanize(mode.first) : mode.second, {}, L"mode" };
+            return { mode.second.empty() ? Core::Chat::Humanize(mode.first) : mode.second, {}, L"\xE9E9" };
         }
     }
 
@@ -828,8 +847,26 @@ namespace winrt::Agentur::implementation
         ShowMode();
     }
 
+    void ChatPanel::ShowEdge()
+    {
+        // Red when the agent does much without asking, as in Claude Code.
+        bool unasked = ModeButton().Visibility() == Visibility::Visible && (m_mode == L"bypassPermissions" || m_mode == L"auto");
+        auto look = Application::Current().Resources().Lookup(box_value(!m_focused ? L"BoxEdge" : unasked ? L"BoxEdgeUnasked" : L"BoxEdgeWriting")).as<Microsoft::UI::Xaml::Style>();
+        if (Box().Style() != look) Box().Style(look);
+        if (Glow().Style() != look) Glow().Style(look);
+        Glow().Visibility(m_focused ? Visibility::Visible : Visibility::Collapsed);
+        auto put = [&](FrameworkElement const& on, wchar_t const* asked, wchar_t const* not_asked)
+        {
+            auto style = Application::Current().Resources().Lookup(box_value(unasked ? not_asked : asked)).as<Microsoft::UI::Xaml::Style>();
+            if (on && on.Style() != style) on.Style(style);
+        };
+        put(SendFill(), L"SendFill", L"SendFillUnasked");
+        put(SendButton().Content().try_as<FrameworkElement>(), L"SendIcon", L"SendIconUnasked");
+    }
+
     void ChatPanel::ShowMode()
     {
+        ShowEdge();
         ModeList().Items().Clear();
         for (auto const& mode : m_modes)
         {
@@ -843,9 +880,7 @@ namespace winrt::Agentur::implementation
                 column.Width(width);
                 row.ColumnDefinitions().Append(column);
             }
-            auto icon = ::Agentur::Icons::Get(look.Icon);
-            icon.Width(20);
-            icon.Height(20);
+            auto icon = Plain(look.Icon, 18);
             row.Children().Append(icon);
             StackPanel words;
             words.VerticalAlignment(VerticalAlignment::Center);
@@ -868,7 +903,7 @@ namespace winrt::Agentur::implementation
                 Grid::SetColumn(check, 2);
                 row.Children().Append(check);
 
-                ModeIcon().Source(::Agentur::Icons::Get(look.Icon).Source());
+                ModeIcon().Glyph(look.Icon);
                 ModeText().Text(look.Name);
                 ToolTipService::SetToolTip(ModeButton(), box_value(look.Text.empty() ? look.Name : look.Text));
                 Automation::AutomationProperties::SetName(ModeButton(), Strings::Format(L"ModeIs", { look.Name }));
@@ -944,9 +979,8 @@ namespace winrt::Agentur::implementation
         {
             auto percent = std::to_wstring(words.Percent);
             ContextRing().Value(words.Percent);
-            bool much = words.Percent >= 80;
-            if (much) ContextRing().Foreground(Application::Current().Resources().Lookup(box_value(L"SystemFillColorCautionBrush")).as<Media::Brush>());
-            else ContextRing().ClearValue(Control::ForegroundProperty());
+            auto look = Application::Current().Resources().Lookup(box_value(words.Percent >= 80 ? L"RingHigh" : L"Ring")).as<Microsoft::UI::Xaml::Style>();
+            if (ContextRing().Style() != look) ContextRing().Style(look);
             auto name = words.Amount.empty() ? Strings::Get(L"ContextTitle") : Strings::Format(L"ContextUsed", { percent });
             ToolTipService::SetToolTip(ContextButton(), box_value(name));
             Automation::AutomationProperties::SetName(ContextButton(), name);
@@ -965,15 +999,11 @@ namespace winrt::Agentur::implementation
         bool waits = Running() && has && (!m_attached.empty() || !Asking());
         std::wstring name = stops ? L"stop" : waits ? L"later" : L"send";
         if (std::exchange(m_sendIcon, name) != name)
-        {
-            auto icon = ::Agentur::Icons::Get(name);
-            icon.Width(20);
-            icon.Height(20);
-            SendButton().Content(icon);
-        }
+            SendButton().Content(Plain(stops ? L"\xE71A" : waits ? L"\xE823" : L"\xE74A", 16));
+        ShowEdge();
         bool can = !ReadOnly() && (stops || has);
         SendButton().IsEnabled(can);
-        SendButton().Opacity(can ? 1 : 0.35);
+        Send().Opacity(can ? 1 : 0.45);
         auto tip = Strings::Get(stops ? L"StopTip" : waits ? L"QueueTip" : L"SendTip");
         ToolTipService::SetToolTip(SendButton(), box_value(tip));
         Automation::AutomationProperties::SetName(SendButton(), tip);
@@ -1184,9 +1214,7 @@ namespace winrt::Agentur::implementation
             }
             else
             {
-                auto icon = ::Agentur::Icons::Get(L"file");
-                icon.Width(16);
-                icon.Height(16);
+                auto icon = Plain(L"\xE8A5", 16);
                 line.Children().Append(icon);
                 TextBlock name;
                 name.Text(file.Name);
@@ -1438,9 +1466,7 @@ namespace winrt::Agentur::implementation
                 column.Width(width);
                 row.ColumnDefinitions().Append(column);
             }
-            auto icon = ::Agentur::Icons::Get(m_writing.Is == Kind::Command ? L"command" : L"file");
-            icon.Width(16);
-            icon.Height(16);
+            auto icon = Plain(m_writing.Is == Kind::Command ? L"\xE756" : L"\xE8A5", 16);
             row.Children().Append(icon);
             TextBlock first;
             first.Text(name);

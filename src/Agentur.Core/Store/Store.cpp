@@ -13,7 +13,7 @@ namespace Agentur::Core::Store
 
     namespace
     {
-        constexpr int Version = 8;
+        constexpr int Version = 9;
 
         [[noreturn]] void Fail(sqlite3* db, wchar_t const* what)
         {
@@ -193,6 +193,9 @@ namespace Agentur::Core::Store
             if (version < 8) Execute(m_db, R"(
                 CREATE TABLE deleted (conversation TEXT PRIMARY KEY, project INTEGER NOT NULL, session TEXT NOT NULL);
                 PRAGMA user_version = 8;)");
+            if (version < 9) Execute(m_db, R"(
+                CREATE TABLE choices (agent TEXT PRIMARY KEY, models TEXT NOT NULL, modes TEXT NOT NULL);
+                PRAGMA user_version = 9;)");
         });
     }
 
@@ -546,6 +549,23 @@ namespace Agentur::Core::Store
             rooms[model] = s.Real();
         }
         return rooms;
+    }
+
+    void Store::PutChoices(std::wstring const& agent, std::wstring const& models, std::wstring const& modes)
+    {
+        (Statement(m_db, "INSERT OR REPLACE INTO choices (agent, models, modes) VALUES (?, ?, ?)") << agent << models << modes).Run();
+    }
+
+    std::map<std::wstring, std::pair<std::wstring, std::wstring>> Store::Choices()
+    {
+        std::map<std::wstring, std::pair<std::wstring, std::wstring>> choices;
+        Statement s(m_db, "SELECT agent, models, modes FROM choices");
+        while (s.Step())
+        {
+            auto agent = s.Text(), models = s.Text();
+            choices[agent] = { models, s.Text() };
+        }
+        return choices;
     }
 
     void Store::Log(std::wstring const& conversation, double time, std::wstring const& tool, std::wstring const& what, std::wstring const& answer)

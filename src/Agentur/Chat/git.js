@@ -42,7 +42,7 @@ const ask = (file, commit) => post('open', { id: file, commit: commit ?? '' })
 function openWhole(file, commit) {
   whole?.viewer.close()
   const its = { key: keyOf(file.key, commit) }
-  its.viewer = openViewer(file.key, { there: file.state !== 'deleted', closed: () => { if (whole === its) { whole = undefined; post('shut') } } })
+  its.viewer = openViewer(file.key, { closed: () => { if (whole === its) { whole = undefined; post('shut') } } })
   whole = its
   post('whole', { id: file.key, commit: commit ?? '' })
 }
@@ -94,7 +94,7 @@ app.addEventListener('message', ({ data }) => {
     if (data.key !== view.key) {
       whole?.viewer.close()
       files.clear(); commits.clear(); parts.clear()
-      document.scrollingElement.scrollTop = 0
+      main.scrollTop = 0
     }
     view = data
     // What is open may be different now; what is in a commit stays as it is.

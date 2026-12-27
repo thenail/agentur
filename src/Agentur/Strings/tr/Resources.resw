@@ -630,6 +630,9 @@
   <data name="MenuHide" xml:space="preserve">
     <value>Gizle</value>
   </data>
+  <data name="MenuRemoveProject" xml:space="preserve">
+    <value>Agentur&apos;dan kaldır</value>
+  </data>
   <data name="MenuFolder" xml:space="preserve">
     <value>Klasörü aç</value>
   </data>
@@ -652,13 +655,13 @@
     <value>İptal</value>
   </data>
   <data name="HideTitle" xml:space="preserve">
-    <value>&quot;{0}&quot; gizlensin mi?</value>
+    <value>&quot;{0}&quot; Agentur&apos;dan kaldırılsın mı?</value>
   </data>
   <data name="HideProjectText" xml:space="preserve">
-    <value>Yalnızca Agentur içinde gizlenir. Klasörde hiçbir şey değişmez. İçinde bir konuşma başlattığınızda geri gelir.</value>
+    <value>Klasör ve içindeki her şey, konuşmalarla birlikte olduğu gibi kalır. Projeyi eklediğinizde veya içinde bir konuşma başlattığınızda proje geri gelir.</value>
   </data>
   <data name="HideYes" xml:space="preserve">
-    <value>Gizle</value>
+    <value>Kaldır</value>
   </data>
   <data name="NoFolder" xml:space="preserve">
     <value>Klasör artık yok, bu nedenle bu konuşma okunabilir ancak sürdürülemez.</value>
@@ -818,6 +821,33 @@
   </data>
   <data name="UseMemory" xml:space="preserve">
     <value>Bellek {0}</value>
+  </data>
+  <data name="MeterMemory" xml:space="preserve">
+    <value>Bellek</value>
+  </data>
+  <data name="PlanResets" xml:space="preserve">
+    <value>sıfırlanma: {0}</value>
+  </data>
+  <data name="PlanWeek" xml:space="preserve">
+    <value>Haftalık sınır</value>
+  </data>
+  <data name="PlanPremium" xml:space="preserve">
+    <value>Bu ayki premium istekler</value>
+  </data>
+  <data name="PlanChat" xml:space="preserve">
+    <value>Bu ayki sohbet</value>
+  </data>
+  <data name="ShortMonth" xml:space="preserve">
+    <value>1 ay</value>
+  </data>
+  <data name="PlanFiveHours" xml:space="preserve">
+    <value>5 saatlik sınır</value>
+  </data>
+  <data name="PlanOf" xml:space="preserve">
+    <value>{0} planı</value>
+  </data>
+  <data name="MeterDisk" xml:space="preserve">
+    <value>Disk</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Bellek</value>
@@ -1488,9 +1518,6 @@
   <data name="TokensCounting" xml:space="preserve">
     <value>Hâlâ sayılıyor: eski konuşmalar okunuyor.</value>
   </data>
-  <data name="PageSideBySide" xml:space="preserve">
-    <value>Yan yana</value>
-  </data>
   <data name="FeatureLeftOne" xml:space="preserve">
     <value>{0} kaldı</value>
   </data>
@@ -1547,5 +1574,62 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Gün ışığı</value>
+  </data>
+  <data name="TodoPage" xml:space="preserve">
+    <value>Yapılacaklar</value>
+  </data>
+  <data name="TodoLate" xml:space="preserve">
+    <value>Gecikmiş</value>
+  </data>
+  <data name="TodoSoon" xml:space="preserve">
+    <value>Sonraki 14 gün</value>
+  </data>
+  <data name="TodoDoneLately" xml:space="preserve">
+    <value>Son 7 günde bitenler</value>
+  </data>
+  <data name="TodoYou" xml:space="preserve">
+    <value>Siz</value>
+  </data>
+  <data name="TodoStart" xml:space="preserve">
+    <value>Buna başla</value>
+  </data>
+  <data name="TodoStartAll" xml:space="preserve">
+    <value>Tüm adımları yap</value>
+  </data>
+  <data name="TodoDone" xml:space="preserve">
+    <value>Bitti olarak işaretle</value>
+  </data>
+  <data name="TodoUndo" xml:space="preserve">
+    <value>Aslında bitmedi</value>
+  </data>
+  <data name="TodoDelete" xml:space="preserve">
+    <value>Kaldır</value>
+  </data>
+  <data name="TodoNothing" xml:space="preserve">
+    <value>Yapılacak bir şey yok. Aracılar, işlerinden sonra kalanları ve tarihi olanları ekler.</value>
+  </data>
+  <data name="TodoUnread" xml:space="preserve">
+    <value>Liste şu anda okunamıyor.</value>
+  </data>
+  <data name="TodoPressing" xml:space="preserve">
+    <value>zamanı gelen: {0}</value>
+  </data>
+  <data name="TodoMessage" xml:space="preserve">
+    <value>Yapılacaklar listemdeki şu işi yap ve bitince orada bitti olarak işaretle (#{0}): {1}</value>
+  </data>
+  <data name="TodoMessageAll" xml:space="preserve">
+    <value>Yapılacaklar listemdeki &quot;{0}&quot; için şu adımları bu sırayla yap:</value>
+  </data>
+  <data name="TodoMessageHow" xml:space="preserve">
+    <value>Her birinin ayrıntılarını listeden oku ve sonrakine geçmeden bitti olarak işaretle. Yalnızca benim yapabileceğim bir adıma gelince dur ve ne yapmam gerektiğini söyle.</value>
+  </data>
+  <data name="TodoNoList" xml:space="preserve">
+    <value>Henüz liste yok</value>
+  </data>
+  <data name="TodoFill" xml:space="preserve">
+    <value>Listeyi bir ajana hazırlat</value>
+  </data>
+  <data name="TodoMessageFill" xml:space="preserve">
+    <value>Bu projenin belgelerini ve notlarını gözden geçir; yapılması gerekenleri ve tarihi olan her şeyi yapılacaklar listeme ekle. Zaten yapılmış olanları ve projenin kendi görevleri olarak tuttuklarını dışarıda bırak. Başka hiçbir şeyi değiştirme.</value>
   </data>
 </root>

@@ -14,7 +14,7 @@ function chevron(key, label, isOpen, change) {
   return make('button', { 'aria-expanded': String(isOpen), 'aria-label': label, 'data-key': key, onclick: change }, make('span', { 'aria-hidden': 'true' }, '\uE76C'))
 }
 
-const signs = { start: '\uE768', hide: '\uED1A', show: '\uE7B3', delete: '\uE74D' }
+const signs = { start: '\uE768', hide: '\uED1A', show: '\uE7B3', delete: '\uE74D', done: '\uE73E', undo: '\uE7A7' }
 
 /** All lines of a group, also those in features. */
 const rowsOf = (group) => [...group.rows, ...(group.features ?? []).flatMap((f) => f.rows)]
@@ -207,8 +207,8 @@ function draw() {
   const writing = document.activeElement
   if (writing?.type === 'number') return writing.addEventListener('blur', () => setTimeout(draw), { once: true })
   const focused = document.activeElement?.dataset?.key
-  const lines = (view.tabs ? [tabsOf(view.tabs)] : []).concat(tokenLines(), (view.groups ?? []).flatMap(linesOf))
-  if (view.nothing && !view.limits) lines.push(make('div', { class: 'nothing' }, view.nothing))
+  const lines = (view.tabs ? [tabsOf(view.tabs)] : []).concat(tokenLines(),
+    view.nothing && !view.limits ? [make('div', { class: 'nothing' }, view.nothing)] : [], (view.groups ?? []).flatMap(linesOf))
   if (view.note) lines.push(make('div', { class: 'remark' }, view.note))
   main.replaceChildren(...lines)
   if (focused) document.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true })

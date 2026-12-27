@@ -133,16 +133,12 @@ a:hover { text-decoration: underline; }
 .diff td.c > span:empty::before { content: ' '; }
 .diff td.n { color: var(--third); text-align: right; width: 1%; white-space: nowrap; user-select: none; padding: 0 8px 0 12px; font-variant-numeric: tabular-nums; }
 .diff td.k { width: 1%; user-select: none; padding: 0 6px; }
-.diff tr.in, .diff td.in { background: var(--in); } .diff tr.out, .diff td.out { background: var(--out); }
-.diff tr.in > :first-child, .diff td.n.in { box-shadow: inset 3px 0 var(--good); } .diff tr.out > :first-child, .diff td.n.out { box-shadow: inset 3px 0 var(--bad); }
+.diff tr.in { background: var(--in); } .diff tr.out { background: var(--out); }
+.diff tr.in > :first-child { box-shadow: inset 3px 0 var(--good); } .diff tr.out > :first-child { box-shadow: inset 3px 0 var(--bad); }
 .diff tr.in .k { color: var(--good); } .diff tr.out .k { color: var(--bad); }
 .diff mark { color: inherit; border-radius: 2px; background: var(--in-part); }
-.diff :is(tr.out, td.out) mark { background: var(--out-part); }
+.diff tr.out mark { background: var(--out-part); }
 .diff tr.gap td { color: var(--third); padding: 4px 12px; background: var(--subtle); user-select: none; }
-.diff.two { table-layout: fixed; } .diff.two col.n { width: 56px; }
-.diff.two td.c { padding-left: 8px; } .diff.two td:nth-last-child(2) { border-left: 1px solid var(--edge); }
-.diff.two:not(:has(col.n)) td:last-child { border-left: 1px solid var(--edge); }
-.diff td.none { background: repeating-linear-gradient(135deg, transparent 0 5px, var(--subtle) 5px 6px); }
 
 /* A change over the whole page */
 .viewer { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: var(--text); background: var(--ground); overflow: hidden; }
@@ -152,11 +148,8 @@ a:hover { text-decoration: underline; }
 .viewer .added { color: var(--good); } .viewer .removed { color: var(--bad); }
 .viewer .lines { flex: none; display: flex; gap: 8px; }
 .viewer .room { flex: 1; }
-.viewer .button { white-space: nowrap; }
-.viewer .button[hidden] { display: none; }
 .viewer .label { padding: 8px 16px; }
 .viewer .diff + .diff { margin-top: 16px; border-top: 1px solid var(--edge); }
-.viewer .button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .viewer .shut { flex: none; width: 32px; height: 32px; border: 0; border-radius: 4px; color: var(--second); background: none; }
 .viewer .shut:hover { background: var(--subtle); }
 .viewer .code { flex: 1; min-height: 0; overflow: auto; outline: none; padding: 4px 0 16px; font: 13px/20px "Cascadia Mono", Consolas, monospace; }

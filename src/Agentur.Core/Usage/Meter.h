@@ -89,6 +89,9 @@ namespace Agentur::Core::Usage
     /// "pid_123_luid_0x0_0x1_phys_0_eng_3_engtype_3D".
     std::optional<std::pair<unsigned long, std::wstring>> EngineIn(std::wstring_view counter);
 
+    /// The most that any of them is used, from 0 to 100.
+    double Busiest(std::map<std::wstring, double> const& each);
+
     /// Which projects take so much that the left side says so: at two checks
     /// in a row, until two in a row are below.
     class Labels

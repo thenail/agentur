@@ -58,8 +58,12 @@ namespace winrt::Agentur::implementation
         add.Tag(box_value(L"new"));
         // Each project has its own; this is for when they have no room.
         add.Visibility(Visibility::Collapsed);
-        Nav().MenuItems().Append(add);
+        // Below, so that each icon stands where its row does.
+        Nav().FooterMenuItems().InsertAt(0, add);
         m_newItem = add;
+        NavTodoText().Text(Strings::Get(L"TodoPage"));
+        NavTodoIcon().Child(::Agentur::Icons::Get(L"todo"));
+        Automation::AutomationProperties::SetName(NavTodo(), Strings::Get(L"TodoPage"));
         HearDragging();
         NavAdd().Icon(::Agentur::Icons::Get(L"addproject"));
         PermissionLink().Content(box_value(Strings::Get(L"PermissionHistory")));
@@ -80,6 +84,7 @@ namespace winrt::Agentur::implementation
         bool open = Nav().IsPaneOpen();
         bool collapsed = !open || Nav().DisplayMode() != NavigationViewDisplayMode::Expanded;
         SearchArea().Visibility(collapsed ? Visibility::Collapsed : Visibility::Visible);
+        PlaceMeters();
         for (auto const& each : m_panels) each->SetCalm(collapsed);
         PlaceChats();
         std::wstring title;
@@ -198,6 +203,7 @@ namespace winrt::Agentur::implementation
         for (auto const& each : m_forget) each();
         m_forget.clear();
         m_minute.Stop();
+        m_pcRounds.Stop();
         m_typed.Stop();
         m_seen = m_front = false;
         Watch();
@@ -304,6 +310,7 @@ namespace winrt::Agentur::implementation
                     if (focused == m_panels[i].as<DependencyObject>()) in = i;
             for (size_t i = in ? *in + 1 : 0; i < m_panels.size() && m_page == Shown::Chat; ++i)
                 if (m_panels[i].as<UIElement>().Visibility() == Visibility::Visible) return m_panels[i]->FocusComposer();
+            if (m_page == Shown::Todo) return (void)NavTodo().Focus(FocusState::Keyboard);
             auto item = Nav().SelectedItem().try_as<NavigationViewItem>();
             (item ? item : Nav().IsPaneOpen() ? NavAdd() : m_newItem).Focus(FocusState::Keyboard);
         }
@@ -561,6 +568,7 @@ namespace winrt::Agentur::implementation
         hear(m_services->ProjectsChanged, [this] { DrawSoon(); if (m_page == Shown::Use) DrawUse(); });
         hear(m_services->AgentsChanged, [this]
         {
+            ShowPlans();
             if (m_page == Shown::Settings) FillAgents();
         });
         hear(m_services->UsageChanged, [this] { OnUse(); });
@@ -589,15 +597,30 @@ namespace winrt::Agentur::implementation
         {
             m_seen = e.Visible();
             Watch();
+            // Not while nobody can see it.
+            if (m_seen) m_pcRounds.Start();
+            else m_pcRounds.Stop();
+            if (m_seen) Ask(Link::Type::LookAtPlans);
         });
         HearGit();
         HearLists();
         hear(m_services->Found, [this](Value const& message) { ShowFound(message); });
 
         auto queue = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+        MemoryLabel().Text(Strings::Get(L"MeterMemory"));
+        DiskLabel().Text(Strings::Get(L"MeterDisk"));
+        m_pcRounds = queue.CreateTimer();
+        m_pcRounds.Interval(std::chrono::seconds(3));
+        m_pcRounds.Tick([this](auto&&, auto&&) { MeasureAsync(); });
+        m_pcRounds.Start();
+        MeasureAsync();
+        Root().SizeChanged([this](auto&&, auto&&) { PlaceMeters(); });
+        ShowPlans();
+        ReadTodoAsync();
         m_minute = queue.CreateTimer();
         m_minute.Interval(std::chrono::minutes(1));
-        m_minute.Tick([this](auto&&, auto&&) { DrawSoon(); });
+        m_minute.Tick([this](auto&&, auto&&) { DrawSoon(); ShowPlans(); ReadTodoAsync(); if (m_seen) Ask(Link::Type::LookAtPlans); });
+        Ask(Link::Type::LookAtPlans);
         m_minute.Start();
         m_typed = queue.CreateTimer();
         m_typed.Interval(std::chrono::milliseconds(200));
@@ -714,7 +737,7 @@ namespace winrt::Agentur::implementation
         for (auto const& each : m_services->Projects)
             if (auto repository = m_services->Git->Of(each.Folder); repository && repository->Git) files[each.Id] = repository->Now.Total;
         m_model.SetFiles(std::move(files));
-        auto rows = m_model.Rows(compact, ::Agentur::Core::Time::Now(),
+        auto rows = m_model.Rows(::Agentur::Core::Time::Now(),
             [](wchar_t const* key, std::initializer_list<std::wstring_view> values) { return Strings::Format(key, values); }, Strings::Language());
 
         m_rows = rows;
@@ -726,6 +749,7 @@ namespace winrt::Agentur::implementation
         m_newItem.Visibility(compact ? Visibility::Visible : Visibility::Collapsed);
         std::vector<NavigationViewItem> wanted;
         std::set<std::wstring> keys;
+        PlaceTodo(compact);
         for (auto const& row : rows)
         {
             auto key = KeyOf(row);
@@ -750,7 +774,7 @@ namespace winrt::Agentur::implementation
             wanted.push_back(drawn.Item);
         }
         auto items = Nav().MenuItems();
-        for (uint32_t i = items.Size(); i-- > 1;)
+        for (uint32_t i = items.Size(); i-- > 0;)
         {
             std::wstring key(unbox_value_or<hstring>(items.GetAt(i).as<NavigationViewItem>().Tag(), L""));
             if (keys.contains(key)) continue;
@@ -759,10 +783,10 @@ namespace winrt::Agentur::implementation
         }
         for (uint32_t i = 0; i < wanted.size(); ++i)
         {
-            if (i + 1 < items.Size() && items.GetAt(i + 1) == wanted[i]) continue;
+            if (i < items.Size() && items.GetAt(i) == wanted[i]) continue;
             uint32_t now = 0;
             if (items.IndexOf(wanted[i], now)) items.RemoveAt(now);
-            items.InsertAt(i + 1, wanted[i]);
+            items.InsertAt(i, wanted[i]);
         }
         m_syncing = false;
         Select();
@@ -805,35 +829,11 @@ namespace winrt::Agentur::implementation
 
         if (row.Is == RowKind::Conversation)
         {
-            // One line: a dot when there is something to tell, the title, and when.
+            // One line: its sign (below), the title, and when.
             auto title = text(row.Title, nullptr);
             title.VerticalAlignment(VerticalAlignment::Center);
             if (row.Bold || row.State == Ui::Showing::Waiting) title.FontWeight(Windows::UI::Text::FontWeights::SemiBold());
-            wchar_t const* look = row.State == Ui::Showing::Waiting  ? L"DotWaiting"
-                                : row.State == Ui::Showing::Working  ? L"DotWorking"
-                                : row.State == Ui::Showing::Queued   ? L"DotQueued"
-                                : row.State == Ui::Showing::Failed   ? L"DotFailed"
-                                : row.Bold                           ? L"DotUnread"
-                                : row.State == Ui::Showing::Background ? L"DotBackground"
-                                                                       : nullptr;
-            if (look)
-            {
-                Shapes::Ellipse dot;
-                dot.Style(style(look));
-                if (row.State == Ui::Showing::Working) ::Agentur::Icons::Breathe(dot);
-                Grid both;
-                both.ColumnSpacing(8);
-                ColumnDefinition first, rest;
-                first.Width(GridLength{ 0, GridUnitType::Auto });
-                rest.Width(GridLength{ 1, GridUnitType::Star });
-                both.ColumnDefinitions().Append(first);
-                both.ColumnDefinitions().Append(rest);
-                both.Children().Append(dot);
-                Grid::SetColumn(title, 1);
-                both.Children().Append(title);
-                line.Children().Append(both);
-            }
-            else line.Children().Append(title);
+            line.Children().Append(title);
 
             StackPanel end;
             end.Orientation(Orientation::Horizontal);
@@ -901,7 +901,8 @@ namespace winrt::Agentur::implementation
                 StackPanel end;
                 end.Orientation(Orientation::Horizontal);
                 end.Spacing(8);
-                if (row.Waiting) end.Children().Append(text(std::to_wstring(row.Waiting), L"RowSecondCalls"));
+                if (row.Waiting > 1) end.Children().Append(text(std::to_wstring(row.Waiting), L"RowSecondCalls"));
+                if (row.Is == RowKind::Project && !compact && row.Shows != Ui::Sign::None) end.Children().Append(::Agentur::Icons::Of(row.Shows, true));
                 if (!row.Files.empty())
                 {
                     Button files;
@@ -962,24 +963,37 @@ namespace winrt::Agentur::implementation
         item.Content(line);
         line.Opacity(row.Gone ? 0.6 : 1);
 
-        // What is under a project stands further in.
         bool inside = !compact && (row.Is == RowKind::Conversation || row.Is == RowKind::More);
-        item.Margin(Thickness{ inside ? 16.0 : 0.0, 0, 0, 0 });
-        // Icons only where there is no room for the titles.
-        if (row.Is == RowKind::More || (row.Is == RowKind::Conversation && !compact)) item.Icon(nullptr);
-        else if (!drawn.Shows.Id.size() || drawn.Shows.State != row.State || drawn.Compact != compact)
+        // The signs stand under the projects' folders, open or not, so that the
+        // titles are in line and nothing moves when they are left out.
+        if (row.Is == RowKind::More && compact)
         {
-            auto icon = ::Agentur::Icons::Get(row.Is == RowKind::Project        ? L"folder"
-                                              : row.Is == RowKind::MoreProjects ? L"projects"
-                                              : row.State == Ui::Showing::Waiting    ? L"waiting"
-                                              : row.State == Ui::Showing::Working    ? L"working"
-                                              : row.State == Ui::Showing::Queued     ? L"background"
-                                              : row.State == Ui::Showing::Failed     ? L"failed"
-                                              : row.State == Ui::Showing::Background ? L"background"
-                                                                                     : L"chat");
-            if (row.Is == RowKind::Conversation && row.State == Ui::Showing::Working) ::Agentur::Icons::Turn(icon);
-            item.Icon(icon);
+            FontIcon dots;
+            dots.Glyph(L"\xE712");
+            dots.Style(style(L"SecondaryIcon"));
+            item.Icon(dots);
         }
+        else if (!drawn.Shows.Id.size() || drawn.Shows.Shows != row.Shows || drawn.Compact != compact)
+        {
+            // A closed project speaks for its conversations when there is no room beside it.
+            if (row.Is == RowKind::More || row.Is == RowKind::Conversation || (compact && row.Is == RowKind::Project && row.Shows != Ui::Sign::None)) item.Icon(::Agentur::Icons::Of(row.Shows, !compact));
+            else item.Icon(::Agentur::Icons::Get(row.Is == RowKind::Project ? L"folder" : L"projects"));
+        }
+        // Without the names: which project it is.
+        InfoBadge badge{ nullptr };
+        if (compact && row.Is == RowKind::Project && !row.Title.empty())
+        {
+            badge = InfoBadge();
+            badge.Style(style(L"BadgeLetter"));
+            auto letter = row.Title.substr(0, IS_HIGH_SURROGATE(row.Title[0]) ? 2 : 1);
+            CharUpperBuffW(letter.data(), static_cast<DWORD>(letter.size()));
+            FontIconSource sign;
+            sign.FontFamily(Media::FontFamily(L"Segoe UI"));
+            sign.FontWeight(Windows::UI::Text::FontWeights::Bold());
+            sign.Glyph(letter);
+            badge.IconSource(sign);
+        }
+        item.InfoBadge(badge);
         auto spoken = row.Spoken;
         if (row.Is == RowKind::Project) spoken += L", " + Strings::Get(row.Open ? L"SpokenOpen" : L"SpokenClosed");
         Automation::AutomationProperties::SetName(item, spoken);
@@ -987,6 +1001,7 @@ namespace winrt::Agentur::implementation
         drawn.Shows = row;
         drawn.Compact = compact;
         SetTip(KeyOf(row), drawn);
+        if (row.Is == RowKind::MoreProjects || row.Is == RowKind::More) ToolTipService::SetToolTip(item, compact ? box_value(row.Title) : nullptr);
     }
 
     void MainWindow::PointAt(std::wstring const& id, bool on)
@@ -1095,7 +1110,7 @@ namespace winrt::Agentur::implementation
             menu.Items().Append(MenuFlyoutSeparator());
             add(L"MenuUp", [this, id] { SendOrder(m_model.Nudged(id, -1, ::Agentur::Core::Time::Now())); });
             add(L"MenuDown", [this, id] { SendOrder(m_model.Nudged(id, 1, ::Agentur::Core::Time::Now())); });
-            add(L"MenuHide", [this, row] { HideProjectAsync(row.Id, row.Title); });
+            add(L"MenuRemoveProject", [this, row] { HideProjectAsync(row.Id, row.Title); });
         }
         Windows::Foundation::Point at{};
         Primitives::FlyoutShowOptions options;
@@ -1286,6 +1301,7 @@ namespace winrt::Agentur::implementation
     void MainWindow::OpenTitled(std::wstring const& title)
     {
         if (title == L"*settings") return ShowPage(Shown::Settings);
+        if (title == L"*todo") return ShowTodo();
         if (title.starts_with(L"*use"))
         {
             // *use:<title> with the programs of a conversation.
@@ -1582,6 +1598,7 @@ namespace winrt::Agentur::implementation
         auto to = m_before.back();
         if (to.Page == Shown::Settings) return ShowSettings();
         if (to.Page == Shown::Use) return ShowUse();
+        if (to.Page == Shown::Todo) return ShowTodo();
         if (to.Page == Shown::Permissions) return ShowPermissions();
         if (to.Page == Shown::Tokens)
         {
@@ -1624,6 +1641,7 @@ namespace winrt::Agentur::implementation
         auto when = [&](Shown which) { return page == which ? Visibility::Visible : Visibility::Collapsed; };
         ChatsPage().Visibility(when(Shown::Chat));
         SettingsPage().Visibility(when(Shown::Settings));
+        NavTodo().IsChecked(page == Shown::Todo);
         UsePage().Visibility(when(Shown::Use));
         PlaceList();
         Watch();

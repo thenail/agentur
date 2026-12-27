@@ -630,6 +630,9 @@
   <data name="MenuHide" xml:space="preserve">
     <value>隱藏</value>
   </data>
+  <data name="MenuRemoveProject" xml:space="preserve">
+    <value>從 Agentur 中移除</value>
+  </data>
   <data name="MenuFolder" xml:space="preserve">
     <value>開啟資料夾</value>
   </data>
@@ -652,13 +655,13 @@
     <value>取消</value>
   </data>
   <data name="HideTitle" xml:space="preserve">
-    <value>要隱藏「{0}」嗎？</value>
+    <value>要從 Agentur 中移除「{0}」嗎？</value>
   </data>
   <data name="HideProjectText" xml:space="preserve">
-    <value>只會在 Agentur 中隱藏。資料夾中的內容不會變更。在此專案中開始對話後，就會重新顯示。</value>
+    <value>資料夾及其中的所有內容維持不變，對話也會保留。新增此專案或在其中開始對話後，就會重新顯示。</value>
   </data>
   <data name="HideYes" xml:space="preserve">
-    <value>隱藏</value>
+    <value>移除</value>
   </data>
   <data name="NoFolder" xml:space="preserve">
     <value>資料夾已不存在，因此只能閱讀此對話，無法繼續。</value>
@@ -818,6 +821,33 @@
   </data>
   <data name="UseMemory" xml:space="preserve">
     <value>記憶體 {0}</value>
+  </data>
+  <data name="MeterMemory" xml:space="preserve">
+    <value>記憶體</value>
+  </data>
+  <data name="PlanResets" xml:space="preserve">
+    <value>重設時間：{0}</value>
+  </data>
+  <data name="PlanWeek" xml:space="preserve">
+    <value>每週上限</value>
+  </data>
+  <data name="PlanPremium" xml:space="preserve">
+    <value>本月進階要求</value>
+  </data>
+  <data name="PlanChat" xml:space="preserve">
+    <value>本月聊天</value>
+  </data>
+  <data name="ShortMonth" xml:space="preserve">
+    <value>1個月</value>
+  </data>
+  <data name="PlanFiveHours" xml:space="preserve">
+    <value>5 小時上限</value>
+  </data>
+  <data name="PlanOf" xml:space="preserve">
+    <value>{0} 方案</value>
+  </data>
+  <data name="MeterDisk" xml:space="preserve">
+    <value>磁碟</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>記憶體</value>
@@ -1488,9 +1518,6 @@
   <data name="TokensCounting" xml:space="preserve">
     <value>仍在統計：正在讀取較早的對話。</value>
   </data>
-  <data name="PageSideBySide" xml:space="preserve">
-    <value>並排</value>
-  </data>
   <data name="FeatureLeftOne" xml:space="preserve">
     <value>剩餘 {0} 項</value>
   </data>
@@ -1547,5 +1574,62 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>日光</value>
+  </data>
+  <data name="TodoPage" xml:space="preserve">
+    <value>待辦</value>
+  </data>
+  <data name="TodoLate" xml:space="preserve">
+    <value>已逾期</value>
+  </data>
+  <data name="TodoSoon" xml:space="preserve">
+    <value>未來 14 天</value>
+  </data>
+  <data name="TodoDoneLately" xml:space="preserve">
+    <value>過去 7 天內完成</value>
+  </data>
+  <data name="TodoYou" xml:space="preserve">
+    <value>你</value>
+  </data>
+  <data name="TodoStart" xml:space="preserve">
+    <value>開始處理</value>
+  </data>
+  <data name="TodoStartAll" xml:space="preserve">
+    <value>執行所有步驟</value>
+  </data>
+  <data name="TodoDone" xml:space="preserve">
+    <value>標記為已完成</value>
+  </data>
+  <data name="TodoUndo" xml:space="preserve">
+    <value>還原為未完成</value>
+  </data>
+  <data name="TodoDelete" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="TodoNothing" xml:space="preserve">
+    <value>沒有待辦事項。代理程式會加入其工作後剩下的事項和有日期的事項。</value>
+  </data>
+  <data name="TodoUnread" xml:space="preserve">
+    <value>目前無法讀取清單。</value>
+  </data>
+  <data name="TodoPressing" xml:space="preserve">
+    <value>到期：{0}</value>
+  </data>
+  <data name="TodoMessage" xml:space="preserve">
+    <value>完成我待辦清單中的這一項，完成後在清單中標記為已完成 (#{0})：{1}</value>
+  </data>
+  <data name="TodoMessageAll" xml:space="preserve">
+    <value>按以下順序完成我待辦清單中「{0}」的步驟：</value>
+  </data>
+  <data name="TodoMessageHow" xml:space="preserve">
+    <value>在清單中閱讀每一步的詳細資訊，並在進行下一步之前將其標記為已完成。遇到只有我能做的步驟時，請停下來告訴我該做什麼。</value>
+  </data>
+  <data name="TodoNoList" xml:space="preserve">
+    <value>尚無清單</value>
+  </data>
+  <data name="TodoFill" xml:space="preserve">
+    <value>讓代理程式建立清單</value>
+  </data>
+  <data name="TodoMessageFill" xml:space="preserve">
+    <value>請查看此專案的文件和筆記，將尚未完成的事項以及所有有日期的事項新增到我的待辦清單中。略去已完成的事項，以及專案本身作為工作管理的事項。不要變更其他任何內容。</value>
   </data>
 </root>

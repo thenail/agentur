@@ -29,6 +29,13 @@
             </Button>
         </Grid>
 
+        <!-- All that the models have written in the conversation. Never together with the heading -->
+        <Grid x:Name="Above" Margin="24,0,24,0" MaxWidth="812">
+            <Button x:Name="TokensButton" HorizontalAlignment="Right" Style="{StaticResource SubtleButton}" Width="Auto" MinWidth="28" Height="Auto" MinHeight="28" Padding="8,0,8,0" Click="OnTokens" Visibility="Collapsed">
+                <TextBlock x:Name="TokensText" Style="{StaticResource SecondaryCaption}" />
+            </Button>
+        </Grid>
+
         <InfoBar x:Name="Problem" Grid.Row="1" Severity="Warning" IsClosable="False" Margin="24,8,24,8" />
 
         <WebView2 x:Name="Page" Grid.Row="2" />
@@ -50,9 +57,11 @@
             <TextBlock x:Name="WaitsText" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" Margin="4,0,4,0" />
         </StackPanel>
 
-        <Border x:Name="Box" Grid.Row="4" Margin="24,0,24,12" MaxWidth="812" CornerRadius="16" BorderThickness="1"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
+        <!-- A soft edge round the box while it is written in: 3 more on each side -->
+        <Border x:Name="Glow" Grid.Row="4" Margin="21,-3,21,9" MaxWidth="818" CornerRadius="11" BorderThickness="3" Opacity="0.12"
+                Visibility="Collapsed" IsHitTestVisible="False" Style="{StaticResource BoxEdge}" />
+        <Border x:Name="Box" Grid.Row="4" Margin="24,0,24,12" MaxWidth="812" CornerRadius="8" BorderThickness="1"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Style="{StaticResource BoxEdge}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -62,8 +71,8 @@
                 <ScrollViewer x:Name="AttachedArea" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled" Visibility="Collapsed">
                     <StackPanel x:Name="Attached" Orientation="Horizontal" Spacing="8" Padding="12,12,12,2" />
                 </ScrollViewer>
-                <TextBox x:Name="Composer" Grid.Row="1" x:Uid="ComposerBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="220" MinHeight="44"
-                         BorderThickness="0" Padding="14,13,14,6" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                <TextBox x:Name="Composer" Grid.Row="1" x:Uid="ComposerBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="220" MinHeight="0"
+                         BorderThickness="0" Padding="12,8,12,8" ScrollViewer.VerticalScrollBarVisibility="Auto"
                          TextChanged="OnTextChanged" SelectionChanged="OnCaretMoved" LostFocus="OnComposerLeft" PreviewKeyDown="OnComposerKey">
                     <TextBox.Resources>
                         <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
@@ -73,7 +82,7 @@
                         <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
                     </TextBox.Resources>
                 </TextBox>
-                <Grid Grid.Row="2" Padding="8,0,8,8" ColumnSpacing="4">
+                <Grid Grid.Row="2" Padding="6,4,4,4" ColumnSpacing="4" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -83,33 +92,65 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Button x:Name="AttachButton" Width="32" Height="32" Padding="0" Background="Transparent" BorderBrush="Transparent" Click="OnAttach">
-                        <ImageIcon Width="18" Height="18">
-                            <ImageIcon.Source>
-                                <SvgImageSource UriSource="ms-appx:///Chat/icons/attach.svg" RasterizePixelWidth="60" RasterizePixelHeight="60" />
-                            </ImageIcon.Source>
-                        </ImageIcon>
+                    <Button x:Name="AttachButton" Width="28" Height="28" Padding="0" Background="Transparent" BorderBrush="Transparent" Click="OnAttach">
+                        <FontIcon Glyph="&#xE710;" FontSize="16" />
                     </Button>
                     <!-- Only until the first message: a conversation stays where it is -->
                     <StackPanel x:Name="StartButtons" Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                        <DropDownButton x:Name="AgentButton" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed">
+                        <DropDownButton x:Name="AgentButton" MinHeight="28" Padding="8,0,8,0" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed">
                             <DropDownButton.Flyout>
                                 <MenuFlyout x:Name="AgentMenu" Placement="Top" />
                             </DropDownButton.Flyout>
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ImageIcon Width="16" Height="16">
-                                    <ImageIcon.Source>
-                                        <SvgImageSource UriSource="ms-appx:///Chat/icons/agent.svg" RasterizePixelWidth="60" RasterizePixelHeight="60" />
-                                    </ImageIcon.Source>
-                                </ImageIcon>
-                                <TextBlock x:Name="AgentText" />
+                                <FontIcon Glyph="&#xE99A;" FontSize="16" />
+                                <TextBlock x:Name="AgentText" Style="{StaticResource ChoiceText}" />
                             </StackPanel>
                         </DropDownButton>
                     </StackPanel>
+                    <!-- Minutes until the service forgets the conversation; faded when it has -->
+                    <StackPanel x:Name="CacheLeft" Grid.Column="2" Orientation="Horizontal" Spacing="6" Padding="8,0,8,0" Background="Transparent" Visibility="Collapsed">
+                        <FontIcon x:Name="CacheIcon" Glyph="&#xE823;" FontSize="16" Style="{StaticResource SecondaryIcon}" />
+                        <TextBlock x:Name="CacheMinutes" Style="{StaticResource SecondaryCaption}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Button x:Name="ModelButton" Grid.Column="3" MinHeight="24" Padding="10,0,10,1" Margin="4,0,0,0" CornerRadius="12"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}" BorderBrush="Transparent">
+                        <Button.Flyout>
+                            <MenuFlyout x:Name="ModelMenu" Placement="Top" />
+                        </Button.Flyout>
+                        <TextBlock x:Name="ModelText" Style="{StaticResource ChoiceText}" TextTrimming="CharacterEllipsis"><Run x:Name="ModelName" /><Run x:Name="ModelEffort" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></TextBlock>
+                    </Button>
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                        <!-- How much of the model's context the conversation takes up -->
+                        <Button x:Name="ContextButton" Width="28" Height="28" Padding="0" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed">
+                            <Button.Flyout>
+                                <Flyout Placement="Top">
+                                    <Grid Width="280" RowSpacing="4" ColumnSpacing="12">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Uid="ContextHeading" Style="{StaticResource StrongText}" />
+                                        <TextBlock x:Name="ContextPercent" Grid.Column="1" />
+                                        <TextBlock x:Name="ContextAmount" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource SecondaryText}" />
+                                        <TextBlock x:Name="ContextUntilText" x:Uid="ContextUntilText" Grid.Row="2" Margin="0,8,0,0" />
+                                        <TextBlock x:Name="ContextUntil" Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" />
+                                        <TextBlock x:Uid="ContextFullText" Grid.Row="3" Grid.ColumnSpan="2" TextWrapping="Wrap" Style="{StaticResource SecondaryCaption}" />
+                                    </Grid>
+                                </Flyout>
+                            </Button.Flyout>
+                            <ProgressRing x:Name="ContextRing" Style="{StaticResource Ring}" />
+                        </Button>
+                    </StackPanel>
                     <!-- What the agent asks about -->
-                    <DropDownButton x:Name="ModeButton" Grid.Column="2" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed">
-                        <DropDownButton.Flyout>
-                            <Flyout x:Name="ModeMenu" Placement="TopEdgeAlignedLeft">
+                    <Button x:Name="ModeButton" Grid.Column="5" Padding="8,0,8,0" MinHeight="28" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed">
+                        <Button.Flyout>
+                            <Flyout x:Name="ModeMenu" Placement="TopEdgeAlignedRight">
                                 <Flyout.FlyoutPresenterStyle>
                                     <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
                                         <Setter Property="Padding" Value="0,8,0,4" />
@@ -135,66 +176,21 @@
                                     </ListView>
                                 </StackPanel>
                             </Flyout>
-                        </DropDownButton.Flyout>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ImageIcon x:Name="ModeIcon" Width="16" Height="16" />
-                            <TextBlock x:Name="ModeText" />
-                        </StackPanel>
-                    </DropDownButton>
-                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
-                        <!-- All that the models have written in the conversation -->
-                        <Button x:Name="TokensButton" Style="{StaticResource SubtleButton}" Width="Auto" MinWidth="32" Height="Auto" MinHeight="32" Padding="8,0,8,0" Click="OnTokens" Visibility="Collapsed">
-                            <TextBlock x:Name="TokensText" Style="{StaticResource SecondaryCaption}" />
-                        </Button>
-                        <!-- Minutes until the service forgets the conversation; faded when it has -->
-                        <StackPanel x:Name="CacheLeft" Orientation="Horizontal" Spacing="6" Padding="8,0,8,0" Background="Transparent" Visibility="Collapsed">
-                            <ImageIcon x:Name="CacheIcon" Width="16" Height="16">
-                                <ImageIcon.Source>
-                                    <SvgImageSource UriSource="ms-appx:///Chat/icons/background.svg" RasterizePixelWidth="60" RasterizePixelHeight="60" />
-                                </ImageIcon.Source>
-                            </ImageIcon>
-                            <TextBlock x:Name="CacheMinutes" Style="{StaticResource SecondaryCaption}" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </StackPanel>
-                    <DropDownButton x:Name="ModelButton" Grid.Column="4" Background="Transparent" BorderBrush="Transparent">
-                        <DropDownButton.Flyout>
-                            <MenuFlyout x:Name="ModelMenu" Placement="Top" />
-                        </DropDownButton.Flyout>
-                        <TextBlock x:Name="ModelText" TextTrimming="CharacterEllipsis" />
-                    </DropDownButton>
-                    <!-- How much of the model's context the conversation takes up -->
-                    <Button x:Name="ContextButton" Grid.Column="5" Width="32" Height="32" Padding="0" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed">
-                        <Button.Flyout>
-                            <Flyout Placement="Top">
-                                <Grid Width="280" RowSpacing="4" ColumnSpacing="12">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock x:Uid="ContextHeading" Style="{StaticResource StrongText}" />
-                                    <TextBlock x:Name="ContextPercent" Grid.Column="1" />
-                                    <TextBlock x:Name="ContextAmount" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource SecondaryText}" />
-                                    <TextBlock x:Name="ContextUntilText" x:Uid="ContextUntilText" Grid.Row="2" Margin="0,8,0,0" />
-                                    <TextBlock x:Name="ContextUntil" Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" />
-                                    <TextBlock x:Uid="ContextFullText" Grid.Row="3" Grid.ColumnSpan="2" TextWrapping="Wrap" Style="{StaticResource SecondaryCaption}" />
-                                </Grid>
-                            </Flyout>
                         </Button.Flyout>
-                        <ProgressRing x:Name="ContextRing" IsIndeterminate="False" Width="16" Height="16" MinWidth="16" MinHeight="16"
-                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" Background="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon x:Name="ModeIcon" FontSize="16" />
+                            <TextBlock x:Name="ModeText" Style="{StaticResource ChoiceText}" />
+                        </StackPanel>
                     </Button>
-                    <Button x:Name="SendButton" Grid.Column="6" Width="36" Height="32" Padding="0" Background="Transparent" BorderBrush="Transparent" Click="OnSend">
-                        <Button.Resources>
-                            <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
-                            <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
-                        </Button.Resources>
-                    </Button>
+                    <Grid x:Name="Send" Grid.Column="6">
+                        <Border x:Name="SendFill" CornerRadius="4" Style="{StaticResource SendFill}" />
+                        <Button x:Name="SendButton" Width="28" Height="28" Padding="0" Background="Transparent" BorderBrush="Transparent" Click="OnSend">
+                            <Button.Resources>
+                                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                            </Button.Resources>
+                        </Button>
+                    </Grid>
                 </Grid>
             </Grid>
         </Border>

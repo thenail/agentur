@@ -12,6 +12,7 @@
 #include "Strings.h"
 #include "Times.h"
 #include "Trace.h"
+#include "Todo/TodoServer.h"
 
 namespace Agentur
 {
@@ -135,6 +136,23 @@ namespace Agentur
         {
             m_projects = m_store->Projects();
             m_rooms = m_store->Rooms();
+            for (auto const& agent : Agents::All())
+            {
+                auto modes = Value::MakeArray();
+                for (auto const& mode : agent.Modes)
+                {
+                    auto entry = Value::MakeObject();
+                    entry.Set(L"value", mode);
+                    entry.Set(L"name", L"");
+                    modes.Append(entry);
+                }
+                if (!agent.Modes.empty()) m_modes[agent.Id] = modes;
+            }
+            for (auto const& [agent, lists] : m_store->Choices())
+            {
+                if (auto models = Core::Json::Parse(lists.first)) m_models[agent] = std::move(*models);
+                if (auto modes = Core::Json::Parse(lists.second)) m_modes[agent] = std::move(*modes);
+            }
             m_totals = m_store->Totals();
             m_copies = m_store->Worktrees();
             for (auto& record : m_store->Conversations())
@@ -394,6 +412,24 @@ namespace Agentur
         // A copy has no id of its own before it has begun.
         bool fork = session.Id().empty() && !conversation.Is.History.empty();
         auto launch = conversation.Who().Start(session, fork ? Stem(conversation.Is.History) : L"");
+        // Of the project, also when it works in a copy of it.
+        auto project = conversation.Is.Folder;
+        for (auto const& each : m_projects)
+            if (each.Id == conversation.Is.Project) project = each.Folder;
+        auto self = Native::Shell::ExecutablePath();
+        auto todo = self.substr(0, self.find_last_of(L'\\') + 1) + L"agentur-todo.exe";
+        if (auto with = conversation.Who().WithTodo; with && GetFileAttributesW(todo.c_str()) != INVALID_FILE_ATTRIBUTES)
+        {
+            for (auto& each : with(Core::Todo::ServerSettings(todo, project))) launch.Arguments.push_back(std::move(each));
+            auto rules = Core::AppSettings::DefaultDirectory() + L"\\agent-rules";
+            if (auto const& name = conversation.Who().RulesVariable; !name.empty() && Core::Todo::WriteRules(rules))
+            {
+                // Beside the user's own.
+                std::wstring own(32767, L'\0');
+                own.resize(GetEnvironmentVariableW(name.c_str(), own.data(), static_cast<DWORD>(own.size())));
+                launch.Environment.emplace_back(name, own.empty() ? rules : own + L"," + rules);
+            }
+        }
         if (m_recording.empty()) options.Arguments = std::move(launch.Arguments);
         else options.Arguments = { m_recording };
         options.Folder = conversation.Is.Folder;
@@ -455,6 +491,7 @@ namespace Agentur
         auto conversation = Find(id);
         if (!conversation || conversation->Generation != generation) return;
         conversation->With->Receive(line);
+        if (auto limits = conversation->With->TakeLimits(); !limits.empty()) OnLimits(conversation->Is.Agent, limits);
         conversation->LastUsed = GetTickCount64();
         Later();
     }
@@ -611,6 +648,12 @@ namespace Agentur
         if (type == LookAtAgents)
         {
             for (auto const& agent : Agents::All()) FindTool(agent.Id);
+            return true;
+        }
+        if (type == Link::Type::LookAtPlans)
+        {
+            m_plansWanted = true;
+            this->LookAtPlans();
             return true;
         }
         if (type == SetUpAgent)
@@ -884,8 +927,8 @@ namespace Agentur
         status.Set(L"unread", is.Unread);
         status.Set(L"failed", is.Failed);
         status.Set(L"elsewhere", conversation.Elsewhere);
-        status.Set(L"elsewhereWorks", conversation.Elsewhere && conversation.Shown && conversation.Reader && conversation.Reader->SeemsAtWork());
-        status.Set(L"since", session && session->Working() ? conversation.Since1970 : conversation.Elsewhere && conversation.Shown && conversation.Reader ? conversation.Reader->AtWorkSince() : 0.0);
+        status.Set(L"elsewhereWorks", conversation.Elsewhere && conversation.Reader && conversation.Reader->SeemsAtWork());
+        status.Set(L"since", session && session->Working() ? conversation.Since1970 : conversation.Elsewhere && conversation.Reader ? conversation.Reader->AtWorkSince() : 0.0);
         status.Set(L"writing", session && session->Working() ? std::floor(session->Writing()) : 0.0);
         if (auto total = m_totals.find(is.Id); total != m_totals.end())
         {
@@ -973,8 +1016,14 @@ namespace Agentur
         auto status = Status(conversation);
         if (conversation.With && !conversation.With->Models().empty())
         {
-            m_models[conversation.Is.Agent] = *status.Find(L"models");
-            m_modes[conversation.Is.Agent] = *status.Find(L"modes");
+            auto const& agent = conversation.Is.Agent;
+            auto models = Core::Json::WriteCompact(*status.Find(L"models")), modes = Core::Json::WriteCompact(*status.Find(L"modes"));
+            if (models != Core::Json::WriteCompact(m_models[agent]) || modes != Core::Json::WriteCompact(m_modes[agent]))
+            {
+                m_models[agent] = *status.Find(L"models");
+                m_modes[agent] = *status.Find(L"modes");
+                Safely([&] { m_store->PutChoices(agent, models, modes); });
+            }
         }
         auto text = Core::Json::ToUtf8(Core::Json::WriteCompact(status));
         if (!show && text == conversation.Told) return;
@@ -1411,6 +1460,21 @@ namespace Agentur
         if (conversation.Elsewhere) Tell(conversation);
     }
 
+    void Conversations::Peek(Conversation& conversation)
+    {
+        auto const& is = conversation.Is;
+        if (conversation.Reader || is.Ran) return Follow(conversation);
+        if (is.File.empty() || conversation.Process || conversation.Peeked == conversation.Asked) return;
+        conversation.Peeked = conversation.Asked;
+        ReadPage(conversation, [file = is.File] { return Transcript::Before(file, Transcript::SizeOf(file), 1); }, [this](Conversation& conversation, Transcript::Page& page)
+        {
+            if (conversation.Reader || conversation.Is.Ran || conversation.Process) return;
+            conversation.Followed = page.To;
+            conversation.Reader = std::move(page.Session);
+            Tell(conversation);
+        });
+    }
+
     void Conversations::OnLooked(Library::Seen const& seen)
     {
         std::vector<Conversation*> changed;
@@ -1436,6 +1500,7 @@ namespace Agentur
                         is.Project = ProjectFor(is.Folder, projects);
                         is.Created = file.About->Time;
                         conversation->Elsewhere = m_running.contains(session);
+                        if (conversation->Elsewhere) m_rounds.Start();
                     }
                     auto& is = conversation->Is;
                     bool first = std::exchange(is.File, file.Path) != file.Path;
@@ -1646,6 +1711,7 @@ namespace Agentur
                 conversation->With.reset();
             }
             bool was = std::exchange(conversation->Elsewhere, elsewhere && !conversation->Process);
+            if (conversation->Elsewhere) m_rounds.Start();
             if (conversation->Elsewhere && !was && !conversation->Who().HasFiles)
             {
                 // From now on there may be something that is not here.
@@ -1882,6 +1948,11 @@ namespace Agentur
                 anything = true;
                 Follow(*conversation);
                 LookInto(*conversation);
+            }
+            else if (conversation->Elsewhere && conversation->Who().HasFiles)
+            {
+                anything = true;
+                Peek(*conversation);
             }
             KeepItems(*conversation, false);
             if (!conversation->Process)

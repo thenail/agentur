@@ -53,9 +53,23 @@ namespace Agentur::Core::Ui
         if (state == L"waiting") return Showing::Waiting;
         if (state == L"working") return Showing::Working;
         if (state == L"queued") return Showing::Queued;
+        if (IsSet(conversation, L"elsewhereWorks")) return Showing::Working;
         if (IsSet(conversation, L"failed")) return Showing::Failed;
         if (state == L"background") return Showing::Background;
         return Showing::Idle;
+    }
+
+    static Sign SignOf(Value const& conversation)
+    {
+        switch (MainModel::StateOf(conversation))
+        {
+        case Showing::Waiting: return Sign::Waiting;
+        case Showing::Working: return Sign::Working;
+        case Showing::Queued: return Sign::Queued;
+        case Showing::Failed: return Sign::Failed;
+        case Showing::Background: return IsSet(conversation, L"unread") ? Sign::Unread : Sign::Background;
+        default: return IsSet(conversation, L"unread") ? Sign::Unread : Sign::None;
+        }
     }
 
     std::vector<MainModel::Sorted> MainModel::Sort(double now) const
@@ -97,7 +111,7 @@ namespace Agentur::Core::Ui
         return all;
     }
 
-    std::vector<Row> MainModel::Rows(bool compact, double now, Chat::Say const& say, std::wstring const& language) const
+    std::vector<Row> MainModel::Rows(double now, Chat::Say const& say, std::wstring const& language) const
     {
         std::vector<Row> rows;
         auto make = [&](Value const& each, long long under, bool several)
@@ -109,6 +123,7 @@ namespace Agentur::Core::Ui
             row.State = StateOf(each);
             row.Pinned = IsSet(each, L"pinned");
             row.Bold = IsSet(each, L"unread") && row.State != Showing::Working && row.State != Showing::Waiting && row.State != Showing::Queued;
+            row.Shows = SignOf(each);
             auto doing = TextOf(each, L"doing");
             switch (row.State)
             {
@@ -125,22 +140,13 @@ namespace Agentur::Core::Ui
             if (!TextOf(each, L"worktree").empty()) row.Labels.push_back(say(L"WorktreeLabel", {}));
             if (!TextOf(each, L"phone").empty()) row.Labels.push_back(say(L"PhoneLabel", {}));
             row.When = Time::Short(Number(each, L"used"), now, say);
-            row.Tip = row.Title + L"\n" + (row.Bold ? say(L"UnreadAnswer", {}) + L" \x00B7 " : L"") + row.Second + L"\n" + TextOf(each, L"folder");
+            row.Tip = row.Title + L"\n" + (row.Bold ? say(L"UnreadAnswer", {}) + L" \x00B7 " : L"") + row.Second;
             row.Spoken = row.Title + L", " + (row.Bold ? say(L"SpokenUnread", {}) + L", " : L"") + row.Second;
             for (auto const& label : row.Labels) row.Spoken += L", " + label;
             return row;
         };
 
         auto sorted = Sort(now);
-        if (compact)
-        {
-            for (auto state : { Showing::Waiting, Showing::Working, Showing::Queued })
-                for (auto const& project : sorted)
-                    for (auto each : project.Conversations)
-                        if (StateOf(*each) == state) rows.push_back(make(*each, 0, false));
-            return rows;
-        }
-
         bool old = false;
         for (int pass = 0; pass < 2; ++pass)
         {
@@ -178,6 +184,17 @@ namespace Agentur::Core::Ui
                 {
                     row.Files = say(files->second == 1 ? L"FilesOne" : L"FilesMany", { std::to_wstring(files->second) });
                     row.Spoken += L", " + say(files->second == 1 ? L"ChangedOne" : L"ChangedMany", { std::to_wstring(files->second) });
+                }
+                if (!row.Open)
+                {
+                    for (auto each : project.Conversations) row.Shows = (std::min)(row.Shows, SignOf(*each));
+                    // How many need the user is said below.
+                    if (auto word = row.Shows == Sign::Working      ? L"StateWorking"
+                                    : row.Shows == Sign::Queued     ? L"StateQueued"
+                                    : row.Shows == Sign::Failed     ? L"StateFailed"
+                                    : row.Shows == Sign::Unread     ? L"SpokenUnread"
+                                    : row.Shows == Sign::Background ? L"StateBackground"
+                                                                    : nullptr) row.Spoken += L", " + say(word, {});
                 }
                 if (row.Waiting) row.Spoken += L", " + say(row.Waiting == 1 ? L"NeedOne" : L"NeedMany", { std::to_wstring(row.Waiting) });
                 rows.push_back(row);

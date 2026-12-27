@@ -630,6 +630,9 @@
   <data name="MenuHide" xml:space="preserve">
     <value>非表示にする</value>
   </data>
+  <data name="MenuRemoveProject" xml:space="preserve">
+    <value>Agentur から削除</value>
+  </data>
   <data name="MenuFolder" xml:space="preserve">
     <value>フォルダーを開く</value>
   </data>
@@ -652,13 +655,13 @@
     <value>キャンセル</value>
   </data>
   <data name="HideTitle" xml:space="preserve">
-    <value>「{0}」を非表示にしますか?</value>
+    <value>「{0}」を Agentur から削除しますか?</value>
   </data>
   <data name="HideProjectText" xml:space="preserve">
-    <value>非表示になるのは Agentur の中だけです。フォルダーの内容は変更されません。このプロジェクトで会話を始めると、再び表示されます。</value>
+    <value>フォルダーとその内容、会話はすべてそのまま残ります。プロジェクトを追加するか、その中で会話を始めると、再び表示されます。</value>
   </data>
   <data name="HideYes" xml:space="preserve">
-    <value>非表示にする</value>
+    <value>削除</value>
   </data>
   <data name="NoFolder" xml:space="preserve">
     <value>フォルダーがもう存在しないため、この会話は閲覧のみ可能です。続行はできません。</value>
@@ -818,6 +821,33 @@
   </data>
   <data name="UseMemory" xml:space="preserve">
     <value>メモリ {0}</value>
+  </data>
+  <data name="MeterMemory" xml:space="preserve">
+    <value>メモリ</value>
+  </data>
+  <data name="PlanResets" xml:space="preserve">
+    <value>リセット: {0}</value>
+  </data>
+  <data name="PlanWeek" xml:space="preserve">
+    <value>週の上限</value>
+  </data>
+  <data name="PlanPremium" xml:space="preserve">
+    <value>今月のプレミアム リクエスト</value>
+  </data>
+  <data name="PlanChat" xml:space="preserve">
+    <value>今月のチャット</value>
+  </data>
+  <data name="ShortMonth" xml:space="preserve">
+    <value>1か月</value>
+  </data>
+  <data name="PlanFiveHours" xml:space="preserve">
+    <value>5 時間の上限</value>
+  </data>
+  <data name="PlanOf" xml:space="preserve">
+    <value>{0} プラン</value>
+  </data>
+  <data name="MeterDisk" xml:space="preserve">
+    <value>ディスク</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>メモリ</value>
@@ -1488,9 +1518,6 @@
   <data name="TokensCounting" xml:space="preserve">
     <value>集計中です。以前の会話を読み込んでいます。</value>
   </data>
-  <data name="PageSideBySide" xml:space="preserve">
-    <value>左右に並べる</value>
-  </data>
   <data name="FeatureLeftOne" xml:space="preserve">
     <value>残り {0} 件</value>
   </data>
@@ -1547,5 +1574,62 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>デイライト</value>
+  </data>
+  <data name="TodoPage" xml:space="preserve">
+    <value>やること</value>
+  </data>
+  <data name="TodoLate" xml:space="preserve">
+    <value>期限切れ</value>
+  </data>
+  <data name="TodoSoon" xml:space="preserve">
+    <value>今後 14 日間</value>
+  </data>
+  <data name="TodoDoneLately" xml:space="preserve">
+    <value>過去 7 日間に完了</value>
+  </data>
+  <data name="TodoYou" xml:space="preserve">
+    <value>あなた</value>
+  </data>
+  <data name="TodoStart" xml:space="preserve">
+    <value>これを始める</value>
+  </data>
+  <data name="TodoStartAll" xml:space="preserve">
+    <value>すべての手順を行う</value>
+  </data>
+  <data name="TodoDone" xml:space="preserve">
+    <value>完了にする</value>
+  </data>
+  <data name="TodoUndo" xml:space="preserve">
+    <value>未完了に戻す</value>
+  </data>
+  <data name="TodoDelete" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="TodoNothing" xml:space="preserve">
+    <value>やることはありません。作業後に残ったことや日付のあることは、エージェントが追加します。</value>
+  </data>
+  <data name="TodoUnread" xml:space="preserve">
+    <value>現在リストを読み取れません。</value>
+  </data>
+  <data name="TodoPressing" xml:space="preserve">
+    <value>期限: {0} 件</value>
+  </data>
+  <data name="TodoMessage" xml:space="preserve">
+    <value>やることリストの次の項目を行い、終わったらリストで完了にしてください (#{0}): {1}</value>
+  </data>
+  <data name="TodoMessageAll" xml:space="preserve">
+    <value>やることリストの「{0}」の手順を、この順番で行ってください:</value>
+  </data>
+  <data name="TodoMessageHow" xml:space="preserve">
+    <value>各手順の詳細をリストで読み、次に進む前に完了にしてください。私にしかできない手順に来たら、止まって何をすればよいか教えてください。</value>
+  </data>
+  <data name="TodoNoList" xml:space="preserve">
+    <value>リストなし</value>
+  </data>
+  <data name="TodoFill" xml:space="preserve">
+    <value>エージェントにリストを作らせる</value>
+  </data>
+  <data name="TodoMessageFill" xml:space="preserve">
+    <value>このプロジェクトの文書とメモに目を通し、残っている作業と日付のあるものをすべて私の To Do リストに追加してください。完了済みのものと、プロジェクトが独自のタスクとして管理しているものは除いてください。それ以外は何も変更しないでください。</value>
   </data>
 </root>

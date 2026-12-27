@@ -630,6 +630,9 @@
   <data name="MenuHide" xml:space="preserve">
     <value>Skjul</value>
   </data>
+  <data name="MenuRemoveProject" xml:space="preserve">
+    <value>Fjern fra Agentur</value>
+  </data>
   <data name="MenuFolder" xml:space="preserve">
     <value>Åpne mappe</value>
   </data>
@@ -652,13 +655,13 @@
     <value>Avbryt</value>
   </data>
   <data name="HideTitle" xml:space="preserve">
-    <value>Vil du skjule &quot;{0}&quot;?</value>
+    <value>Vil du fjerne &quot;{0}&quot; fra Agentur?</value>
   </data>
   <data name="HideProjectText" xml:space="preserve">
-    <value>Det skjules bare i Agentur. Ingenting i mappen endres. Det kommer tilbake når du starter en samtale i det.</value>
+    <value>Mappen og alt i den forblir som det er, og det gjør samtalene også. Prosjektet kommer tilbake når du legger det til eller starter en samtale i det.</value>
   </data>
   <data name="HideYes" xml:space="preserve">
-    <value>Skjul</value>
+    <value>Fjern</value>
   </data>
   <data name="NoFolder" xml:space="preserve">
     <value>Mappen finnes ikke lenger, så samtalen kan leses, men ikke fortsettes.</value>
@@ -818,6 +821,33 @@
   </data>
   <data name="UseMemory" xml:space="preserve">
     <value>Minne {0}</value>
+  </data>
+  <data name="MeterMemory" xml:space="preserve">
+    <value>Minne</value>
+  </data>
+  <data name="PlanResets" xml:space="preserve">
+    <value>nullstilles {0}</value>
+  </data>
+  <data name="PlanWeek" xml:space="preserve">
+    <value>Ukegrense</value>
+  </data>
+  <data name="PlanPremium" xml:space="preserve">
+    <value>Premium-forespørsler denne måneden</value>
+  </data>
+  <data name="PlanChat" xml:space="preserve">
+    <value>Chat denne måneden</value>
+  </data>
+  <data name="ShortMonth" xml:space="preserve">
+    <value>1 md.</value>
+  </data>
+  <data name="PlanFiveHours" xml:space="preserve">
+    <value>5-timersgrense</value>
+  </data>
+  <data name="PlanOf" xml:space="preserve">
+    <value>{0}-abonnement</value>
+  </data>
+  <data name="MeterDisk" xml:space="preserve">
+    <value>Disk</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Minne</value>
@@ -1488,9 +1518,6 @@
   <data name="TokensCounting" xml:space="preserve">
     <value>Teller fortsatt: eldre samtaler leses.</value>
   </data>
-  <data name="PageSideBySide" xml:space="preserve">
-    <value>Side om side</value>
-  </data>
   <data name="FeatureLeftOne" xml:space="preserve">
     <value>{0} igjen</value>
   </data>
@@ -1547,5 +1574,62 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Dagslys</value>
+  </data>
+  <data name="TodoPage" xml:space="preserve">
+    <value>Å gjøre</value>
+  </data>
+  <data name="TodoLate" xml:space="preserve">
+    <value>Forfalt</value>
+  </data>
+  <data name="TodoSoon" xml:space="preserve">
+    <value>Neste 14 dager</value>
+  </data>
+  <data name="TodoDoneLately" xml:space="preserve">
+    <value>Ferdig de siste 7 dagene</value>
+  </data>
+  <data name="TodoYou" xml:space="preserve">
+    <value>Deg</value>
+  </data>
+  <data name="TodoStart" xml:space="preserve">
+    <value>Begynn på dette</value>
+  </data>
+  <data name="TodoStartAll" xml:space="preserve">
+    <value>Gjør alle trinnene</value>
+  </data>
+  <data name="TodoDone" xml:space="preserve">
+    <value>Merk som ferdig</value>
+  </data>
+  <data name="TodoUndo" xml:space="preserve">
+    <value>Likevel ikke ferdig</value>
+  </data>
+  <data name="TodoDelete" xml:space="preserve">
+    <value>Fjern</value>
+  </data>
+  <data name="TodoNothing" xml:space="preserve">
+    <value>Ingenting å gjøre. Agentene legger til det som gjenstår etter arbeidet deres, og det som har en dato.</value>
+  </data>
+  <data name="TodoUnread" xml:space="preserve">
+    <value>Listen kan ikke leses akkurat nå.</value>
+  </data>
+  <data name="TodoPressing" xml:space="preserve">
+    <value>må gjøres nå: {0}</value>
+  </data>
+  <data name="TodoMessage" xml:space="preserve">
+    <value>Gjør dette fra gjøremålslisten min, og merk det som ferdig der når det er gjort (#{0}): {1}</value>
+  </data>
+  <data name="TodoMessageAll" xml:space="preserve">
+    <value>Gjør disse trinnene fra gjøremålslisten min for &quot;{0}&quot;, i denne rekkefølgen:</value>
+  </data>
+  <data name="TodoMessageHow" xml:space="preserve">
+    <value>Les detaljene for hvert trinn i listen, og merk det som ferdig før det neste. Når du kommer til et som bare jeg kan gjøre, så stopp og fortell meg hva jeg skal gjøre.</value>
+  </data>
+  <data name="TodoNoList" xml:space="preserve">
+    <value>Ingen liste ennå</value>
+  </data>
+  <data name="TodoFill" xml:space="preserve">
+    <value>La en agent lage listen</value>
+  </data>
+  <data name="TodoMessageFill" xml:space="preserve">
+    <value>Gå gjennom prosjektets dokumenter og notater, og legg det som gjenstår, og alt som har en dato, til i gjøremålslisten min. Utelat det som allerede er gjort, og det prosjektet har som egne oppgaver. Ikke endre noe annet.</value>
   </data>
 </root>

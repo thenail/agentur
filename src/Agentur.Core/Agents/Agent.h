@@ -75,6 +75,24 @@ namespace Agentur::Core::Agents
         std::function<double(std::wstring const& session)> Changed;
         /// To go on with a conversation in a terminal.
         std::function<std::vector<std::wstring>(std::wstring const& session)> InTerminal;
+
+        /// To ask how much of the user's plan is used: its arguments, the
+        /// lines to write, and what it answers, which is taken off what was heard. Empty for an
+        /// agent that does not tell.
+        std::vector<std::wstring> PlanArguments;
+        std::vector<std::string> (*PlanQuestion)(){ nullptr };
+        std::optional<std::vector<Usage::Limit>> (*PlanAnswer)(std::string& heard){ nullptr };
+
+        /// The modes that it has with every model (Session::Modes), so that
+        /// one can be chosen before it runs. Empty when only it can tell.
+        std::vector<std::wstring> Modes;
+
+        /// More arguments for Start, that give it the tools for the to-do
+        /// list and let it use them without asking (Todo/TodoServer.h).
+        std::vector<std::wstring> (*WithTodo)(std::wstring const& settings){ nullptr };
+        /// Names more folders to read instructions from, separated by commas.
+        /// For an agent that is not told by the tools how to keep the list.
+        std::wstring RulesVariable;
     };
 
     std::vector<Agent> const& All();

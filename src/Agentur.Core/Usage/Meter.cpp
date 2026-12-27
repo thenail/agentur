@@ -241,6 +241,13 @@ namespace Agentur::Core::Usage
         return Written(giga, giga < 9.95 && std::abs(giga - std::round(giga)) >= 0.05 ? 1 : 0) + L"\x00A0GB";
     }
 
+    double Busiest(std::map<std::wstring, double> const& each)
+    {
+        double most = 0;
+        for (auto const& [name, value] : each) most = (std::max)(most, value);
+        return (std::min)(most, 100.0);
+    }
+
     std::wstring Line(Use const& use, Chat::Say const& say)
     {
         std::wstring line;

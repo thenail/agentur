@@ -630,6 +630,9 @@
   <data name="MenuHide" xml:space="preserve">
     <value>Скрыть</value>
   </data>
+  <data name="MenuRemoveProject" xml:space="preserve">
+    <value>Удалить из Agentur</value>
+  </data>
   <data name="MenuFolder" xml:space="preserve">
     <value>Открыть папку</value>
   </data>
@@ -652,13 +655,13 @@
     <value>Отмена</value>
   </data>
   <data name="HideTitle" xml:space="preserve">
-    <value>Скрыть «{0}»?</value>
+    <value>Удалить «{0}» из Agentur?</value>
   </data>
   <data name="HideProjectText" xml:space="preserve">
-    <value>Проект будет скрыт только в Agentur. В папке ничего не изменится. Он вернётся, когда вы начнёте в нём беседу.</value>
+    <value>Папка и всё её содержимое останутся без изменений, как и беседы. Проект вернётся, когда вы добавите его или начнёте в нём беседу.</value>
   </data>
   <data name="HideYes" xml:space="preserve">
-    <value>Скрыть</value>
+    <value>Удалить</value>
   </data>
   <data name="NoFolder" xml:space="preserve">
     <value>Папка больше не существует, поэтому беседу можно читать, но нельзя продолжить.</value>
@@ -818,6 +821,33 @@
   </data>
   <data name="UseMemory" xml:space="preserve">
     <value>Память: {0}</value>
+  </data>
+  <data name="MeterMemory" xml:space="preserve">
+    <value>Память</value>
+  </data>
+  <data name="PlanResets" xml:space="preserve">
+    <value>сброс: {0}</value>
+  </data>
+  <data name="PlanWeek" xml:space="preserve">
+    <value>Недельный лимит</value>
+  </data>
+  <data name="PlanPremium" xml:space="preserve">
+    <value>Премиум-запросы в этом месяце</value>
+  </data>
+  <data name="PlanChat" xml:space="preserve">
+    <value>Чат в этом месяце</value>
+  </data>
+  <data name="ShortMonth" xml:space="preserve">
+    <value>1 мес.</value>
+  </data>
+  <data name="PlanFiveHours" xml:space="preserve">
+    <value>Лимит на 5 часов</value>
+  </data>
+  <data name="PlanOf" xml:space="preserve">
+    <value>План {0}</value>
+  </data>
+  <data name="MeterDisk" xml:space="preserve">
+    <value>Диск</value>
   </data>
   <data name="UseMemoryHeader.Text" xml:space="preserve">
     <value>Память</value>
@@ -1488,9 +1518,6 @@
   <data name="TokensCounting" xml:space="preserve">
     <value>Подсчёт продолжается: читаются более старые беседы.</value>
   </data>
-  <data name="PageSideBySide" xml:space="preserve">
-    <value>Рядом</value>
-  </data>
   <data name="FeatureLeftOne" xml:space="preserve">
     <value>Осталось: {0}</value>
   </data>
@@ -1547,5 +1574,62 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Дневной свет</value>
+  </data>
+  <data name="TodoPage" xml:space="preserve">
+    <value>Список дел</value>
+  </data>
+  <data name="TodoLate" xml:space="preserve">
+    <value>Просрочено</value>
+  </data>
+  <data name="TodoSoon" xml:space="preserve">
+    <value>Ближайшие 14 дней</value>
+  </data>
+  <data name="TodoDoneLately" xml:space="preserve">
+    <value>Сделано за последние 7 дней</value>
+  </data>
+  <data name="TodoYou" xml:space="preserve">
+    <value>Вы</value>
+  </data>
+  <data name="TodoStart" xml:space="preserve">
+    <value>Начать</value>
+  </data>
+  <data name="TodoStartAll" xml:space="preserve">
+    <value>Выполнить все шаги</value>
+  </data>
+  <data name="TodoDone" xml:space="preserve">
+    <value>Отметить как сделанное</value>
+  </data>
+  <data name="TodoUndo" xml:space="preserve">
+    <value>Ещё не сделано</value>
+  </data>
+  <data name="TodoDelete" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="TodoNothing" xml:space="preserve">
+    <value>Дел нет. Агенты добавляют то, что осталось после их работы, и то, у чего есть дата.</value>
+  </data>
+  <data name="TodoUnread" xml:space="preserve">
+    <value>Сейчас не удаётся прочитать список.</value>
+  </data>
+  <data name="TodoPressing" xml:space="preserve">
+    <value>пора сделать: {0}</value>
+  </data>
+  <data name="TodoMessage" xml:space="preserve">
+    <value>Сделай это из моего списка дел и отметь там как сделанное, когда закончишь (#{0}): {1}</value>
+  </data>
+  <data name="TodoMessageAll" xml:space="preserve">
+    <value>Выполни эти шаги из моего списка дел для «{0}» в таком порядке:</value>
+  </data>
+  <data name="TodoMessageHow" xml:space="preserve">
+    <value>Прочитай подробности каждого шага в списке и отмечай его как сделанный перед следующим. Если шаг могу выполнить только я, остановись и скажи, что мне делать.</value>
+  </data>
+  <data name="TodoNoList" xml:space="preserve">
+    <value>Пока без списка</value>
+  </data>
+  <data name="TodoFill" xml:space="preserve">
+    <value>Поручить агенту составить список</value>
+  </data>
+  <data name="TodoMessageFill" xml:space="preserve">
+    <value>Просмотри документы и заметки этого проекта и добавь в мой список дел то, что осталось сделать, и всё, у чего есть дата. Пропусти то, что уже сделано, и то, что проект ведёт как собственные задачи. Больше ничего не меняй.</value>
   </data>
 </root>

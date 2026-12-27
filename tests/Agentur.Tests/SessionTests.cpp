@@ -1,5 +1,6 @@
 #include "Test.h"
 #include "Recording.h"
+#include "Agents/Agent.h"
 #include "Agents/Claude/Session.h"
 #include <algorithm>
 #include <memory>
@@ -164,6 +165,9 @@ TEST(Session_TheModeIsWhatTheAgentSaysItIs)
     played.Say(Ready(played));
     auto modes = played.Of->Modes();
     CHECK(std::find(modes.begin(), modes.end(), Agents::Mode{ L"bypassPermissions", {} }) != modes.end());
+    // Those that can be chosen before it runs are there when it does.
+    CHECK(!Agents::Of(L"claude").Modes.empty());
+    for (auto const& mode : Agents::Of(L"claude").Modes) CHECK(std::find(modes.begin(), modes.end(), Agents::Mode{ mode, {} }) != modes.end());
     auto answer = [&](std::wstring const& id, std::string const& rest)
     { played.Say(R"({"type":"control_response","response":{"request_id":")" + Json::ToUtf8(id) + R"(",)" + rest + "}}"); };
 

@@ -1,0 +1,40 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace Agentur::Native
+{
+    /// How busy the whole PC is, for the rings in the title bar. Only one
+    /// thread at a time.
+    class PcMeter
+    {
+    public:
+        /// Percent; below 0 is not known. MemoryUsed is in bytes.
+        struct Reading
+        {
+            double Cpu{ -1 }, Memory{ -1 }, MemoryUsed{ 0 }, Gpu{ -1 };
+            /// How full each of the PC's own drives is, the one with Windows
+            /// first.
+            struct Drive
+            {
+                std::wstring Name; // "C:"
+                double Percent{ 0 }, Used{ 0 }, Size{ 0 };
+            };
+            std::vector<Drive> Drives;
+        };
+
+        PcMeter() = default;
+        ~PcMeter();
+        PcMeter(PcMeter const&) = delete;
+        PcMeter& operator=(PcMeter const&) = delete;
+
+        /// Since the reading before; the first knows only the memory.
+        Reading Read();
+
+    private:
+        long long m_idle{ 0 }, m_all{ 0 };
+        void* m_query{};
+        void* m_gpu{};
+    };
+}

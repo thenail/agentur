@@ -3,6 +3,7 @@
 #include "Icons.h"
 #include "Link.h"
 #include "Strings.h"
+#include "Times.h"
 
 // What the agents take of the PC, and the limits to it, in the window
 // (DESIGN.md section 8, "Resource use").
@@ -42,6 +43,109 @@ namespace winrt::Agentur::implementation
         // What was measured then is not how it is the next time.
         if (!on) m_services->Usage = {};
         Ask(Link::Type::WatchUse, { { L"on", on } });
+    }
+
+    void MainWindow::PlaceMeters()
+    {
+        // The search box and room to move the window by come first.
+        double needs = SearchArea().Visibility() == Visibility::Visible ? 770 : 430;
+        // The plans stay longer than the PC, which Task Manager has too.
+        needs += 120.0 * m_plans.size();
+        bool plans = !m_plans.empty() && Root().ActualWidth() >= needs;
+        bool meters = Root().ActualWidth() >= needs + 290;
+        Plans().Visibility(plans ? Visibility::Visible : Visibility::Collapsed);
+        Meters().Visibility(meters ? Visibility::Visible : Visibility::Collapsed);
+        PlansEnd().Visibility(plans && meters ? Visibility::Visible : Visibility::Collapsed);
+    }
+
+    void MainWindow::ShowPlans()
+    {
+        std::set<std::wstring> shown;
+        for (auto const& agent : m_services->Agents)
+        {
+            auto plan = agent.Find(L"plan");
+            if (!plan) continue;
+            auto const& its = ::Agentur::Core::Agents::Of(TextOf(agent, L"id"));
+            auto words = Usage::Tell(Usage::Plan::FromJson(*plan), its.Short, ::Agentur::Core::Time::Now(), Say, Strings::Language());
+            if (words.Percent < 0) continue;
+            shown.insert(its.Id);
+            auto& meter = m_plans[its.Id];
+            if (!meter.Whole)
+            {
+                meter.Whole = StackPanel();
+                meter.Whole.Orientation(Orientation::Horizontal);
+                meter.Whole.Spacing(6);
+                meter.Whole.Height(32);
+                meter.Whole.Padding(Thickness{ 7, 0, 7, 0 });
+                // Or the tip would only come over the ring and the letters.
+                meter.Whole.Background(Media::SolidColorBrush(Windows::UI::Color{}));
+                meter.Ring = ProgressRing();
+                meter.Ring.VerticalAlignment(VerticalAlignment::Center);
+                meter.Label = TextBlock();
+                meter.Label.Style(Look(L"SecondaryCaption"));
+                meter.Label.VerticalAlignment(VerticalAlignment::Center);
+                meter.Tip = ToolTip();
+                meter.Whole.Children().Append(meter.Ring);
+                meter.Whole.Children().Append(meter.Label);
+                ToolTipService::SetToolTip(meter.Whole, meter.Tip);
+                // Always in the same order, whichever answers first.
+                Plans().Children().InsertAt((std::min)(static_cast<uint32_t>(shown.size() - 1), Plans().Children().Size()), meter.Whole);
+            }
+            meter.Ring.Value(words.Percent);
+            auto look = Look(words.High ? L"RingHigh" : L"Ring");
+            if (meter.Ring.Style() != look) meter.Ring.Style(look);
+            meter.Label.Text(its.Short + L" " + words.Label);
+            meter.Tip.Content(box_value(words.Tip));
+            Automation::AutomationProperties::SetName(meter.Label, words.Tip);
+        }
+        for (auto each = m_plans.begin(); each != m_plans.end();)
+        {
+            if (shown.contains(each->first)) { ++each; continue; }
+            uint32_t at = 0;
+            if (Plans().Children().IndexOf(each->second.Whole, at)) Plans().Children().RemoveAt(at);
+            each = m_plans.erase(each);
+        }
+        PlaceMeters();
+    }
+
+    void MainWindow::OnMeters(Windows::Foundation::IInspectable const&, RoutedEventArgs const&) { ShowUse(); }
+
+    fire_and_forget MainWindow::MeasureAsync()
+    {
+        // The graphics card may take longer to read than the time between.
+        if (Meters().Visibility() == Visibility::Collapsed || std::exchange(m_measuring, true)) co_return;
+        auto strong = get_strong();
+        auto pc = m_pc;
+        apartment_context ui;
+        co_await resume_background();
+        auto now = pc->Read();
+        co_await ui;
+        m_measuring = false;
+        if (!m_seen) co_return;
+        std::wstring all;
+        auto show = [&](StackPanel const& meter, ProgressRing const& ring, double percent, std::wstring const& words)
+        {
+            // What Windows does not tell has no ring.
+            meter.Visibility(percent < 0 ? Visibility::Collapsed : Visibility::Visible);
+            if (percent < 0) return;
+            ring.Value(percent);
+            auto look = Look(percent >= 90 ? L"RingHigh" : L"Ring");
+            if (ring.Style() != look) ring.Style(look);
+            all += (all.empty() ? L"" : L"\n") + words;
+        };
+        show(CpuMeter(), CpuRing(), now.Cpu, L"CPU " + Usage::Percent(now.Cpu));
+        show(MemoryMeter(), MemoryRing(), now.Memory, Say(L"UseMemory", { Usage::Percent(now.Memory) + L" \x00B7 " + Usage::Bytes(now.MemoryUsed) }));
+        std::wstring drives;
+        for (auto const& drive : now.Drives)
+            drives += (drives.empty() ? L"" : L"\n") + Strings::Get(L"MeterDisk") + L" " + drive.Name + L" " + Say(L"UseOf", { Usage::Bytes(drive.Used), Usage::Bytes(drive.Size) });
+        show(DiskMeter(), DiskRing(), now.Drives.empty() ? -1 : now.Drives.front().Percent, drives);
+        show(GpuMeter(), GpuRing(), now.Gpu, L"GPU " + Usage::Percent(now.Gpu));
+        // The same tip each time, or it would close while it is read.
+        auto tip = ToolTipService::GetToolTip(Meters()).try_as<ToolTip>();
+        if (!tip) ToolTipService::SetToolTip(Meters(), tip = ToolTip());
+        tip.Content(box_value(all));
+        Automation::AutomationProperties::SetName(Meters(), Strings::Get(L"ResourceUse"));
+        Automation::AutomationProperties::SetHelpText(Meters(), all);
     }
 
     void MainWindow::OnUse()

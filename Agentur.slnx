@@ -5,6 +5,7 @@
   </Configurations>
   <Project Path="src/Agentur.Core/Agentur.Core.vcxproj" />
   <Project Path="src/Agentur/Agentur.vcxproj" />
+  <Project Path="src/agentur-todo/agentur-todo.vcxproj" />
   <Project Path="tests/Agentur.Tests/Agentur.Tests.vcxproj" />
   <Project Path="tests/fake-agent/FakeAgent.vcxproj" />
 </Solution>

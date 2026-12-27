@@ -3,6 +3,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 #include "Agents/Session.h"
@@ -12,6 +13,13 @@
 namespace Agentur::Core::Agents::Acp
 {
     std::vector<std::wstring> Arguments();
+
+    /// To ask how much of the plan is used, which it does not tell over ACP:
+    /// its other protocol, where each message has its length before it. Takes
+    /// what it has read off what was heard.
+    std::vector<std::wstring> PlanArguments();
+    std::vector<std::string> PlanQuestion();
+    std::optional<std::vector<Usage::Limit>> PlanAnswer(std::string& heard);
 
     /// A request of ours, or a notification when id is 0.
     std::string Message(int id, wchar_t const* method, Json::Value params);

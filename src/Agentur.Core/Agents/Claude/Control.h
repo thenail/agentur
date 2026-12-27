@@ -5,6 +5,7 @@
 #include <vector>
 #include "Agents/Session.h"
 #include "Json.h"
+#include "Usage/Plan.h"
 
 /// Claude Code's control messages. They are typed in Anthropic's Agent SDK
 /// (sdk.d.ts) but not documented, and may change: everything that knows their
@@ -66,6 +67,16 @@ namespace Agentur::Core::Agents::Claude::Control
 
     /// Its slash commands, less those that are only its own.
     std::vector<Chat::Command> CommandsIn(Json::Value const& holder);
+
+    /// To ask how much of the plan is used, without a prompt: what to start
+    /// with, what to write, and what the answer says. Nothing for a line that
+    /// is not the answer. None of the user's MCP servers are started for it.
+    std::vector<std::wstring> PlanArguments();
+    std::vector<std::string> PlanQuestion();
+    std::optional<std::vector<Usage::Limit>> PlanAnswer(std::string_view line);
+
+    /// The same from a "rate_limit_event", which comes with the replies.
+    std::vector<Usage::Limit> LimitsIn(Json::Value const& info);
 
     /// The answer to Initialize, or nothing when the line is something else
     /// or the answer is an error.

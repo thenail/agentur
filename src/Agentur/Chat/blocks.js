@@ -22,10 +22,9 @@ function make(tag, props, ...children) {
   return el
 }
 /** Windows' text size, unless the browser has already taken it in, and the user's own from Settings. */
-let zoom = 1
 let given = []
 function setSize({ textScale, scale, size, accentLight, accentDark, picture, colours = {} }) {
-  zoom = (Math.abs(devicePixelRatio / scale - textScale) < .05 ? 1 : textScale) * size
+  const zoom = (Math.abs(devicePixelRatio / scale - textScale) < .05 ? 1 : textScale) * size
   document.documentElement.style.setProperty('--zoom', zoom)
   // The colours of the theme that Agentur has.
   document.documentElement.style.setProperty('--accent-light', accentLight)
@@ -152,8 +151,9 @@ function markParts(line, places) {
   }
 }
 
-/** A change as code: one version under the other, or beside it. */
-function drawDiff(block, beside) {
+/** A change as code: one version under the other, with a + or − before each
+    line that is different. */
+function drawDiff(block) {
   const rows = block.rows.map(([kind, before, after, text]) => ({ kind, before, after, text: text ?? '' }))
   const numbered = rows.some((r) => r.before || r.after)
   for (let from = 0; from < rows.length;) {
@@ -163,8 +163,7 @@ function drawDiff(block, beside) {
     for (const side of ['+', '-']) {
       const its = part.filter((r) => r.kind === side || r.kind === ' ')
       colouredLines(its.map((r) => r.text), block.lang).forEach((line, i) => {
-        if (side === '-' && its[i].kind === ' ') its[i].left = line
-        else its[i].line = line
+        if (side === '+' || its[i].kind === '-') its[i].line = line
       })
     }
     for (let i = 0; i < part.length;) {
@@ -187,72 +186,33 @@ function drawDiff(block, beside) {
   const code = (line) => make('td', { class: 'c' }, line)
   const sign = (kind) => make('td', { class: 'k' }, kind === '-' ? '\u2212' : kind)
   const gap = (columns) => make('tr', { class: 'gap' }, make('td', { colSpan: columns }, '\u22EF'))
-  const drawn = []
-  if (!beside) {
-    for (const row of rows)
-      drawn.push(row.kind === '~' ? gap(numbered ? 4 : 2)
-        : make('tr', { class: row.kind === '+' ? 'in' : row.kind === '-' ? 'out' : '' }, number(row.before), number(row.after), sign(row.kind), code(row.line)))
-    return make('table', { class: 'diff' }, make('tbody', {}, ...drawn))
-  }
-  const half = (row, left) => {
-    if (!row) return [numbered && make('td', { class: 'n none' }), make('td', { class: 'c none' })]
-    const kind = row.kind === '-' ? ' out' : row.kind === '+' ? ' in' : ''
-    const cells = [number(left ? row.before : row.after), code(left && row.left ? row.left : row.line)]
-    for (const cell of cells) if (cell) cell.className += kind
-    return cells
-  }
-  for (let i = 0; i < rows.length;) {
-    if (rows[i].kind === '~') { drawn.push(gap(numbered ? 4 : 2)); ++i; continue }
-    if (rows[i].kind === ' ') { drawn.push(make('tr', {}, ...half(rows[i], true), ...half(rows[i], false))); ++i; continue }
-    const outs = [], ins = []
-    while (rows[i]?.kind === '-') outs.push(rows[i++])
-    while (rows[i]?.kind === '+') ins.push(rows[i++])
-    for (let n = 0; n < Math.max(outs.length, ins.length); ++n) drawn.push(make('tr', {}, ...half(outs[n], true), ...half(ins[n], false)))
-  }
-  const columns = make('colgroup', {}, ...(numbered ? ['n', '', 'n', ''] : ['', '']).map((kind) => make('col', { class: kind })))
-  return make('table', { class: 'diff two' }, columns, make('tbody', {}, ...drawn))
+  const drawn = rows.map((row) => row.kind === '~' ? gap(numbered ? 4 : 2)
+    : make('tr', { class: row.kind === '+' ? 'in' : row.kind === '-' ? 'out' : '' }, number(row.before), number(row.after), sign(row.kind), code(row.line)))
+  return make('table', { class: 'diff' }, make('tbody', {}, ...drawn))
 }
-
-/** Side by side when there is room, until the user has chosen. */
-let besideChosen
 
 /** The whole change over the page, as in an editor. */
 const showChange = (block) => openViewer(block.file ?? '').show([block])
 
-/** Over the page, for one file; what is in it may come later. `there`: it is
-    on the disk, and can be opened in the editor. */
-function openViewer(path, { there = true, closed } = {}) {
+/** Over the page, for one file; what is in it may come later. */
+function openViewer(path, { closed } = {}) {
   const name = path.split(/[\\/]/).at(-1)
-  let blocks, both = false, drawn
   const viewer = make('dialog', { class: 'viewer', 'aria-label': name })
   const place = make('div', { class: 'code', tabIndex: 0 })
   const lines = make('span', { class: 'lines' })
-  const turn = make('button', { class: 'button', hidden: true, onclick: () => { besideChosen = !beside(); fill() } }, say('PageSideBySide'))
-  const beside = () => both && (besideChosen ?? innerWidth / zoom >= 900)
-  const fill = () => {
-    if (!blocks || drawn === beside()) return
-    drawn = beside()
-    turn.setAttribute('aria-pressed', String(drawn))
-    place.replaceChildren(...blocks.map((block) => block.t === 'diff' ? drawDiff(block, drawn) : drawBlock(block, true)))
-    place.querySelector('.in, .out')?.scrollIntoView({ block: 'center' })
-  }
   const show = (fresh) => {
     const rows = fresh.flatMap((block) => block.t === 'diff' ? block.rows : [])
     const added = rows.filter((r) => r[0] === '+').length, removed = rows.filter((r) => r[0] === '-').length
-    both = added > 0 && removed > 0
-    turn.hidden = !both
     lines.replaceChildren(...[added > 0 && make('span', { class: 'added' }, '+' + added), removed > 0 && make('span', { class: 'removed' }, '\u2212' + removed)].filter(Boolean))
-    blocks = fresh
-    drawn = undefined
-    fill()
+    place.replaceChildren(...fresh.map((block) => block.t === 'diff' ? drawDiff(block) : drawBlock(block, true)))
+    place.querySelector('.in, .out')?.scrollIntoView({ block: 'center' })
   }
   viewer.append(make('header', {}, icon('edit'), make('h2', { title: path }, name),
-    lines, make('span', { class: 'room' }), turn, path && there && make('button', { class: 'button', onclick: () => post('file', { path }) }, say('GitOpenFile')),
+    lines, make('span', { class: 'room' }),
     make('button', { class: 'shut', title: say('Close'), 'aria-label': say('Close'), onclick: () => viewer.close() }, sign('\uE8BB'))), place)
   // Escape is for the viewer here, and not for the agent.
   viewer.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); viewer.close() } })
-  viewer.addEventListener('close', () => { removeEventListener('resize', fill); viewer.remove(); closed?.() })
-  addEventListener('resize', fill)
+  viewer.addEventListener('close', () => { viewer.remove(); closed?.() })
   document.body.append(viewer)
   viewer.showModal()
   place.focus()

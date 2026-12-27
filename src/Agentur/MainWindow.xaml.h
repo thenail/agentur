@@ -1,12 +1,14 @@
 #pragma once
 
 #include "MainWindow.g.h"
+#include "Native/PcMeter.h"
 #include "ChangesPanel.xaml.h"
 #include "ChatPanel.xaml.h"
 #include "ListPage.xaml.h"
 #include "Look.h"
 #include "Services.h"
 #include "Tasks/Backlog.h"
+#include "Todo/TodoList.h"
 #include "Chat/Permissions.h"
 #include "Usage/Tokens.h"
 #include "Ui/MainModel.h"
@@ -96,6 +98,8 @@ namespace winrt::Agentur::implementation
                                  Microsoft::UI::Xaml::Input::KeyboardAcceleratorInvokedEventArgs const& e);
         void OnSearchChanged(Microsoft::UI::Xaml::Controls::AutoSuggestBox const&, Microsoft::UI::Xaml::Controls::AutoSuggestBoxTextChangedEventArgs const& e);
         void OnSearchChosen(Microsoft::UI::Xaml::Controls::AutoSuggestBox const&, Microsoft::UI::Xaml::Controls::AutoSuggestBoxQuerySubmittedEventArgs const& e);
+        void OnMeters(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnTodo(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnKey(Microsoft::UI::Xaml::Input::KeyboardAccelerator const& sender, Microsoft::UI::Xaml::Input::KeyboardAcceleratorInvokedEventArgs const& e);
         void OnChatsSized(IInspectable const&, Microsoft::UI::Xaml::SizeChangedEventArgs const&) { PlaceChats(); }
         void OnTabChanged(Microsoft::UI::Xaml::Controls::SelectorBar const&, Microsoft::UI::Xaml::Controls::SelectorBarSelectionChangedEventArgs const&);
@@ -148,7 +152,7 @@ namespace winrt::Agentur::implementation
         fire_and_forget ReadStartAsync();
         /// The settings that are only on or off, and their switches.
         std::vector<std::pair<Microsoft::UI::Xaml::Controls::ToggleSwitch, bool*>> Switches();
-        enum class Shown { Chat, Settings, Use, Permissions, Tokens };
+        enum class Shown { Chat, Settings, Use, Permissions, Tokens, Todo };
         void ShowPage(Shown page);
         /// Shows the conversation nothing has been said in yet, if there is
         /// one, and otherwise the chat without a folder.
@@ -223,6 +227,15 @@ namespace winrt::Agentur::implementation
         std::wstring ProjectOfTasks() const;
         ::Agentur::Core::Json::Value ProjectTabs() const;
         void DrawTasks();
+        /// What is to be done in all projects, and how much of it presses.
+        void ShowTodo();
+        /// Its row above the projects, which has only the icon when compact.
+        void PlaceTodo(bool compact);
+        /// Then draws it, and counts.
+        fire_and_forget ReadTodoAsync();
+        void DrawTodo();
+        void CountTodo();
+        void DoTodo(std::wstring const& key);
         void DrawConversations();
         void DrawPermissions();
         void AskTokens();
@@ -231,12 +244,29 @@ namespace winrt::Agentur::implementation
         ::Agentur::Core::Chat::Setting SettingOf(std::wstring const& id) const;
         /// In the box of the empty chat, after what is written there.
         void PutInBox(std::wstring const& text);
+        std::wstring m_putInBox;
 
         // What the agents take (MainWindow.Use.cpp)
         void DrawUse();
         void PlaceFigures(Microsoft::UI::Xaml::Controls::Grid const& line, std::array<Microsoft::UI::Xaml::Controls::TextBlock, 3> const& figures);
         /// The host only measures while something here shows it.
         void Watch();
+        /// The rings in the title bar.
+        winrt::fire_and_forget MeasureAsync();
+        void PlaceMeters();
+        void ShowPlans();
+        /// The ring of each agent's plan, in the title bar.
+        struct PlanMeter
+        {
+            Microsoft::UI::Xaml::Controls::StackPanel Whole{ nullptr };
+            Microsoft::UI::Xaml::Controls::ProgressRing Ring{ nullptr };
+            Microsoft::UI::Xaml::Controls::TextBlock Label{ nullptr };
+            Microsoft::UI::Xaml::Controls::ToolTip Tip{ nullptr };
+        };
+        std::map<std::wstring, PlanMeter> m_plans;
+        std::shared_ptr<::Agentur::Native::PcMeter> m_pc{ std::make_shared<::Agentur::Native::PcMeter>() };
+        Microsoft::UI::Dispatching::DispatcherQueueTimer m_pcRounds{ nullptr };
+        bool m_measuring{ false };
         void OnUse();
         void SetTip(std::wstring const& key, Drawn& drawn);
         fire_and_forget EndAgentAsync(std::wstring id);
@@ -315,6 +345,10 @@ namespace winrt::Agentur::implementation
         /// Of the project whose page is on show.
         std::optional<Board> m_board;
         bool m_boardKnown{ false };
+        /// Of every project on the left whose folder is there.
+        ::Agentur::Core::Todo::List m_todo;
+        std::vector<std::wstring> m_todoUnread, m_todoBare;
+        bool m_todoKnown{ false }, m_readingTodo{ false }, m_readTodoAgain{ false };
         /// Used by one reading at a time, in the background.
         std::shared_ptr<::Agentur::Core::Tasks::Reader> m_taskReader = std::make_shared<::Agentur::Core::Tasks::Reader>();
         bool m_readingTasks{ false }, m_readTasksAgain{ false };

@@ -159,7 +159,8 @@ namespace Agentur::Core
             theme.File = file;
             theme.Dark = palette->Dark;
             theme.Accent = Palette::Rgb(palette->Accent);
-            theme.Desktop = Palette::Rgb(palette->Side);
+            // Not the side: in Midnight it is as the window, which would not be seen on it.
+            theme.Desktop = Palette::Rgb(palette->Card);
             theme.Own = palette;
             all.push_back(theme);
         }

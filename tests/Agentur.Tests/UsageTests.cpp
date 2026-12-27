@@ -1,6 +1,10 @@
 #include "Test.h"
 #include "Recording.h"
+#include "Agents/Acp/Session.h"
+#include "Agents/Agent.h"
+#include "Agents/Claude/Control.h"
 #include "Settings.h"
+#include "Times.h"
 #include "Ui/UsageRows.h"
 #include <cmath>
 
@@ -175,4 +179,79 @@ TEST(Usage_Rows)
     // A project keeps its limits on the way to the window.
     auto back = Ui::Project::FromJson(zebra.ToJson());
     CHECK_EQ(30, back.CpuLimit);
+}
+
+TEST(Usage_TheBusiestOfSeveral)
+{
+    CHECK_EQ(Usage::Busiest({}), 0.0);
+    CHECK_EQ(Usage::Busiest({ { L"3D", 12.0 }, { L"Copy", 40.0 }, { L"Video", 3.0 } }), 40.0);
+    // Several programs' shares of an engine can add up to a little more than all of it.
+    CHECK_EQ(Usage::Busiest({ { L"3D", 103.0 } }), 100.0);
+}
+
+TEST(Usage_HowMuchOfThePlan)
+{
+    namespace Control = Agents::Claude::Control;
+    // As Claude Code answers when it is asked, and as it tells with a reply.
+    auto asked = Control::PlanAnswer(R"({"type":"control_response","response":{"subtype":"success","request_id":"plan","response":{"rate_limits_available":true,"rate_limits":{)"
+        R"("five_hour":{"utilization":1,"resets_at":"2026-12-27T02:40:00+00:00"},"seven_day":{"utilization":39,"resets_at":"2026-12-28T11:00:00+00:00"},"seven_day_opus":null,"tangelo":{"utilization":5}}}}})");
+    CHECK(asked && asked->size() == 2);
+    CHECK(!Control::PlanAnswer(R"({"type":"control_response","response":{"subtype":"success","request_id":"start","response":{}}})"));
+    // Paid by use: an answer, with nothing in it.
+    auto none = Control::PlanAnswer(R"({"type":"control_response","response":{"subtype":"success","request_id":"plan","response":{"rate_limits_available":false,"rate_limits":null}}})");
+    CHECK(none && none->empty());
+
+    auto now = Time::Parse(L"2026-12-26T22:00:00Z");
+    Usage::Plan plan;
+    CHECK(plan.Take(*asked, now));
+    CHECK(!plan.Take(*asked, now + 1));
+    auto say = Recording::English().Say;
+    auto words = Usage::Tell(plan, L"Claude", now, say, L"en-US");
+    CHECK_EQ(words.Percent, 1);
+    CHECK_EQ(words.Label, std::wstring(L"5h"));
+    CHECK(!words.High);
+    CHECK(words.Tip.starts_with(L"Claude plan\n5-hour limit: 1 % \x00B7 resets "));
+    CHECK(words.Tip.find(L"\nWeekly limit: 39 % \x00B7 resets Mon ") != std::wstring::npos);
+
+    auto event = Control::LimitsIn(*Json::Parse(LR"({"status":"allowed","unifiedWindows":{"five_hour":{"utilization":0.85,"resetsAt":1798339200}}})"));
+    CHECK(plan.Take(event, now));
+    // The other limit stays as it was.
+    CHECK_EQ(plan.Limits.size(), size_t{ 2 });
+    auto back = Usage::Tell(Usage::Plan::FromJson(plan.ToJson()), L"Claude", now, say, L"en-US");
+    CHECK_EQ(back.Percent, 85);
+    CHECK(back.High);
+    // It has begun again since.
+    CHECK_EQ(Usage::Tell(plan, L"Claude", plan.Limits[0].Resets + 1, say, L"en-US").Percent, 0);
+    CHECK_EQ(Usage::Tell({}, L"Copilot", now, say, L"en-US").Percent, -1);
+}
+
+TEST(Usage_HowMuchOfCopilotsPlan)
+{
+    // As Copilot 1.0.129 answers. It may come in pieces, and after others.
+    std::string body = R"({"jsonrpc":"2.0","id":1,"result":{"quotaSnapshots":{"chat":{"isUnlimitedEntitlement":false,"remainingPercentage":75.5,"resetDate":"2027-01-15T12:00:00.000Z","hasQuota":true},)"
+                       R"("completions":{"remainingPercentage":100,"hasQuota":true},"premium_interactions":{"isUnlimitedEntitlement":false,"remainingPercentage":0,"hasQuota":false}}}})";
+    auto framed = [](std::string const& text) { return "Content-Length: " + std::to_string(text.size()) + "\r\n\r\n" + text; };
+    auto all = framed(R"({"jsonrpc":"2.0","method":"something"})") + framed(body);
+    std::string heard = all.substr(0, all.size() - 9);
+    CHECK(!Agents::Acp::PlanAnswer(heard));
+    heard += all.substr(all.size() - 9);
+    auto limits = Agents::Acp::PlanAnswer(heard);
+    // The one that the plan does not have is not used up.
+    CHECK(limits && limits->size() == 1);
+
+    Usage::Plan plan;
+    auto now = Time::Parse(L"2026-12-26T22:00:00Z");
+    plan.Take(*limits, now);
+    auto words = Usage::Tell(plan, L"Copilot", now, Recording::English().Say, L"en-US");
+    CHECK_EQ(words.Percent, 25);
+    CHECK_EQ(words.Label, std::wstring(L"1mo"));
+    CHECK(words.Tip.starts_with(L"Copilot plan\nChat this month: 25 % \x00B7 resets "));
+    // An error is an answer: it does not tell.
+    heard = framed(R"({"jsonrpc":"2.0","id":1,"error":{"code":-32601}})");
+    auto none = Agents::Acp::PlanAnswer(heard);
+    CHECK(none && none->empty());
+    // Claude Code's are lines.
+    heard = "{}\n" R"({"type":"control_response","response":{"request_id":"plan","response":{"rate_limits":{"five_hour":{"utilization":7}}}}})" "\n";
+    auto claude = Agents::Of(L"claude").PlanAnswer(heard);
+    CHECK(claude && claude->size() == 1);
 }

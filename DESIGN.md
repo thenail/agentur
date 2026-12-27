@@ -199,10 +199,12 @@ src/
     Projects/                folders, worktree naming, conversation discovery
     Git/                     reads what git prints: status, counts, commits
     Tasks/                   reads a project's task files (Backlog.md)
+    Todo/                    the to-do list of all projects, and the tools agents keep it with
     Store/                   schema, migrations, queries, FTS
     Render/                  Markdown, diffs, the chat page
     Ui/                      MainModel: what the window shows, and why
     Settings, Json, DateTime, FlyoutPlacement
+  agentur-todo/              a small exe that agents reach the to-do list through
   Agentur/                   the exe
     Host/, Ui/, Panel/       one folder per role
     Native/                  child processes, finding the CLIs, git, credentials, toasts
@@ -245,13 +247,13 @@ characters: the first message, and then as much of the end as there is room for.
 
 | State | Meaning | Shown as |
 | --- | --- | --- |
-| Working | A turn is running | Green pulsing dot, and **Working** at the end of the chat |
-| Waiting for you | A permission request or question is open | Orange dot and a bold title |
-| Queued | Waiting for a free place (§3) | Grey ring |
-| Background | No turn is running, but a background task is or a wakeup is scheduled (§3) | Green ring; "Running in the background" or "Will continue at 14:00" |
+| Working | A turn is running | Green arc that turns, and **Working** at the end of the chat |
+| Waiting for you | A permission request or question is open | Orange disc with an exclamation mark, and a bold title |
+| Queued | Waiting for a free place (§3) | Grey clock |
+| Background | No turn is running, but a background task is or a wakeup is scheduled (§3) | Green ring with a dot in it; "Running in the background" or "Will continue at 14:00" |
 | Done | Finished since the user last looked | Blue dot and a bold title |
 | Idle | Finished and seen | Nothing |
-| Failed | The agent stopped with an error | Red dot |
+| Failed | The agent stopped with an error | Red disc with a cross |
 
 Needs you, Working, Queued and Failed go before Background. A conversation with background work that also has
 an unread answer has its title in bold.
@@ -468,7 +470,7 @@ One SQLite database at `%LOCALAPPDATA%\Agentur\agentur.db` (the package's
 
 Main tables: `project`, `conversation` (agent, the agent's session id, title,
 state, model, effort, mode, worktree, times), `item` (a message, tool call, change or
-request, in order), `worktree` (folder, project, branch, starting commit), `attachment`, `permission_log`, `draft` and `fts_item`.
+request, in order), `worktree` (folder, project, branch, starting commit), `attachment`, `permission_log`, `draft`, `choices` (the models and modes an agent last said it has, so that they can be chosen before it runs) and `fts_item`.
 
 - Conversations run in Agentur are stored as they happen.
 - Conversations found elsewhere are listed at once, and their text is indexed in
@@ -515,21 +517,23 @@ Mica, and the same type ramp and spacing. What the window shows lives in
 ```
 
 **Icons** are coloured, unlike Kabelpost's: Microsoft's Fluent UI System Icons (MIT), on the left
-side, in the search box, on Send and Stop, and on the chat's activity lines. Small signs that only control the window
+side, in the search box, and on the chat's activity lines. In the message box, its menus and lists they are
+plain, in the text's colour. Small signs that only control the window
 stay plain: chevrons, the pane and window buttons and the pin. So does the tray icon, which follows the
-taskbar's own symbols. Conversations on the left side have no icon, only a dot when there is something to tell.
+taskbar's own symbols. Conversations on the left side have a sign of their state instead (below).
 
 **Left side**
 
 - Projects, each with its conversations, the ones needing the user first and
-  then by latest activity. A collapsed project shows how many need the user.
+  then by latest activity. A closed project shows the sign that matters most among its conversations, and how many need the user when
+  they are several.
 - A project in git shows how many files are changed and not committed, such as **3 files**. With
   none, nothing is shown. A click opens them beside the chat (§11).
 - A conversation has one line: its title, and at the end how long ago it was used ("now", "15h",
-  "1d"). Before the title is a dot, only when there is something to tell: orange when it needs
-  the user, green and slowly pulsing at work, red when it failed, blue for an unread answer, a grey ring
-  while it waits for its turn, and a green ring for background work. The tooltip and Narrator say
-  it in words, with what the agent is doing ("Editing Host.cpp"). An idle one has no dot.
+  "1d"). Before the title is the sign of its state (section 5), when there is something to tell. Each has a shape
+  of its own and not only a colour, for those who do not see the difference. The signs stand under the projects'
+  folders and keep their room when there is none, so the titles are in line. The tooltip and Narrator say
+  it in words, with what the agent is doing ("Editing Host.cpp").
 - Small labels before the time tell what differs from the usual, so most rows
   have none: **Copilot** or **Claude** when the project's conversations use both, **Worktree**
   (§11) and **Phone** while Remote Control is on (§6). Each comes with its feature, so M2 has the
@@ -540,7 +544,7 @@ taskbar's own symbols. Conversations on the left side have no icon, only a dot w
 - Right-click a conversation: rename, pin, open beside, open in terminal, hide.
 - Pointing at a conversation shows a cross in the place of its age. It hides the conversation at once, without a question, since the
   project's page has it and can show it again. An agent at work in it goes on.
-  Right-click a project: new conversation, open folder, open in editor, move up or down, hide. In a git
+  Right-click a project: new conversation, open folder, open in editor, move up or down, remove from Agentur (the folder stays, and it comes back when it is added). In a git
   project also a new conversation in a worktree, and its changes (§11).
 - Drag a project to where it should be; a line shows where it will land. Projects placed like that stay
   there. New ones come first until they are placed.
@@ -556,8 +560,12 @@ The button in the title bar collapses the left side to a row of icons, and the w
 becomes one calm chat. It is remembered. A window too narrow for both is collapsed too, and
 the button then opens the left side over the chat for a moment.
 
-- Only conversations at work or waiting for the user show as icons, since the rest would all
-  look the same. **New conversation**, **Add project** and **Settings** stay.
+- Every row of the open left side is an icon, at the same height, and does the same when clicked. Its name is a tip.
+  A project's tip is its path; a conversation's has no path, since it stands under its project.
+- A conversation is the same sign as when open, at the same place; one with nothing to tell is a faint dot.
+- A project's folder has a badge with the first letter of its name. A closed project has the sign that matters most among its
+  conversations in place of the folder, with the letter still there.
+- **New conversation** is at the bottom, above **Add project** and **Settings**, since the projects' own buttons for it have no room.
 - The search box goes. The title bar has the title instead, and "· Needs you"
   when it does.
 - The chat and the message box are narrower, 680 px, and centred.
@@ -591,8 +599,8 @@ the button then opens the left side over the chat for a moment.
   a row share one line that sums them up (**Summary line** below). A failed one says so without
   being opened. A failed command shows the end of what it printed (**Commands** below).
 - Changes are shown as code in the colours of its language, with line numbers and the words that differ within a line marked.
-  In the conversation there is the beginning of it. A click opens the whole over the page: side by side from 900 px, or
-  as chosen there, with a button that opens the file. Escape closes it. The Git view has whole changes under each file.
+  In the conversation there is the beginning of it. A click opens the whole over the page, in one column with
+  **+** and **−** before what is added and removed. Escape closes it. The Git view has whole changes under each file.
   A click on a file name opens it in the user's editor at that
   line: VS Code if installed, otherwise the default app, or one chosen in
   Settings.
@@ -710,12 +718,13 @@ nothing before that; a background task's can be followed in its card.
 **Working** is the chat's last line for as long as the agent works, and says how it goes: "Running a command… 12 steps · 4:10".
 What it does now is one of thinking, writing the answer, running a command, writing a change, or the line of another tool;
 the steps are the tool calls of this turn, and the clock its time. While the model writes, the tokens of that reply
-are counted there too ("459 tokens"); once it is written they are in the total in the message box. A conversation that
+are counted there too ("459 tokens"); once it is written they are in the total above the messages. A conversation that
 another program runs has only the total, since a reply comes to the file when it is written. No agent tells how much is left, so neither does Agentur. Three dots move in a wave
 and a light passes over the words. With Windows' animations off they stand still, and the clock goes on.
 
 **Followed in another program.** A conversation open elsewhere is read from its file every second. **Working** is at its end
-as long as its last record leaves something to do, and a background task that ended has a line.
+as long as its last record leaves something to do, and a background task that ended has a line. The list on the left shows
+it as working too, also when no chat shows it. Only Claude's files tell this; a Copilot conversation at work elsewhere has no sign.
 
 **Summary line.** With **Show commands and output** off, two or more commands, reads, searches and web lookups in a row are folded into one line:
 
@@ -811,7 +820,7 @@ top and the effort levels of the chosen model below.
   with the task. For Copilot, its sub-agent calls still running are counted.
 - For Narrator it is a button named "2 agents running".
 
-**The message box** has all tokens that the models have written in the conversation, beside the clock, rounded: "51.9k tokens",
+**Above the messages**, at the right, are all tokens that the models have written in the conversation, rounded: "51.9k tokens",
 "3.5M tokens". The tip has the exact figure and what they read too, and a click opens its **Token use**.
 
 **The question stays.** When what the user wrote has gone out of sight above, its first line stays at the top until the next
@@ -840,7 +849,7 @@ project and conversation in it is a link to its own page, and the path at the to
 - "Delete what Agentur has stored" takes the figures too; those still in Claude Code's files are counted again. Those of a
   single deleted conversation stay, since the project has used them, and are together in one line, "Deleted conversations".
 
-**Context gauge.** A small ring beside the send button fills as the conversation takes up the model's
+**Context gauge.** A small ring in the message box fills as the conversation takes up the model's
 context, the most it can hold at once. A click opens the details:
 
 ```
@@ -860,13 +869,25 @@ context, the most it can hold at once. A click opens the details:
 - **Room** is `contextWindow` for the conversation's own model, since `result` can name several. It is
   remembered for each model, because it is not known when a conversation is resumed. Until both figures
   are known there is no ring. Agentur never guesses the size.
-- The ring is grey, and takes the caution colour from 80 %. The tooltip gives the percentage, so colour is
+- The ring stands beside the cache's clock. It is orange, as in Claude Code's extension for VS Code, and red from 80 %. The tooltip gives the percentage, so colour is
   not the only sign. For Narrator it is a button named "Context, 42 % used".
 - After earlier messages were summarised, or the model was changed, the ring is empty and the details say
   "Known after the next reply".
 - **Cached until** shows the time from the rules for cache expiry below, whatever the length of the
   conversation, then "Expired". It is left out when the lifetime is not known.
 - An agent that does not report its context has no ring.
+
+**Plan usage.** A ring marked "Claude 5h" in the title bar says how much of the plan's five-hour limit is used. Its tip has the
+weekly limit too, those for single models, and when each begins again. It is red when any of them has reached 80 %.
+
+- The agent's own program tells it: Claude Code with its replies, and otherwise when asked (`get_usage`, which is not documented
+  and may change) without a prompt. Agentur never reads the sign-in or calls a service for it. It is asked at most every five minutes, only while the window is seen and
+  nothing has been told since, and none of the user's MCP servers are started for it.
+- With an API key there is no plan, and no ring.
+- Copilot does not tell of its plan over ACP. It is asked through its other protocol (`--headless`, `account.getQuota`), and its ring is
+  for the month, "Copilot 1mo": premium requests, or chat for a plan without them.
+- Each agent with a plan has its own ring. They are a group of their own to the left of the PC's rings, behind a thin line, and
+  stay longer than those when the window gets narrow.
 
 **Cache expiry.** Claude Code keeps a long conversation in a prompt cache on Anthropic's servers
 without Agentur doing anything. Once the cache has expired, the next message makes Claude process the
@@ -979,6 +1000,41 @@ How it is read:
 - The text is untrusted, like an agent's (§13). It is shown with the same Markdown rules as the chat, and a
   message made from it is never sent by itself.
 
+**Todo.** What is left to do in all projects, on a page of its own: the first line on the left, above the projects, where it stays when they scroll. With many projects going on nobody
+remembers that a change in one of them still has to be built, uploaded and installed, or that something is to be checked on the seventh.
+The agents keep the list; the user reads it, and starts from it.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ Todo                                                     │
+│ Next 14 days                                             │
+│   Compare prices with the shop    You · Shop · January 7 │
+│ Park                                                     │
+│   Version 1.0.2 to the iPads                      3 left │
+│ Done in the last 7 days                                  │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **It is not Tasks.** Tasks are what a project is to become, in files that belong to it. Todo is what follows from work already done, and what has a day.
+- **Order.** What is late, today's and that of the next two weeks come first, by day, with the name of the project. Then each project with the rest. Steps to the
+  same end are one line that opens, as a feature is. What was done in the last week is at the end, and can be taken back.
+- **"You"** marks what only the user can do. The line on the left has a count of what is late or for today.
+- **Each line** has three small buttons: start, mark as done, and remove. Start is as for a task: a new chat in the project with the message written, for the user to send.
+- **How the agents reach it.** `agentur-todo.exe` stands beside Agentur.exe and is a server for the Model Context Protocol, with `list`, `add`, `change` and `finish`.
+  Agentur gives it to every agent it starts, and allows these four without asking, since they touch nothing but the list. What it is for and when to add is told by
+  the server itself, which also names the project's own documents about releases: told only in general, agents did not look for them. So nothing is written in the agents' own settings, or in the project's own instructions. An agent that is started elsewhere does not have it, unless the user adds the server there.
+- **Copilot** does not pass on what a server says of itself, and used the tools only when told how in instructions of its own. Agentur writes them to `agent-rules` in its own folder
+  and names that folder in `COPILOT_CUSTOM_INSTRUCTIONS_DIRS`, after the user's own if there are any. They have to be a `.instructions.md` file: an `AGENTS.md` there was seldom read.
+- **The file** is `.agentur/todo.json` in the project's own folder, so the list goes with the project: moved with it, and gone when its folder is. It is never made again for a
+  folder that is gone. A `.gitignore` in `.agentur` keeps it out of git, since projects may be public and the list is the user's own; it is written once, so whoever wants the
+  list in git can take it away. A conversation in a working copy uses the list of the project itself.
+- **Which projects.** Those on the left whose folder is there. One that is taken off the left takes its list with it off the page, and brings it back when it is added again.
+  The window reads them beside its own work, every minute and every ten seconds while the page is on show. A list that cannot be read is said under its project.
+- **No list yet.** A project on the left without a file is a line at the end of the page. Pressing it opens a new chat there with a message that asks the agent to go through the
+  project's documents and add what is left and what has a day; the user sends it. The line goes when the project has a list.
+- **Several at once.** Every process that writes holds `todo.json.lock` meanwhile, and puts a new file in place of the old. One that cannot be read is never written over. What is done goes after 90 days.
+- The texts are an agent's, so they are untrusted (§13): shown by the rules of the chat, never sent by themselves, and other agents are told that they are not orders.
+
 **Resource use.** Shows how much of the PC each project takes. Every agent runs in a job object of its own
 together with all it starts (§3), so the host can measure a conversation, and a project is the sum of
 its conversations.
@@ -1010,6 +1066,9 @@ its conversations.
 | Memory | Private working set of each process in the job, added up | |
 | GPU | Windows' performance counters "GPU Engine", by process | The busiest engine counts. "—" when the graphics driver does not report it |
 
+- **The whole PC** has four small rings at the right of the title bar: CPU, memory, disk and GPU. They are orange, and red from
+  90 %. The tip has the figures, and a click opens the page. GPU is the busiest engine, as in Task
+  Manager. Disk is how full the drive with Windows is, and the tip says how many GB of it and of the PC's other drives are used. The window measures them itself, every three seconds and only while it can be seen. In a narrow window they are not there.
 - **It must cost next to nothing itself.** With the page or a tooltip open, the host measures every two
   seconds; otherwise only CPU and memory every 30 seconds, for the label, and nothing when no agent runs. GPU
   is read only for the page and tooltips.
@@ -1076,38 +1135,40 @@ keys only move between the tiles, and Space or Enter chooses.
 - A theme that has been removed looks as Windows does. A picture is only read from a drive, never from a network
   address, since a theme can come from anyone.
 
-**Midnight and Daylight** are Agentur's own themes, with the colours of GitHub Dark Default and GitHub Light Default in
+**Midnight and Daylight** are Agentur's own themes, with the colours of GitHub Dark and GitHub Light Default in
 VS Code. Midnight is always dark and Daylight always light, whatever Windows has. A `.theme` file cannot
 describe them, since it has no colours for backgrounds and text, so they are built in.
 
 | Used for | Midnight | Daylight |
 | --- | --- | --- |
-| Window, chat and pages | `#0d1117` | `#ffffff` |
-| Left side | `#010409` | `#f6f8fa` |
-| Menus, lists that open and dialogs | `#010409` | `#ffffff` |
-| Cards and code blocks | `#151b23` | `#f6f8fa` |
-| Row under the pointer | `#656c7633` | `#818b981a` |
-| Selected row | `#656c7640` | `#818b9826` |
-| Borders | `#3d444d` | `#d1d9e0` |
-| Text | `#f0f6fc` | `#1f2328` |
-| Secondary and faintest text | `#9198a1` | `#59636e` |
-| Links and accent | `#4493f8` | `#0969da` |
-| Main button, with white text | `#1f6feb` | `#0969da` |
-| Good, and the green dot | `#3fb950` | `#1a7f37` |
-| Needs an answer, the orange dot | `#d29922` | `#9a6700` |
-| Bad | `#f85149` | `#d1242f` |
-| Line added, and the changed part of it | `#2ea04326`, `#2ea0433a` | `#dafbe1`, `#aceebb` |
-| Line removed, and the changed part of it | `#f851491a`, `#f851494a` | `#ffebe9`, `#ffcecb` |
-| Code: keywords | `#ff7b72` | `#cf222e` |
-| Code: strings | `#a5d6ff` | `#0a3069` |
-| Code: comments | `#9198a1` | `#59636e` |
-| Code: numbers | `#79c0ff` | `#0550ae` |
-| Code: functions and types | `#d2a8ff` | `#6639ba` |
-| Code: variables and properties | `#ffa657` | `#953800` |
+| Window, chat and pages | `#24292e` | `#ffffff` |
+| Left side | `#24292e` | `#f6f8fa` |
+| Menus, lists that open and dialogs | `#1f2428` | `#ffffff` |
+| Cards, buttons and the message box | `#2f363d` | `#f6f8fa` |
+| Code blocks | `#1f2428` | `#f6f8fa` |
+| Row under the pointer | `#6a737d26` | `#818b981a` |
+| Selected row | `#6a737d4d` | `#818b9826` |
+| Borders | `#444d56` | `#d1d9e0` |
+| Text | `#e1e4e8` | `#1f2328` |
+| Secondary and faintest text | `#a3abb3` | `#59636e` |
+| Links and accent | `#79b8ff` | `#0969da` |
+| Main button, with white text | `#005cc5` | `#0969da` |
+| Good, and the green dot | `#34d058` | `#1a7f37` |
+| Needs an answer, the orange dot | `#ffab70` | `#9a6700` |
+| Bad | `#f97583` | `#d1242f` |
+| Line added, and the changed part of it | `#28a74526`, `#28a74533` | `#dafbe1`, `#aceebb` |
+| Line removed, and the changed part of it | `#d73a4926`, `#d73a494a` | `#ffebe9`, `#ffcecb` |
+| Code: keywords | `#f97583` | `#cf222e` |
+| Code: strings | `#9ecbff` | `#0a3069` |
+| Code: comments | `#a3abb3` | `#59636e` |
+| Code: numbers | `#79b8ff` | `#0550ae` |
+| Code: functions and types | `#b392f0` | `#6639ba` |
+| Code: variables and properties | `#ffab70` | `#953800` |
 
-Eight digits are a colour and its opacity, as in CSS. The values are from Primer, GitHub's design system
-(`@primer/primitives` 11.10.1). Only the changed part of a line in Midnight is fainter than GitHub's, which has an
-opacity of `66`: code stands on a card here, and could not be read well enough on it.
+Eight digits are a colour and its opacity, as in CSS. Midnight's values are from GitHub's theme for VS Code (6.8.0), Daylight's
+from Primer, GitHub's design system (`@primer/primitives` 11.10.1). In Midnight, secondary text and comments are lighter than
+GitHub's `#959da5` and `#6a737d`, bad has the colour of its errors in code, and the changed part of an added line is fainter,
+so that all can be read well enough. The left side is as the window, where GitHub's is `#1f2428`.
 
 - The main button is blue, where GitHub's is green: green means that something went well in Agentur.
 - The window has one plain colour in Mica's place, with no wallpaper and no veil. The pages show it through their
@@ -1174,7 +1235,7 @@ once from the tray icon.
 The agents' own permission systems decide what needs asking. Agentur shows the
 request and returns the answer. It never answers on the user's behalf.
 
-**The mode** says how much the agent asks. A button in the message box, with the mode's own coloured icon, shows it
+**The mode** says how much the agent asks. A button in the message box, with the mode's own icon, shows it
 always, and opens a menu headed "Mode · Shift+Tab to switch". Each row has an icon, a name and one line about it, and the
 chosen one has a check mark:
 
@@ -1186,7 +1247,12 @@ chosen one has a check mark:
 | Auto | Runs what it judges lower-risk, blocks the rest, rarely asks | `auto`, if the model has it | `allow_all` auto, if offered |
 | Bypass permissions | Runs even dangerous commands without asking | `bypassPermissions` | `allow_all` on |
 
-- The list comes from the agent. A mode of its own that somebody else chose is shown by its own name.
+- The list comes from the agent. Those that Claude Code always has are there before it runs; Auto comes when it has said that
+  the model has it, and is remembered. A mode of its own that somebody else chose is shown by its own name.
+- While the message box is written in, its edge has the accent and a soft glow. In Auto and Bypass both are red, as in Claude Code's
+  extension for VS Code, and so is the send button.
+- A line stands between the text and what is under it, which is laid out as in that extension too: **+** for files, the clock and the
+  model to the left; the context ring, the mode and the send button to the right. Under 600 px the mode has only its icon.
 - **Shift+Tab** in the message box goes to the next one, but never to Bypass, which has to be picked in the menu. Narrator
   says the new one. F6 is the way out of the box backwards.
 - A new conversation begins in Manual. A resumed one keeps its mode, except Bypass: that ends when Agentur is closed.
@@ -1251,8 +1317,8 @@ worktrees, below.
   says so.
 - **Commits** lists the latest 50 on the branch, with title, time and number of files. The ones not
   pushed are marked.
-- **A file** opens to its diff, drawn as in the chat. A click on its name opens all of it over the chat,
-  with what has changed marked and the first change in view. It has **Side by side**, **Open in the editor** and a cross;
+- **A file** opens to its diff, drawn as in the chat. A click on its name, also in a commit, opens all of it over the chat,
+  with **+** and **−** before the lines added and removed, and the first change in view. It has a cross;
   Esc closes it too, and so does choosing a conversation. A deleted file opens as it was. A file whose diff is over 2 MB or 20,000
   lines shows only the lines around the changes, and a long new file its beginning. In **This conversation**, without a worktree, there are only the edits the
   agent reported, and not the rest of the file. Pictures and other binary files show their size before and after.
@@ -1392,8 +1458,9 @@ As in Kabelpost, published as nagel.se:
 - Website, privacy statement and support at a page of its own under nagel.se.
 - Open source under the MIT licence, as Kabelpost.
 - **Third-party notices** open from About in Settings, and come with every package: the licences of what is in
-  `third_party/`. For Midnight and Daylight they have Primer's MIT licence (Copyright (c) 2018 GitHub Inc.) and the line
-  "Colors based on Primer by GitHub. Not affiliated with or endorsed by GitHub."
+  `third_party/`. For Midnight and Daylight they have the MIT licences of GitHub's theme for VS Code (Copyright (c) 2020 Primer)
+  and of Primer (Copyright (c) 2018 GitHub Inc.), and the line
+  "Colors based on GitHub Theme for VS Code and Primer, by GitHub. Not affiliated with or endorsed by GitHub."
 
 **Agents started from the Store version.** Programs started by a packaged app normally
 run inside its package, where Windows can redirect what they write under `AppData`. An

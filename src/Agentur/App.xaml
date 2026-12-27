@@ -74,6 +74,12 @@
                 <Setter Property="FontSize" Value="{ThemeResource CaptionSize}" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             </Style>
+            <!-- What can be chosen under the message box -->
+            <Style x:Key="ChoiceText" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="FontSize" Value="{ThemeResource CaptionSize}" />
+                <Setter Property="TextWrapping" Value="NoWrap" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
             <Style x:Key="StrongText" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
                 <Setter Property="FontSize" Value="{ThemeResource BodySize}" />
             </Style>
@@ -100,31 +106,75 @@
             </Style>
 
             <!-- What there is to tell of a conversation on the left side -->
-            <Style x:Key="Dot" TargetType="Ellipse">
-                <Setter Property="Width" Value="9" />
-                <Setter Property="Height" Value="9" />
-                <Setter Property="Margin" Value="0,1,0,0" />
-                <Setter Property="VerticalAlignment" Value="Center" />
+            <!-- The state of a conversation. The shapes are in Icons.cpp: one in a style shows in one place only -->
+            <Style x:Key="Sign" TargetType="PathIcon">
+                <Setter Property="Width" Value="16" />
+                <Setter Property="Height" Value="16" />
             </Style>
-            <Style x:Key="DotWaiting" TargetType="Ellipse" BasedOn="{StaticResource Dot}">
-                <Setter Property="Fill" Value="{ThemeResource DotOrange}" />
+            <Style x:Key="SignWaiting" TargetType="PathIcon" BasedOn="{StaticResource Sign}">
+                <Setter Property="Foreground" Value="{ThemeResource DotOrange}" />
             </Style>
-            <Style x:Key="DotWorking" TargetType="Ellipse" BasedOn="{StaticResource Dot}">
-                <Setter Property="Fill" Value="{ThemeResource DotGreen}" />
+            <Style x:Key="SignWorking" TargetType="PathIcon" BasedOn="{StaticResource Sign}">
+                <Setter Property="Foreground" Value="{ThemeResource DotGreen}" />
             </Style>
-            <Style x:Key="DotQueued" TargetType="Ellipse" BasedOn="{StaticResource Dot}">
-                <Setter Property="Stroke" Value="{ThemeResource TextFillColorSecondaryBrush}" />
-                <Setter Property="StrokeThickness" Value="1.5" />
+            <Style x:Key="SignQueued" TargetType="PathIcon" BasedOn="{StaticResource Sign}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             </Style>
-            <Style x:Key="DotFailed" TargetType="Ellipse" BasedOn="{StaticResource Dot}">
-                <Setter Property="Fill" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+            <Style x:Key="SignFailed" TargetType="PathIcon" BasedOn="{StaticResource Sign}">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
             </Style>
-            <Style x:Key="DotBackground" TargetType="Ellipse" BasedOn="{StaticResource Dot}">
-                <Setter Property="Stroke" Value="{ThemeResource DotGreen}" />
-                <Setter Property="StrokeThickness" Value="1.5" />
+            <Style x:Key="SignUnread" TargetType="PathIcon" BasedOn="{StaticResource Sign}">
+                <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
             </Style>
-            <Style x:Key="DotUnread" TargetType="Ellipse" BasedOn="{StaticResource Dot}">
-                <Setter Property="Fill" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            <Style x:Key="SignBackground" TargetType="PathIcon" BasedOn="{StaticResource Sign}">
+                <Setter Property="Foreground" Value="{ThemeResource DotGreen}" />
+            </Style>
+            <Style x:Key="SignNone" TargetType="PathIcon" BasedOn="{StaticResource Sign}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+            </Style>
+
+            <!-- How much is used, as in Claude Code's extension for VS Code; red when it is nearly all -->
+            <Style x:Key="Ring" TargetType="ProgressRing">
+                <Setter Property="Foreground" Value="{ThemeResource DotOrange}" />
+                <Setter Property="Background" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                <Setter Property="IsIndeterminate" Value="False" />
+                <Setter Property="Width" Value="16" />
+                <Setter Property="Height" Value="16" />
+                <Setter Property="MinWidth" Value="16" />
+                <Setter Property="MinHeight" Value="16" />
+            </Style>
+            <Style x:Key="RingHigh" TargetType="ProgressRing" BasedOn="{StaticResource Ring}">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+            </Style>
+
+            <!-- The message box: at rest, written in, and when the agent does not ask first -->
+            <Style x:Key="BoxEdge" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+            </Style>
+            <Style x:Key="BoxEdgeWriting" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            </Style>
+            <Style x:Key="BoxEdgeUnasked" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+            </Style>
+
+            <Style x:Key="SendFill" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            </Style>
+            <Style x:Key="SendFillUnasked" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+            </Style>
+            <Style x:Key="SendIcon" TargetType="FontIcon">
+                <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="SendIconUnasked" TargetType="FontIcon">
+                <Setter Property="Foreground" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
+            </Style>
+
+            <!-- On the icons of the left side when it is collapsed -->
+            <Style x:Key="BadgeLetter" TargetType="InfoBadge">
+                <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
             </Style>
 
             <!-- Small text on the left side, and that which wants the user -->
