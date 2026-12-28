@@ -193,12 +193,10 @@ function tokenLines() {
   const lines = []
   if (view.path) lines.push(make('nav', { class: 'path' }, ...view.path.flatMap((step, i) => [i > 0 && make('span', { 'aria-hidden': 'true' }, '\u203A'),
     step.key ? make('a', { tabIndex: 0, 'data-key': step.key, onclick: () => post('under', { key: step.key }) }, step.text) : make('span', { class: 'here' }, step.text)]).filter(Boolean)))
+  if (view.action) lines.push(make('div', { class: 'periods' }, make('button', { class: 'button', 'data-key': view.action.key, onclick: () => post('button', { key: view.action.key }) }, view.action.text)))
   if (view.choices) lines.push(make('div', { class: 'periods' }, ...view.choices.map((c) => make('button', { class: 'button', 'aria-pressed': String(!!c.on), 'data-key': 'choice ' + c.key, onclick: () => post('button', { key: c.key }) }, c.text))))
   if (view.charts) lines.push(make('div', { class: 'charts' }, ...view.charts.map((c) => c.lines ? graphOf(c) : chartOf(c))))
-  if (view.limits) {
-    if (view.nothing) lines.push(make('div', { class: 'nothing' }, view.nothing))
-    lines.push(...limitsOf(view.limits))
-  }
+  if (view.limits) lines.push(...limitsOf(view.limits))
   return lines.concat((view.tables ?? []).flatMap(tableOf))
 }
 
@@ -208,7 +206,7 @@ function draw() {
   if (writing?.type === 'number') return writing.addEventListener('blur', () => setTimeout(draw), { once: true })
   const focused = document.activeElement?.dataset?.key
   const lines = (view.tabs ? [tabsOf(view.tabs)] : []).concat(tokenLines(),
-    view.nothing && !view.limits ? [make('div', { class: 'nothing' }, view.nothing)] : [], (view.groups ?? []).flatMap(linesOf))
+    view.nothing ? [make('div', { class: 'nothing' }, view.nothing)] : [], (view.groups ?? []).flatMap(linesOf))
   if (view.note) lines.push(make('div', { class: 'remark' }, view.note))
   main.replaceChildren(...lines)
   if (focused) document.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true })

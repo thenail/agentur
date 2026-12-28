@@ -122,12 +122,15 @@ namespace Agentur::Core::Agents::Claude::Control
         auto request = Json::Value::MakeObject();
         request.Set(L"subtype", L"initialize");
         request.Set(L"perTaskStopAffordance", true);
+        // What the user may want to say next, after a turn. Those that do not
+        // know of it pay no heed.
+        request.Set(L"promptSuggestions", true);
         return Request(requestId, std::move(request));
     }
 
     namespace
     {
-        constexpr wchar_t AskedPlan[] = L"plan";
+        constexpr wchar_t Begun[] = L"start", AskedPlan[] = L"plan";
         /// Others are for things the user has not heard of.
         constexpr std::pair<wchar_t const*, wchar_t const*> Limits[]{ { L"five_hour", L"" }, { L"seven_day", L"" }, { L"seven_day_opus", L"Opus" }, { L"seven_day_sonnet", L"Sonnet" } };
     }
@@ -141,9 +144,64 @@ namespace Agentur::Core::Agents::Claude::Control
     {
         auto request = Json::Value::MakeObject();
         request.Set(L"subtype", L"get_usage");
-        // What it says of the user's habits takes long, and is not shown.
+        // What it says of the user's habits takes long.
         request.Set(L"skip_behaviors", true);
-        return { Initialize(L"start"), Request(AskedPlan, std::move(request)) };
+        return { Initialize(Begun), Request(AskedPlan, std::move(request)) };
+    }
+
+    std::vector<std::string> ReportQuestion()
+    {
+        auto request = Json::Value::MakeObject();
+        request.Set(L"subtype", L"get_usage");
+        return { Initialize(Begun), Request(AskedPlan, std::move(request)) };
+    }
+
+    bool ReportAnswer(std::string_view line, Usage::Report& report)
+    {
+        auto message = Json::Parse(Json::FromUtf8(line));
+        auto outer = message && TextOf(*message, L"type") == L"control_response" ? message->Find(L"response") : nullptr;
+        if (!outer) return false;
+        auto id = TextOf(*outer, L"request_id");
+        auto answer = outer->Find(L"response");
+        if (id == Begun)
+        {
+            if (auto account = answer ? answer->Find(L"account") : nullptr)
+            {
+                report.Email = TextOf(*account, L"email");
+                report.Organization = TextOf(*account, L"organization");
+                report.Plan = TextOf(*account, L"subscriptionType");
+            }
+            return false;
+        }
+        if (id != AskedPlan) return false;
+        auto habits = answer ? answer->Find(L"behaviors") : nullptr;
+        auto parts = [](Json::Value const* list, wchar_t const* name, std::vector<Usage::Spent>& into)
+        {
+            if (!list) return;
+            for (auto const& each : list->Items())
+            {
+                auto percent = each.Find(L"pct");
+                Usage::Spent part{ TextOf(each, name), TextOf(each, L"detail"), percent ? static_cast<int>(std::lround(percent->AsNumber().value_or(0))) : 0 };
+                if (!part.Name.empty()) into.push_back(std::move(part));
+            }
+        };
+        auto read = [&](wchar_t const* name, Usage::Period& into)
+        {
+            auto period = habits ? habits->Find(name) : nullptr;
+            // One that is older has no words for them.
+            if (!period || !period->Find(L"recommendations")) return;
+            report.Told = true;
+            parts(period->Find(L"recommendations"), L"title", into.Habits);
+            for (auto kind : { L"skills", L"agents", L"plugins", L"mcp_servers" }) parts(period->Find(kind), L"name", into.Extras);
+            std::stable_sort(into.Extras.begin(), into.Extras.end(), [](auto const& a, auto const& b) { return a.Percent > b.Percent; });
+            if (auto fix = period->Find(L"fix"))
+                if (auto messages = fix->Find(L"messages"))
+                    for (auto const& each : messages->Items())
+                        if (auto text = each.AsString().value_or(L""); !text.empty()) into.Fix += (into.Fix.empty() ? L"" : L"\n\n") + text;
+        };
+        read(L"day", report.Day);
+        read(L"week", report.Week);
+        return true;
     }
 
     std::optional<std::vector<Usage::Limit>> PlanAnswer(std::string_view line)

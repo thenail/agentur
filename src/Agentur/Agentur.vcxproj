@@ -241,6 +241,8 @@
     </ClCompile>
     <ClCompile Include="Resources.cpp" />
     <ClCompile Include="MainWindow.Use.cpp" />
+    <ClCompile Include="MainWindow.Plan.cpp" />
+    <ClCompile Include="MainWindow.Pc.cpp" />
     <ClCompile Include="Native\Job.cpp" />
     <ClCompile Include="Native\Gauge.cpp" />
     <ClCompile Include="Native\PcMeter.cpp" />

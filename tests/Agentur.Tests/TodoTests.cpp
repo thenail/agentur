@@ -187,6 +187,19 @@ TEST(Todo_ThePage)
     auto const& last = fresh.Find(L"groups")->Items().at(0);
     CHECK(!TextOf(fresh, L"nothing").empty() && TextOf(last, L"name") == L"No list yet");
     CHECK_EQ(std::wstring(L"fill 0|C:\\Dev\\Zoo"), TextOf(last.Find(L"rows")->Items().at(0), L"key"));
+
+    // On the project's own page its name is not said again.
+    Todo::List shop;
+    for (auto const& each : list.Items)
+        if (Todo::SameFolder(each.Project, L"C:\\Dev\\Shop")) shop.Items.push_back(each);
+    auto alone = Todo::Page(shop, L"2026-12-27", now, say, L"en-US", {}, {}, true);
+    names.clear();
+    for (auto const& each : alone.Find(L"groups")->Items()) names.push_back(TextOf(each, L"name"));
+    CHECK(names.back() == L"Other" && std::find(names.begin(), names.end(), L"Shop") == names.end());
+    CHECK(Json::Write(alone).find(L"\x00B7 Shop") == std::wstring::npos);
+    alone = Todo::Page({}, L"2026-12-27", now, say, L"en-US", {}, { L"C:\\Dev\\Zoo" }, true);
+    CHECK(alone.Find(L"groups")->Items().empty());
+    CHECK_EQ(std::wstring(L"fill 0|C:\\Dev\\Zoo"), TextOf(*alone.Find(L"action"), L"key"));
 }
 
 TEST(Todo_TheAgentIsToldWhereTheProjectSaysHowItIsReleased)

@@ -2,6 +2,7 @@
 #include "Agents/Claude/Session.h"
 #include "Chat/Describe.h"
 #include "Chat/Form.h"
+#include "Lines.h"
 #include "Times.h"
 #include <objbase.h>
 #include <algorithm>
@@ -47,7 +48,7 @@ namespace Agentur::Core::Agents::Claude
         bool IsSilent(std::wstring_view type)
         {
             constexpr std::wstring_view silent[]{
-                L"keep_alive", L"tool_progress", L"tool_use_summary", L"prompt_suggestion", L"thinking_tokens", L"hook_started",
+                L"keep_alive", L"tool_progress", L"tool_use_summary", L"thinking_tokens", L"hook_started",
                 L"hook_progress", L"session_state_changed", L"vcs_state_changed", L"files_persisted", L"memory_recall",
                 L"mirror_error", L"worker_shutting_down", L"elicitation_complete", L"control_request_progress", L"plugin_install",
                 L"background_tasks_changed", L"active_goal", L"transcript_mirror", L"streamlined_text", L"post_turn_summary" };
@@ -103,6 +104,7 @@ namespace Agentur::Core::Agents::Claude
     void Session::Say(Message message)
     {
         AddSaid(message);
+        m_suggested.clear();
         m_working = true;
         m_stopping = false;
         m_finishedTask.clear();
@@ -690,6 +692,14 @@ namespace Agentur::Core::Agents::Claude
             if (auto error = TextOf(message, L"error"); !error.empty()) Notice(L"signIn", error, {}, State::Failed);
         }
         else if (type == L"conversation_reset") Notice(L"cleared");
+        else if (type == L"prompt_suggestion")
+        {
+            auto text = TextOf(message, L"suggestion");
+            std::replace_if(text.begin(), text.end(), [](wchar_t c) { return c == L'\n' || c == L'\r' || c == L'\t'; }, L' ');
+            Core::TrimEnd(text);
+            // Longer than this it is no suggestion, and would not fit the box.
+            m_suggested = text.size() <= 300 ? Chat::Visible(text) : std::wstring();
+        }
         else if (type == L"command_lifecycle")
         {
             // What was given is being read. Too late for the turn: then it
@@ -710,6 +720,7 @@ namespace Agentur::Core::Agents::Claude
         if (!event || !TextOf(message, L"parent_tool_use_id").empty()) return;
         auto type = TextOf(*event, L"type");
         m_working = true;
+        m_suggested.clear();
 
         if (type == L"message_start")
         {

@@ -2,6 +2,7 @@
 #include "Recording.h"
 #include "Times.h"
 #include "Ui/MainModel.h"
+#include "Ui/Visited.h"
 
 #include <algorithm>
 
@@ -41,7 +42,7 @@ namespace
         std::wstring Order()
         {
             std::wstring all;
-            for (auto const& row : Rows()) all += (row.Is == Kind::Project ? L"#" : row.Is == Kind::More ? L"+" : row.Is == Kind::MoreProjects ? L"~" : L"") + row.Id + L" ";
+            for (auto const& row : Rows()) all += row.Is == Kind::Line ? L"- " : row.Is == Kind::Place ? L"* " : (row.Is == Kind::Project ? L"#" : row.Is == Kind::More ? L"+" : row.Is == Kind::MoreProjects ? L"~" : L"") + row.Id + L" ";
             return all;
         }
     };
@@ -52,14 +53,14 @@ TEST(Main_NeedsYouThenPinnedThenLatest)
     Given given;
     given.Conversations = { Conversation(L"a", 1, 3), Conversation(L"b", 1, 2), Conversation(L"c", 1, 4, L"waiting"), Conversation(L"d", 1, 5), Conversation(L"e", 2, 1) };
     given.Conversations[3].Set(L"pinned", true);
-    CHECK_EQ(given.Order(), std::wstring(L"#2 e #1 c d b a "));
+    CHECK_EQ(given.Order(), std::wstring(L"#1 c d b a #2 e "));
     auto rows = given.Rows();
-    CHECK_EQ(rows[0].Title, std::wstring(L"Two"));
-    CHECK_EQ(rows[1].Second, std::wstring(L"Yesterday"));
-    CHECK_EQ(rows[3].Second, std::wstring(L"Needs you"));
+    CHECK_EQ(rows[5].Title, std::wstring(L"Two"));
+    CHECK_EQ(rows[6].Second, std::wstring(L"Yesterday"));
+    CHECK_EQ(rows[1].Second, std::wstring(L"Needs you"));
     given.Conversations.push_back(Conversation(L"q", 1, 9, L"queued"));
-    CHECK_EQ(given.Order(), std::wstring(L"#2 e #1 c d b a q "));
-    CHECK_EQ(given.Rows().back().Second, std::wstring(L"Waiting for its turn"));
+    CHECK_EQ(given.Order(), std::wstring(L"#1 c d b a q #2 e "));
+    CHECK_EQ(given.Rows()[5].Second, std::wstring(L"Waiting for its turn"));
     given.Conversations.pop_back();
 }
 
@@ -108,9 +109,9 @@ TEST(Main_OldProjectsAreFoldedAway)
     given.Model.ToggleOldProjects();
     CHECK_EQ(given.Order(), std::wstring(L"#1 a ~projects #2 b "));
     given.Model.ToggleOldProjects();
-    // Placed by hand, chosen, or something going on in it: never old.
+    // A favorite, chosen, or something going on in it: never old.
     given.Projects[1].Position = 1;
-    CHECK_EQ(given.Order(), std::wstring(L"#1 a #2 b "));
+    CHECK_EQ(given.Order(), std::wstring(L"#2 b - #1 a "));
     given.Projects[1].Position = 0;
     given.Model.Select(L"b");
     CHECK_EQ(given.Order(), std::wstring(L"#1 a #2 b "));
@@ -123,30 +124,70 @@ TEST(Main_AnAddedProjectIsShownThoughEmpty)
     CHECK_EQ(given.Order(), std::wstring(L"#1 a "));
     given.Projects[1].Position = Project::Kept;
     CHECK_EQ(given.Order(), std::wstring(L"#1 a #2 "));
-    // Once used it is like the others, and before those that were placed.
+    // It stands by its name, however new it is.
     given.Conversations.push_back(Conversation(L"b", 2, -1));
-    CHECK_EQ(given.Order(), std::wstring(L"#2 b #1 a "));
-    given.Projects[0].Position = 1;
-    CHECK_EQ(given.Order(), std::wstring(L"#2 b #1 a "));
+    CHECK_EQ(given.Order(), std::wstring(L"#1 a #2 b "));
+}
+
+TEST(Main_ProjectsStandByName)
+{
+    Given given;
+    given.Projects.clear();
+    long long id = 0;
+    for (auto name : { L"zebra", L"\x00D6rebro", L"Apple", L"\x00C4lv", L"site 10", L"\x00C5re", L"Site 2", L"banana" })
+        given.Projects.push_back({ ++id, std::wstring(L"C:\\Dev\\") + name, Project::Kept });
+    std::vector<std::wstring> names;
+    for (auto const& each : given.Projects) names.push_back(each.Folder.substr(7));
+    std::sort(names.begin(), names.end(), [](auto const& a, auto const& b) { return MainModel::Earlier(a, b, L"sv-SE"); });
+    CHECK(names == (std::vector<std::wstring>{ L"Apple", L"banana", L"Site 2", L"site 10", L"zebra", L"\x00C5re", L"\x00C4lv", L"\x00D6rebro" }));
+    std::wstring titles;
+    for (auto const& row : given.Rows()) titles += row.Title.substr(0, 1) == L"\x00D6" || row.Title.substr(0, 1) == L"\x00C4" || row.Title.substr(0, 1) == L"\x00C5" ? L"" : row.Title + L" ";
+    CHECK_EQ(titles, std::wstring(L"Apple banana Site 2 site 10 zebra "));
+}
+
+TEST(Main_FavoritesAreAboveTheLine)
+{
+    Given given;
+    given.Projects = { { 1, L"C:\\a", Project::Kept }, { 2, L"C:\\b", 2 }, { 3, L"C:\\c", Project::Kept }, { 4, L"C:\\d", 1 } };
+    given.Conversations = { Conversation(L"x", 2, 1) };
+    CHECK_EQ(given.Order(), std::wstring(L"#4 #2 x - #1 #3 "));
+    CHECK(given.Rows()[0].Favorite && !given.Rows()[4].Favorite);
+    // There is somewhere to drop it already.
+    given.Model.SetDragging(true);
+    CHECK_EQ(given.Order(), std::wstring(L"#4 #2 x - #1 #3 "));
+    given.Projects[1].Position = given.Projects[3].Position = Project::Kept;
+    CHECK_EQ(given.Order(), std::wstring(L"* #1 #2 x #3 #4 "));
+    given.Model.SetDragging(false);
+    CHECK_EQ(given.Order(), std::wstring(L"#1 #2 x #3 #4 "));
+    // The line is there also when nothing is below: that is where to drop.
+    for (int i = 0; i < 4; ++i) given.Projects[i].Position = 4 - i;
+    CHECK_EQ(given.Order(), std::wstring(L"#4 #3 #2 x #1 - "));
 }
 
 TEST(Main_WhereADraggedProjectLands)
 {
-    std::vector<MainModel::Block> blocks{ { 1, 0, 100 }, { 2, 100, 140 }, { 3, 140, 300 } };
-    CHECK(MainModel::Landing(blocks, 20, 3) == (std::pair{ 1ll, 0.0 }));
-    CHECK(MainModel::Landing(blocks, 80, 3) == (std::pair{ 2ll, 100.0 }));
-    CHECK(MainModel::Landing(blocks, 250, 1) == (std::pair{ 0ll, 300.0 }));
+    using Lands = MainModel::Lands;
+    // The list begins at 50, and the favorites end at 300.
+    std::vector<MainModel::Block> favorites{ { 1, 50, 100 }, { 2, 100, 140 }, { 3, 140, 290 } };
+    auto at = [&](double y, long long dragged) { return MainModel::Landing(favorites, 50, 300, y, dragged); };
+    CHECK(at(60, 3) == (Lands{ false, 1, 50 }));
+    CHECK(at(10, 3) == (Lands{ false, 1, 50 }));
+    CHECK(at(90, 3) == (Lands{ false, 2, 100 }));
+    CHECK(at(280, 1) == (Lands{ false, 0, 290 }));
     // Before itself or just after is where it is.
-    CHECK(!MainModel::Landing(blocks, 80, 2) && !MainModel::Landing(blocks, 130, 2));
-    // One of the old projects has no place among these yet.
-    CHECK(MainModel::Landing(blocks, 900, 9) == (std::pair{ 0ll, 300.0 }));
-    CHECK(!MainModel::Landing({}, 10, 1));
-
-    Given given;
-    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"b", 2, 2) };
-    given.Rows();
-    CHECK(given.Model.Moved(1, 0, Now) == (std::vector<long long>{ 2, 1 }));
-    CHECK(given.Model.Moved(2, 1, Now) == (std::vector<long long>{ 2, 1 }));
+    CHECK(!at(90, 2) && !at(130, 2) && !at(10, 1));
+    // One from below the line, and back to there.
+    CHECK(at(110, 9) == (Lands{ false, 2, 100 }));
+    CHECK(!at(400, 9));
+    CHECK(at(400, 2)->Out);
+    // The first of all.
+    CHECK(MainModel::Landing({}, 50, 86, 60, 9) == (Lands{ false, 0, 50 }));
+    CHECK(MainModel::Landing({}, 50, 86, 20, 9) == (Lands{ false, 0, 50 }));
+    CHECK(!MainModel::Landing({}, 50, 86, 100, 9));
+    // Scrolled away: above the list is still before the first.
+    std::vector<MainModel::Block> away{ { 1, -200, -100 }, { 2, -100, -20 } };
+    CHECK(MainModel::Landing(away, 50, -10, 20, 9) == (Lands{ false, 1, 50 }));
+    CHECK(!MainModel::Landing(away, 50, -10, 80, 9) && MainModel::Landing(away, 50, -10, 80, 2)->Out);
 }
 
 TEST(Main_HiddenOnesAreGone)
@@ -257,15 +298,54 @@ TEST(Main_OneSignForWhatMattersMost)
     CHECK(rows[1].Spoken.starts_with(L"Two, "));
 }
 
-TEST(Main_ProjectsAreMoved)
+TEST(Main_FavoritesAreMoved)
 {
     Given given;
-    given.Projects.push_back({ 3, L"C:\\Dev\\Three" });
-    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"b", 2, 2), Conversation(L"c", 3, 3) };
+    given.Projects = { { 1, L"C:\\a", 1 }, { 2, L"C:\\b", 2 }, { 3, L"C:\\c", 3 }, { 4, L"C:\\d", Project::Kept }, { 5, L"C:\\e", 4 } };
+    given.Projects[4].Hidden = true;
     given.Rows();
     using Ids = std::vector<long long>;
-    CHECK(given.Model.Moved(3, 1, Now) == (Ids{ 3, 1, 2 }));
-    CHECK(given.Model.Moved(1, 0, Now) == (Ids{ 2, 3, 1 }));
-    CHECK(given.Model.Nudged(2, -1, Now) == (Ids{ 2, 1, 3 }));
-    CHECK(given.Model.Nudged(1, -1, Now) == (Ids{ 1, 2, 3 }));
+    CHECK(given.Model.Moved(3, 1) == (Ids{ 3, 1, 2 }));
+    CHECK(given.Model.Moved(1, 0) == (Ids{ 2, 3, 1 }));
+    CHECK(given.Model.Moved(4, 2) == (Ids{ 1, 4, 2, 3 }));
+    CHECK(given.Model.Without(2) == (Ids{ 1, 3 }));
+    CHECK(given.Model.Without(4) == (Ids{ 1, 2, 3 }));
+    CHECK(given.Model.Nudged(2, -1) == (Ids{ 2, 1, 3 }));
+    CHECK(given.Model.Nudged(1, -1) == (Ids{ 1, 2, 3 }));
+}
+
+TEST(Main_GoesBackTheWayItCame)
+{
+    struct Place
+    {
+        int Is{ 0 };
+        bool Same(Place const& other) const { return Is == other.Is; }
+    };
+    Visited<Place> visited;
+    auto all = [](Place const&) { return true; };
+    CHECK(visited.Empty() && !visited.Back());
+
+    // There and back again to the first is two steps, not none.
+    visited.Leave({ 1 }, { 2 });
+    visited.Leave({ 2 }, { 2 });
+    visited.Leave({ 2 }, { 1 });
+    visited.Keep(all, { 1 });
+    CHECK_EQ(2, visited.Back()->Is);
+    CHECK_EQ(1, visited.Back()->Is);
+    CHECK(visited.Empty());
+
+    // What has gone is passed over, and nothing leads to where one is.
+    for (int i : { 1, 2, 1, 3 }) visited.Leave({ i }, { 9 });
+    visited.Keep([](Place const& each) { return each.Is != 2; }, { 3 });
+    CHECK_EQ(1, visited.Back()->Is);
+    CHECK(visited.Empty());
+
+    for (int i = 0; i < 60; ++i) visited.Leave({ i }, { i + 1 });
+    int steps = 0;
+    while (auto back = visited.Back())
+    {
+        ++steps;
+        CHECK_EQ(60 - steps, back->Is);
+    }
+    CHECK_EQ(50, steps);
 }

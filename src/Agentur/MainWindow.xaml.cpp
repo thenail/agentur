@@ -153,7 +153,7 @@ namespace winrt::Agentur::implementation
         };
         auto last = m_panels.size() - 1;
         auto from = PanelOf(id);
-        if (m_page != Shown::Chat) ShowPage(Shown::Chat);
+        if (m_page != Shown::Chat) ShowPage(Shown::Chat, id);
         if (from && *from < last)
         {
             auto to = at && *at < last ? *at : *from;
@@ -432,6 +432,11 @@ namespace winrt::Agentur::implementation
             }
             m_drag.On = true;
             drawn->second.Item.Opacity(.5);
+            if (row.Is == RowKind::Project)
+            {
+                m_model.SetDragging(true);
+                DrawSoon();
+            }
         }
         if (row.Is == RowKind::Conversation)
         {
@@ -439,24 +444,44 @@ namespace winrt::Agentur::implementation
             return;
         }
 
-        // Each project with what is under it. The old ones are not in order.
+        // The favorites, each with what is under it, and where it goes among
+        // the others, which stand by name.
+        auto place = [this](FrameworkElement const& each)
+        {
+            double top = each.TransformToVisual(Nav()).TransformPoint({ 0, 0 }).Y;
+            return std::pair{ top, top + each.ActualHeight() };
+        };
         std::vector<Ui::MainModel::Block> blocks;
+        auto [none, first] = place(NavLine());
+        double end = first + 36, out = 0, last = first;
+        bool above = true, found = false;
         for (auto const& each : m_rows)
         {
             if (each.Is == RowKind::MoreProjects) break;
             auto other = m_drawn.find(KeyOf(each));
-            if (other == m_drawn.end() || !other->second.Item.IsLoaded()) continue;
-            auto top = other->second.Item.TransformToVisual(Nav()).TransformPoint({ 0, 0 }).Y;
-            if (each.Is == RowKind::Project) blocks.push_back({ std::stoll(each.Id), top, top });
-            if (!blocks.empty()) blocks.back().Bottom = top + other->second.Item.ActualHeight();
+            if (other == m_drawn.end()) continue;
+            auto element = other->second.Line ? other->second.Line.as<FrameworkElement>() : other->second.Item.as<FrameworkElement>();
+            if (!element.IsLoaded()) continue;
+            auto [top, bottom] = place(element);
+            if (each.Is == RowKind::Place || each.Is == RowKind::Line) end = bottom;
+            above = above && each.Is != RowKind::Line && each.Is != RowKind::Place && (each.Is != RowKind::Project || each.Favorite);
+            if (above && each.Is == RowKind::Project) blocks.push_back({ std::stoll(each.Id), top, top });
+            if (above && !blocks.empty()) blocks.back().Bottom = bottom;
+            if (each.Is == RowKind::Project && !each.Favorite && !found && Ui::MainModel::Earlier(row.Title, each.Title))
+            {
+                out = top;
+                found = true;
+            }
+            last = bottom;
         }
-        auto lands = Ui::MainModel::Landing(blocks, at.Y, std::stoll(row.Id));
-        m_drag.Before = lands ? std::optional(lands->first) : std::nullopt;
-        DropLine().Visibility(lands ? Visibility::Visible : Visibility::Collapsed);
+        auto lands = Ui::MainModel::Landing(blocks, first, end, at.Y, std::stoll(row.Id));
+        if (lands && lands->Out) lands->Line = found ? out : last;
+        m_drag.Lands = lands;
+        DropLine().Visibility(lands && lands->Line >= first - 1 ? Visibility::Visible : Visibility::Collapsed);
         if (lands)
         {
             DropLine().Width((std::max)(0.0, Nav().OpenPaneLength() - 24));
-            DropLine().Margin(Thickness{ 12, (std::max)(0.0, lands->second - 1), 0, 0 });
+            DropLine().Margin(Thickness{ 12, (std::max)(0.0, lands->Line - 1), 0, 0 });
         }
     }
 
@@ -511,13 +536,15 @@ namespace winrt::Agentur::implementation
         if (drawn == m_drawn.end()) return;
         auto const& row = drawn->second.Shows;
         if (row.Is == RowKind::Conversation && drag.At) PinToBoard(std::wstring(row.Id), drag.At);
-        else if (row.Is == RowKind::Project && drag.Before) SendOrder(m_model.Moved(std::stoll(row.Id), *drag.Before, ::Agentur::Core::Time::Now()));
+        else if (row.Is == RowKind::Project && drag.Lands) SendOrder(drag.Lands->Out ? m_model.Without(std::stoll(row.Id)) : m_model.Moved(std::stoll(row.Id), drag.Lands->Before));
     }
 
     void MainWindow::ProbeDrag(std::wstring const& title, float x, float y, bool letGo)
     {
+        // A project before a conversation about it.
+        for (bool project : { true, false })
         for (auto const& each : m_rows)
-            if (each.Title.find(title) != std::wstring::npos)
+            if ((each.Is == RowKind::Project) == project && each.Title.find(title) != std::wstring::npos)
             {
                 EndDrag();
                 m_drag.Key = KeyOf(each);
@@ -535,6 +562,8 @@ namespace winrt::Agentur::implementation
         if (!drag.On) return;
         m_dragEnded = GetTickCount64();
         if (auto drawn = m_drawn.find(drag.Key); drawn != m_drawn.end()) drawn->second.Item.Opacity(1);
+        m_model.SetDragging(false);
+        DrawSoon();
         DropLine().Visibility(Visibility::Collapsed);
         DropZone().Visibility(Visibility::Collapsed);
         if (drag.Held) Nav().ReleasePointerCaptures();
@@ -650,13 +679,19 @@ namespace winrt::Agentur::implementation
         });
         auto hear = [this](auto& event, auto handler) { m_forget.push_back([&event, token = event.Add(handler)] { event.Remove(token); }); };
         hear(m_services->ConversationChanged, [this](std::wstring const& id, bool show) { OnConversation(id, show); });
-        hear(m_services->ProjectsChanged, [this] { DrawSoon(); if (m_page == Shown::Use) DrawUse(); });
+        hear(m_services->ProjectsChanged, [this]
+        {
+            DrawSoon();
+            MarkBack(m_page == Shown::Chat ? PlaceOf(Panel()->Id()) : m_place);
+            if (m_page == Shown::Use) DrawUse();
+        });
         hear(m_services->AgentsChanged, [this]
         {
             ShowPlans();
             if (m_page == Shown::Settings) FillAgents();
         });
         hear(m_services->UsageChanged, [this] { OnUse(); });
+        hear(m_services->ReportArrived, [this](Value const& message) { OnReport(message); });
         hear(m_services->SettingsChanged, [this]
         {
             ShowSize();
@@ -696,7 +731,7 @@ namespace winrt::Agentur::implementation
         MemoryLabel().Text(Strings::Get(L"MeterMemory"));
         DiskLabel().Text(Strings::Get(L"MeterDisk"));
         m_pcRounds = queue.CreateTimer();
-        m_pcRounds.Interval(std::chrono::seconds(3));
+        m_pcRounds.Interval(std::chrono::seconds(2));
         m_pcRounds.Tick([this](auto&&, auto&&) { MeasureAsync(); });
         m_pcRounds.Start();
         MeasureAsync();
@@ -768,7 +803,7 @@ namespace winrt::Agentur::implementation
     {
         m_wantsNew = false;
         if (m_changes) m_changes->CloseFile();
-        ShowPage(Shown::Chat);
+        ShowPage(Shown::Chat, id);
         // One on the board is there already; others go to the last chat.
         m_active = PanelOf(id).value_or(m_panels.size() - 1);
         Panel()->Show(id, at);
@@ -806,6 +841,7 @@ namespace winrt::Agentur::implementation
             // Behind the page that is on show, or beside the one in use.
             else m_panels.back()->Show(m_empty, {}, false);
         }
+        if (IsSet(*status, L"hidden")) MarkBack(m_page == Shown::Chat ? PlaceOf(Panel()->Id()) : m_place);
         DrawSoon();
         if (PanelOf(id)) Arrange();
     }
@@ -845,7 +881,7 @@ namespace winrt::Agentur::implementation
         // the pointer and the focus stays where it is.
         m_syncing = true;
         m_newItem.Visibility(compact ? Visibility::Visible : Visibility::Collapsed);
-        std::vector<NavigationViewItem> wanted;
+        std::vector<NavigationViewItemBase> wanted;
         std::set<std::wstring> keys;
         PlaceTodo(compact);
         for (auto const& row : rows)
@@ -853,6 +889,16 @@ namespace winrt::Agentur::implementation
             auto key = KeyOf(row);
             keys.insert(key);
             auto& drawn = m_drawn[key];
+            if (row.Is == RowKind::Line)
+            {
+                if (!drawn.Line)
+                {
+                    drawn.Line = NavigationViewItemSeparator();
+                    drawn.Line.Tag(box_value(key));
+                }
+                wanted.push_back(drawn.Line);
+                continue;
+            }
             if (!drawn.Item)
             {
                 drawn.Item = NavigationViewItem();
@@ -874,7 +920,7 @@ namespace winrt::Agentur::implementation
         auto items = Nav().MenuItems();
         for (uint32_t i = items.Size(); i-- > 0;)
         {
-            std::wstring key(unbox_value_or<hstring>(items.GetAt(i).as<NavigationViewItem>().Tag(), L""));
+            std::wstring key(unbox_value_or<hstring>(items.GetAt(i).as<FrameworkElement>().Tag(), L""));
             if (keys.contains(key)) continue;
             items.RemoveAt(i);
             m_drawn.erase(key);
@@ -991,7 +1037,7 @@ namespace winrt::Agentur::implementation
         }
         else
         {
-            auto title = text(row.Title, row.Is == RowKind::More ? L"RowSecond" : nullptr);
+            auto title = text(row.Title, row.Is == RowKind::More || row.Is == RowKind::Place ? L"RowSecond" : nullptr);
             title.VerticalAlignment(VerticalAlignment::Center);
             line.Children().Append(title);
             if (row.Is != RowKind::More)
@@ -1075,6 +1121,13 @@ namespace winrt::Agentur::implementation
         {
             // A closed project speaks for its conversations when there is no room beside it.
             if (row.Is == RowKind::More || row.Is == RowKind::Conversation || (compact && row.Is == RowKind::Project && row.Shows != Ui::Sign::None)) item.Icon(::Agentur::Icons::Of(row.Shows, !compact));
+            else if (row.Is == RowKind::Place)
+            {
+                FontIcon star;
+                star.Glyph(L"\xE734");
+                star.Style(style(L"SecondaryIcon"));
+                item.Icon(star);
+            }
             else item.Icon(::Agentur::Icons::Get(row.Is == RowKind::Project ? L"folder" : L"projects"));
         }
         // Without the names: which project it is.
@@ -1207,8 +1260,13 @@ namespace winrt::Agentur::implementation
             add(L"TokenUse", [this, id] { ShowTokens({}, id); });
             add(L"MenuLimits", [this, id] { LimitAsync(id); });
             menu.Items().Append(MenuFlyoutSeparator());
-            add(L"MenuUp", [this, id] { SendOrder(m_model.Nudged(id, -1, ::Agentur::Core::Time::Now())); });
-            add(L"MenuDown", [this, id] { SendOrder(m_model.Nudged(id, 1, ::Agentur::Core::Time::Now())); });
+            if (row.Favorite)
+            {
+                add(L"MenuUp", [this, id] { SendOrder(m_model.Nudged(id, -1)); });
+                add(L"MenuDown", [this, id] { SendOrder(m_model.Nudged(id, 1)); });
+                add(L"MenuNoFavorite", [this, id] { SendOrder(m_model.Without(id)); });
+            }
+            else add(L"MenuFavorite", [this, id] { SendOrder(m_model.Moved(id, 0)); });
             add(L"MenuRemoveProject", [this, row] { HideProjectAsync(row.Id, row.Title); });
         }
         Windows::Foundation::Point at{};
@@ -1616,7 +1674,7 @@ namespace winrt::Agentur::implementation
     {
         if (!m_empty.empty()) m_wantsNew = false;
         if (m_changes) m_changes->CloseFile();
-        ShowPage(Shown::Chat);
+        ShowPage(Shown::Chat, New);
         m_active = m_panels.size() - 1;
         Panel()->Show(m_empty);
         ChatsChanged();
@@ -1691,20 +1749,44 @@ namespace winrt::Agentur::implementation
         Nav().SelectedItem(NavSettings());
     }
 
+    MainWindow::Place MainWindow::PlaceOf(std::wstring const& conversation) const
+    {
+        auto status = Status(conversation);
+        return { Shown::Chat, status && TextOf(*status, L"title").empty() ? New : conversation };
+    }
+
+    void MainWindow::MarkBack(Place const& now)
+    {
+        m_visited.Keep([this](Place const& each)
+        {
+            if (each.Project && std::none_of(m_services->Projects.begin(), m_services->Projects.end(), [&](auto const& project) { return project.Id == each.Project && !project.Hidden; })) return false;
+            if (each.Of.empty() || each.Of == New) return true;
+            auto status = Status(each.Of);
+            return status && !IsSet(*status, L"hidden");
+        }, now);
+        AppTitleBar().IsBackButtonEnabled(!m_visited.Empty());
+    }
+
     void MainWindow::GoBack()
     {
-        if (m_before.empty()) return;
-        auto to = m_before.back();
-        if (to.Page == Shown::Settings) return ShowSettings();
-        if (to.Page == Shown::Use) return ShowUse();
-        if (to.Page == Shown::Todo) return ShowTodo();
-        if (to.Page == Shown::Permissions) return ShowPermissions();
-        if (to.Page == Shown::Tokens)
+        auto to = m_visited.Back();
+        if (!to) return;
+        m_returning = true;
+        switch (to->Page)
         {
-            ShowTokens(to.Of, to.Project, to.Tab == ProjectTab::Tasks);
-            if (to.Tab != m_projectTab) ShowProjectTab(to.Tab);
+        case Shown::Settings: return ShowSettings();
+        case Shown::Use: return ShowUse();
+        case Shown::Plans: return ShowPlansPage();
+        case Shown::Todo: return ShowTodo();
+        case Shown::Permissions: return ShowPermissions();
+        case Shown::Tokens:
+            ShowTokens(to->Of, to->Project, to->Tab == ProjectTab::Tasks);
+            if (to->Tab != m_projectTab) ShowProjectTab(to->Tab);
             return;
+        case Shown::Chat: break;
         }
+        if (to->Of == New) return NewConversation();
+        if (!to->Of.empty() && Panel()->Id() != to->Of) return Open(to->Of);
         // The chats are as they were left.
         ShowPage(Shown::Chat);
         Select();
@@ -1726,23 +1808,24 @@ namespace winrt::Agentur::implementation
             GetKeyState(VK_CONTROL) < 0 ? PinToBoard(drawn->second.Shows.Id) : Open(drawn->second.Shows.Id);
     }
 
-    void MainWindow::ShowPage(Shown page)
+    void MainWindow::ShowPage(Shown page, std::optional<std::wstring> const& chat)
     {
+        auto chats = PlaceOf(Panel()->Id());
+        // Another chat on the board may have been chosen since it was shown.
+        auto from = m_page == Shown::Chat ? chats : m_place;
         m_page = page;
-        auto place = page == Shown::Tokens ? Place{ page, m_tokensOf, m_tokensProject, m_projectTab } : Place{ page };
-        // One that is there already is gone back to: nobody goes in rings.
-        auto there = std::find_if(m_before.begin(), m_before.end(), [&](Place const& each) { return each.Same(place); });
-        if (page == Shown::Chat) m_before.clear();
-        else if (there != m_before.end()) m_before.erase(there, m_before.end());
-        else if (!place.Same(m_place)) m_before.push_back(m_place);
-        m_place = place;
-        AppTitleBar().IsBackButtonEnabled(!m_before.empty());
+        m_place = page == Shown::Tokens ? Place{ page, m_tokensOf, m_tokensProject, m_projectTab } : page != Shown::Chat ? Place{ page } : !chat ? chats : *chat == New ? Place{ page, New } : PlaceOf(*chat);
+        // The first conversation takes the place of none.
+        bool first = page == Shown::Chat && from.Page == Shown::Chat && from.Of.empty();
+        if (!std::exchange(m_returning, false) && !first) m_visited.Leave(from, m_place);
+        if (m_services) MarkBack(m_place);
         auto when = [&](Shown which) { return page == which ? Visibility::Visible : Visibility::Collapsed; };
         ChatsPage().Visibility(when(Shown::Chat));
         SettingsPage().Visibility(when(Shown::Settings));
         NavTodo().IsChecked(page == Shown::Todo);
         NavTokens().IsChecked(page == Shown::Tokens && m_tokensOf.empty() && !m_tokensProject);
         UsePage().Visibility(when(Shown::Use));
+        PlansPage().Visibility(when(Shown::Plans));
         PlaceList();
         Watch();
         if (page == Shown::Settings && m_services)

@@ -6,6 +6,7 @@
 #include "Agents/Session.h"
 #include "Json.h"
 #include "Usage/Plan.h"
+#include "Usage/Report.h"
 
 /// Claude Code's control messages. They are typed in Anthropic's Agent SDK
 /// (sdk.d.ts) but not documented, and may change: everything that knows their
@@ -75,6 +76,13 @@ namespace Agentur::Core::Agents::Claude::Control
     std::vector<std::wstring> PlanArguments();
     std::vector<std::string> PlanQuestion();
     std::optional<std::vector<Usage::Limit>> PlanAnswer(std::string_view line);
+
+    /// To ask for what the limits went to as well, which can take it a
+    /// minute: it reads the user's conversations for it.
+    std::vector<std::string> ReportQuestion();
+    /// Adds what a line of the answer says, whose account it is first. True
+    /// for the last.
+    bool ReportAnswer(std::string_view line, Usage::Report& report);
 
     /// The same from a "rate_limit_event", which comes with the replies.
     std::vector<Usage::Limit> LimitsIn(Json::Value const& info);

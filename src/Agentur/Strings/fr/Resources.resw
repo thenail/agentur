@@ -84,6 +84,9 @@
   <data name="ModelAndEffort" xml:space="preserve">
     <value>Modèle et effort : {0}</value>
   </data>
+  <data name="SuggestedTip" xml:space="preserve">
+    <value>Suggestion : {0}. Appuyez sur Tab pour l&apos;utiliser.</value>
+  </data>
   <data name="SendTip" xml:space="preserve">
     <value>Envoyer (Entrée)</value>
   </data>
@@ -660,6 +663,15 @@
   <data name="MenuDown" xml:space="preserve">
     <value>Descendre</value>
   </data>
+  <data name="MenuFavorite" xml:space="preserve">
+    <value>Ajouter aux favoris</value>
+  </data>
+  <data name="MenuNoFavorite" xml:space="preserve">
+    <value>Retirer des favoris</value>
+  </data>
+  <data name="FavoritesHere" xml:space="preserve">
+    <value>Déposer ici pour les favoris</value>
+  </data>
   <data name="RenameTitle" xml:space="preserve">
     <value>Renommer la conversation</value>
   </data>
@@ -895,10 +907,28 @@
     <value>Processus terminés</value>
   </data>
   <data name="UseNothing.Text" xml:space="preserve">
-    <value>Aucun agent n&apos;est en cours d&apos;exécution.</value>
+    <value>Rien ne s&apos;exécute dans les dossiers de vos projets.</value>
   </data>
   <data name="UseNote.Text" xml:space="preserve">
-    <value>Non comptés : les programmes déjà en cours d&apos;exécution qui ne font que travailler pour un agent, comme Docker ou WSL, et les conversations ouvertes dans un terminal ou un éditeur.</value>
+    <value>Un programme compte pour le projet dans le dossier duquel il s&apos;exécute, même si Agentur ne l&apos;a pas lancé. Ce qui sert à plusieurs projets, comme un éditeur, Docker ou WSL, figure sous « Tout le reste ».</value>
+  </data>
+  <data name="UseOutside" xml:space="preserve">
+    <value>En dehors d&apos;Agentur</value>
+  </data>
+  <data name="UseOwn" xml:space="preserve">
+    <value>L&apos;application Agentur</value>
+  </data>
+  <data name="UseRest" xml:space="preserve">
+    <value>Tout le reste</value>
+  </data>
+  <data name="UseOthers" xml:space="preserve">
+    <value>Autres processus : {0}</value>
+  </data>
+  <data name="UseMinute" xml:space="preserve">
+    <value>60 dernières secondes</value>
+  </data>
+  <data name="UseAgo" xml:space="preserve">
+    <value>Il y a {0} s : {1}</value>
   </data>
   <data name="UseStop" xml:space="preserve">
     <value>Arrêter l&apos;agent de « {0} »</value>
@@ -1407,6 +1437,12 @@
   <data name="TasksNothing" xml:space="preserve">
     <value>Aucune tâche</value>
   </data>
+  <data name="TasksUpdate" xml:space="preserve">
+    <value>Faire mettre à jour les tâches par un agent</value>
+  </data>
+  <data name="TasksMessageUpdate" xml:space="preserve">
+    <value>Mets à jour les tâches de ce projet. Ce sont des fichiers au format Backlog.md, dans le dossier backlog ; crée-le s&apos;il n&apos;existe pas. Compare-les avec le code, les documents et les derniers changements : marque ce qui est fait, corrige ce qui n&apos;est plus exact et ajoute ce qui reste à faire, sous un jalon lorsqu&apos;il y en a un qui convient. Ne change rien d&apos;autre que les tâches et termine par un bref résumé de tes modifications.</value>
+  </data>
   <data name="OutputCut" xml:space="preserve">
     <value>{0} de plus, trop long pour être conservé</value>
   </data>
@@ -1682,5 +1718,56 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Parcours les documents et les notes de ce projet et ajoute à ma liste de tâches ce qui reste à faire et tout ce qui a une date. Laisse de côté ce qui est déjà fait et ce que le projet suit dans ses propres tâches. Ne change rien d&apos;autre.</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>Compte</value>
+  </data>
+  <data name="AccountEmail" xml:space="preserve">
+    <value>E-mail</value>
+  </data>
+  <data name="AccountOrganization" xml:space="preserve">
+    <value>Organisation</value>
+  </data>
+  <data name="AccountPlan" xml:space="preserve">
+    <value>Forfait</value>
+  </data>
+  <data name="PlanLimits" xml:space="preserve">
+    <value>Limites</value>
+  </data>
+  <data name="PlanManage" xml:space="preserve">
+    <value>Gérer l’utilisation sur {0}</value>
+  </data>
+  <data name="SpentTitle" xml:space="preserve">
+    <value>Ce qui consomme vos limites</value>
+  </data>
+  <data name="SpentDay" xml:space="preserve">
+    <value>24 heures</value>
+  </data>
+  <data name="SpentAbout" xml:space="preserve">
+    <value>Selon {0}. Approximatif, pour ce PC uniquement ; les parts se recoupent.</value>
+  </data>
+  <data name="SpentNothing" xml:space="preserve">
+    <value>Rien ne ressort.</value>
+  </data>
+  <data name="SpentFix" xml:space="preserve">
+    <value>Démarrer une conversation pour y remédier</value>
+  </data>
+  <data name="SpentFixTip" xml:space="preserve">
+    <value>Place la demande dans la zone de message. Rien n’est envoyé avant que vous ne l’envoyiez.</value>
+  </data>
+  <data name="SpentExtras" xml:space="preserve">
+    <value>Skills, sous-agents, plugins et serveurs MCP</value>
+  </data>
+  <data name="SpentAsking" xml:space="preserve">
+    <value>{0} parcourt vos conversations. Cela peut prendre une minute.</value>
+  </data>
+  <data name="SpentUnknown" xml:space="preserve">
+    <value>{0} n’a rien indiqué. Rouvrez cette page pour réessayer.</value>
+  </data>
+  <data name="PlansUse" xml:space="preserve">
+    <value>Utilisation des forfaits</value>
+  </data>
+  <data name="PlansTitle.Text" xml:space="preserve">
+    <value>Utilisation des forfaits</value>
   </data>
 </root>

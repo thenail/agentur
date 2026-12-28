@@ -3,6 +3,7 @@
 #include "Agents/Agent.h"
 #include "Times.h"
 #include <algorithm>
+#include <limits>
 
 namespace Agentur::Core::Ui
 {
@@ -92,8 +93,6 @@ namespace Agentur::Core::Ui
             sorted.Old = !selected && !busy && !project.Position && now - sorted.Latest > Recent;
             // Nothing to show, and nobody asked for it.
             if (sorted.Conversations.empty() && !project.Position) continue;
-            // One just added is what the user is about to use.
-            if (sorted.Conversations.empty() && project.Position == Project::Kept) sorted.Latest = now;
             std::stable_sort(sorted.Conversations.begin(), sorted.Conversations.end(), [](auto a, auto b)
             {
                 auto order = [](Value const& c) { return StateOf(c) == Showing::Waiting ? 0 : IsSet(c, L"pinned") ? 1 : 2; };
@@ -102,12 +101,12 @@ namespace Agentur::Core::Ui
             });
             all.push_back(std::move(sorted));
         }
-        // Those the user has not placed come first: they are new.
+        // The favorites as the user placed them, and then by name.
         std::stable_sort(all.begin(), all.end(), [](Sorted const& a, Sorted const& b)
         {
-            auto place = [](Sorted const& each) { return (std::max)(each.Project->Position, 0); };
+            auto place = [](Sorted const& each) { return each.Project->Position > 0 ? each.Project->Position : (std::numeric_limits<int>::max)(); };
             if (place(a) != place(b)) return place(a) < place(b);
-            return a.Latest > b.Latest;
+            return Earlier(Name(a.Project->Folder), Name(b.Project->Folder));
         });
         return all;
     }
@@ -148,12 +147,29 @@ namespace Agentur::Core::Ui
         };
 
         auto sorted = Sort(now);
-        bool old = false;
+        bool old = false, favorites = false;
+        auto divide = [&]
+        {
+            if (!std::exchange(favorites, false)) return;
+            Row line;
+            line.Is = Row::Kind::Line;
+            line.Id = L"favorites";
+            rows.push_back(line);
+        };
+        if (m_dragging && (sorted.empty() || sorted.front().Project->Position <= 0))
+        {
+            Row place;
+            place.Is = Row::Kind::Place;
+            place.Id = L"favorites";
+            place.Title = place.Spoken = say(L"FavoritesHere", {});
+            rows.push_back(place);
+        }
         for (int pass = 0; pass < 2; ++pass)
         {
             for (auto const& project : sorted)
             {
                 if (project.Old != (pass == 1)) continue;
+                if (project.Project->Position <= 0) divide();
                 if (pass == 1 && !std::exchange(old, true))
                 {
                     Row more;
@@ -167,6 +183,8 @@ namespace Agentur::Core::Ui
 
                 Row row;
                 row.Is = Row::Kind::Project;
+                row.Favorite = project.Project->Position > 0;
+                favorites = favorites || row.Favorite;
                 row.Id = std::to_wstring(project.Project->Id);
                 row.Title = Name(project.Project->Folder);
                 row.Tip = project.Project->Folder;
@@ -226,6 +244,7 @@ namespace Agentur::Core::Ui
                     rows.push_back(rest);
                 }
             }
+            divide();
         }
         return rows;
     }
@@ -275,36 +294,56 @@ namespace Agentur::Core::Ui
         return groups;
     }
 
-    std::vector<long long> MainModel::Moved(long long project, long long before, double now) const
+    bool MainModel::Earlier(std::wstring const& a, std::wstring const& b, wchar_t const* locale)
     {
+        return CompareStringEx(locale, NORM_IGNORECASE | SORT_DIGITSASNUMBERS, a.c_str(), -1, b.c_str(), -1, nullptr, nullptr, 0) == CSTR_LESS_THAN;
+    }
+
+    std::vector<long long> MainModel::Favorites() const
+    {
+        std::vector<std::pair<int, long long>> placed;
+        for (auto const& each : m_projects)
+            if (!each.Hidden && each.Position > 0) placed.emplace_back(each.Position, each.Id);
+        std::sort(placed.begin(), placed.end());
         std::vector<long long> order;
-        for (auto const& each : Sort(now))
-            if (!each.Old && each.Project->Id != project) order.push_back(each.Project->Id);
-        auto at = std::find(order.begin(), order.end(), before);
-        order.insert(at, project);
+        for (auto const& [position, id] : placed) order.push_back(id);
         return order;
     }
 
-    std::optional<std::pair<long long, double>> MainModel::Landing(std::vector<Block> const& blocks, double y, long long dragged)
+    std::vector<long long> MainModel::Without(long long project) const
     {
-        if (blocks.empty()) return std::nullopt;
-        size_t at = 0;
-        while (at < blocks.size() && y >= (blocks[at].Top + blocks[at].Bottom) / 2) ++at;
-        if ((at < blocks.size() && blocks[at].Id == dragged) || (at && blocks[at - 1].Id == dragged)) return std::nullopt;
-        if (at == blocks.size()) return std::pair{ 0ll, blocks.back().Bottom };
-        return std::pair{ blocks[at].Id, blocks[at].Top };
+        auto order = Favorites();
+        std::erase(order, project);
+        return order;
     }
 
-    std::vector<long long> MainModel::Nudged(long long project, int by, double now) const
+    std::vector<long long> MainModel::Moved(long long project, long long before) const
     {
-        std::vector<long long> order;
-        for (auto const& each : Sort(now))
-            if (!each.Old) order.push_back(each.Project->Id);
+        auto order = Without(project);
+        order.insert(std::find(order.begin(), order.end(), before), project);
+        return order;
+    }
+
+    std::vector<long long> MainModel::Nudged(long long project, int by) const
+    {
+        auto order = Favorites();
         auto at = std::find(order.begin(), order.end(), project);
         if (at == order.end()) return order;
         auto index = static_cast<int>(at - order.begin()), to = std::clamp(index + by, 0, static_cast<int>(order.size()) - 1);
         order.erase(at);
         order.insert(order.begin() + to, project);
         return order;
+    }
+
+    std::optional<MainModel::Lands> MainModel::Landing(std::vector<Block> const& favorites, double top, double end, double y, long long dragged)
+    {
+        bool among = std::any_of(favorites.begin(), favorites.end(), [&](auto const& each) { return each.Id == dragged; });
+        if (y >= top && y >= end) return among ? std::optional(Lands{ true }) : std::nullopt;
+        if (favorites.empty()) return Lands{ false, 0, top };
+        size_t at = 0;
+        while (y >= top && at < favorites.size() && y >= (favorites[at].Top + favorites[at].Bottom) / 2) ++at;
+        if ((at < favorites.size() && favorites[at].Id == dragged) || (at && favorites[at - 1].Id == dragged)) return std::nullopt;
+        if (at == favorites.size()) return Lands{ false, 0, favorites.back().Bottom };
+        return Lands{ false, favorites[at].Id, (std::max)(top, favorites[at].Top) };
     }
 }

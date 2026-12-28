@@ -195,6 +195,10 @@ TEST(Store_TakesOverTheFirstVersion)
         auto found = store.ProjectFor(L"C:\\Dev\\Found");
         found.Hidden = false;
         store.Put(found);
+        // Where it stood when all had a place.
+        auto placed = store.ProjectFor(L"C:\\Dev\\Placed");
+        placed.Position = 3;
+        store.Put(placed);
     }
     // As it was before there were several agents.
     sqlite3* db{};
@@ -213,6 +217,8 @@ TEST(Store_TakesOverTheFirstVersion)
         CHECK_EQ(0, store.Projects()[0].CpuLimit);
         // Only what the user had added is still on the left side.
         CHECK(store.Projects()[0].Hidden && !store.Projects()[1].Hidden && store.Projects()[2].Hidden);
+        // Nobody has chosen a favorite yet.
+        CHECK_EQ(-1, store.Projects()[3].Position);
     }
 }
 

@@ -27,54 +27,11 @@ namespace winrt::Agentur::implementation
 {
     namespace
     {
-        constexpr double StopWidth = 40;
+        constexpr double StopWidth = 40, TrailWidth = 80;
         constexpr double Nothing = std::numeric_limits<double>::quiet_NaN();
 
         std::wstring Say(wchar_t const* key, std::initializer_list<std::wstring_view> values) { return Strings::Format(key, values); }
         Style Look(wchar_t const* name) { return Application::Current().Resources().Lookup(box_value(name)).as<Style>(); }
-        /// Each limit with a bar, as in Claude Code's extension for VS Code.
-        StackPanel PlanTip(Usage::PlanWords const& words)
-        {
-            auto text = [](std::wstring const& what, wchar_t const* look)
-            {
-                TextBlock one;
-                one.Text(what);
-                one.Style(Look(look));
-                return one;
-            };
-            StackPanel all;
-            all.Width(260);
-            all.Spacing(10);
-            all.Margin(Thickness{ 2, 4, 2, 6 });
-            all.Children().Append(text(words.Title, L"BodyStrongTextBlockStyle"));
-            for (auto const& line : words.Lines)
-            {
-                Grid top;
-                auto percent = text(std::to_wstring(line.Percent) + L" %", L"CaptionTextBlockStyle");
-                percent.HorizontalAlignment(HorizontalAlignment::Right);
-                auto name = text(line.Name, L"CaptionTextBlockStyle");
-                name.Margin(Thickness{ 0, 0, 44, 0 });
-                top.Children().Append(name);
-                top.Children().Append(percent);
-
-                Grid bar;
-                Border track, fill;
-                track.Style(Look(L"PlanTrack"));
-                fill.Style(Look(line.High ? L"PlanFillHigh" : L"PlanFill"));
-                // A little is seen as a little, not as nothing.
-                fill.Width(line.Percent ? (std::max)(4.0, 260.0 * line.Percent / 100) : 0);
-                bar.Children().Append(track);
-                bar.Children().Append(fill);
-
-                StackPanel one;
-                one.Spacing(4);
-                one.Children().Append(top);
-                one.Children().Append(bar);
-                if (!line.Resets.empty()) one.Children().Append(text(line.Resets, L"SecondaryCaption"));
-                all.Children().Append(one);
-            }
-            return all;
-        }
         std::wstring KeyOfLine(Ui::UsageRow const& row) { return std::to_wstring(static_cast<int>(row.Is)) + L":" + row.Id; }
     }
 
@@ -83,7 +40,7 @@ namespace winrt::Agentur::implementation
     void MainWindow::Watch()
     {
         if (!m_services) return;
-        bool on = m_seen && (m_page == Shown::Use || !m_tip.empty() || m_limiting);
+        bool on = m_seen;
         if (std::exchange(m_watching, on) == on) return;
         // What was measured then is not how it is the next time.
         if (!on) m_services->Usage = {};
@@ -112,70 +69,12 @@ namespace winrt::Agentur::implementation
         PlansEnd().Visibility(plans && meters ? Visibility::Visible : Visibility::Collapsed);
     }
 
-    void MainWindow::ShowPlans()
-    {
-        std::set<std::wstring> shown;
-        for (auto const& agent : m_services->Agents)
-        {
-            auto plan = agent.Find(L"plan");
-            if (!plan) continue;
-            auto const& its = ::Agentur::Core::Agents::Of(TextOf(agent, L"id"));
-            auto words = Usage::Tell(Usage::Plan::FromJson(*plan), its.Short, ::Agentur::Core::Time::Now(), Say, Strings::Language());
-            if (words.Percent < 0) continue;
-            shown.insert(its.Id);
-            auto& meter = m_plans[its.Id];
-            if (!meter.Whole)
-            {
-                meter.Whole = StackPanel();
-                meter.Whole.Orientation(Orientation::Horizontal);
-                meter.Whole.Spacing(6);
-                meter.Whole.Height(36);
-                meter.Whole.Padding(Thickness{ 7, 0, 7, 0 });
-                // Or the tip would only come over the ring and the letters.
-                meter.Whole.Background(Media::SolidColorBrush(Windows::UI::Color{}));
-                meter.Ring = ProgressRing();
-                ::Agentur::Rings::Heed(meter.Ring);
-                meter.Number = TextBlock();
-                meter.Number.Style(Look(L"RingNumber"));
-                Automation::AutomationProperties::SetAccessibilityView(meter.Number, Automation::Peers::AccessibilityView::Raw);
-                Grid round;
-                round.VerticalAlignment(VerticalAlignment::Center);
-                round.Children().Append(meter.Ring);
-                round.Children().Append(meter.Number);
-                meter.Label = TextBlock();
-                meter.Label.Style(Look(L"SecondaryCaption"));
-                meter.Label.VerticalAlignment(VerticalAlignment::Center);
-                meter.Tip = ToolTip();
-                meter.Whole.Children().Append(round);
-                meter.Whole.Children().Append(meter.Label);
-                ToolTipService::SetToolTip(meter.Whole, meter.Tip);
-                // Always in the same order, whichever answers first.
-                Plans().Children().InsertAt((std::min)(static_cast<uint32_t>(shown.size() - 1), Plans().Children().Size()), meter.Whole);
-            }
-            meter.Ring.Value(words.Percent);
-            meter.Number.Text(std::to_wstring(std::lround(words.Percent)));
-            auto look = Look(words.High ? L"WideRingHigh" : L"WideRing");
-            if (meter.Ring.Style() != look) meter.Ring.Style(look);
-            meter.Label.Text(its.Short + L" " + words.Label);
-            if (std::exchange(meter.Told, words.Tip) != words.Tip) meter.Tip.Content(PlanTip(words));
-            Automation::AutomationProperties::SetName(meter.Label, words.Tip);
-        }
-        for (auto each = m_plans.begin(); each != m_plans.end();)
-        {
-            if (shown.contains(each->first)) { ++each; continue; }
-            uint32_t at = 0;
-            if (Plans().Children().IndexOf(each->second.Whole, at)) Plans().Children().RemoveAt(at);
-            each = m_plans.erase(each);
-        }
-        PlaceMeters();
-    }
-
     void MainWindow::OnMeters(Windows::Foundation::IInspectable const&, RoutedEventArgs const&) { ShowUse(); }
 
     fire_and_forget MainWindow::MeasureAsync()
     {
         // The graphics card may take longer to read than the time between.
-        if (Meters().Visibility() == Visibility::Collapsed || std::exchange(m_measuring, true)) co_return;
+        if ((Meters().Visibility() == Visibility::Collapsed && m_page != Shown::Use) || std::exchange(m_measuring, true)) co_return;
         auto strong = get_strong();
         auto pc = m_pc;
         bool wanted = m_services && m_services->Settings.ShowHeat;
@@ -185,6 +84,7 @@ namespace winrt::Agentur::implementation
         co_await ui;
         m_measuring = false;
         if (!m_seen) co_return;
+        KeepPc(now);
         std::wstring all;
         auto show = [&](StackPanel const& meter, ProgressRing const& ring, TextBlock const& number, double percent, std::wstring const& words)
         {
@@ -227,9 +127,14 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::OnUse()
     {
-        // Whether Windows takes its limits.
-        if (m_tokensProject && m_tokensKnown) DrawTokens();
-        DrawSoon();
+        KeepTrails();
+        // This comes every other second, and what is on the left side and
+        // whether Windows takes the limits seldom changes.
+        if (std::exchange(m_takesDrawn, m_services->Takes) != m_services->Takes || std::exchange(m_refusedDrawn, m_services->LimitRefused) != m_services->LimitRefused)
+        {
+            if (m_tokensProject && m_tokensKnown) DrawTokens();
+            DrawSoon();
+        }
         if (m_page == Shown::Use) DrawUse();
         if (auto drawn = m_drawn.find(m_tip); drawn != m_drawn.end()) SetTip(m_tip, drawn->second);
         if (auto use = m_services->Usage.Projects.find(m_limiting); m_limitNow && use != m_services->Usage.Projects.end())
@@ -248,23 +153,12 @@ namespace winrt::Agentur::implementation
             drawn.Tip = ToolTip();
             drawn.Tip.Opened([this, key](auto&&, auto&&)
             {
-                auto drawn = m_drawn.find(key);
-                if (drawn == m_drawn.end()) return;
-                auto const& row = drawn->second.Shows;
-                auto runs = [&](Value const& each)
-                {
-                    auto project = each.Find(L"project");
-                    return IsSet(each, L"runs") && (row.Is == RowKind::Conversation ? TextOf(each, L"id") == row.Id : project && project->AsNumber() == std::stod(row.Id));
-                };
-                if (std::none_of(m_services->Conversations.begin(), m_services->Conversations.end(), runs)) return;
                 m_tip = key;
-                Watch();
+                if (auto drawn = m_drawn.find(key); drawn != m_drawn.end()) SetTip(key, drawn->second);
             });
             drawn.Tip.Closed([this, key](auto&&, auto&&)
             {
-                if (m_tip != key) return;
-                m_tip.clear();
-                Watch();
+                if (m_tip == key) m_tip.clear();
             });
             ToolTipService::SetToolTip(drawn.Item, drawn.Tip);
         }
@@ -273,7 +167,7 @@ namespace winrt::Agentur::implementation
         auto const& shares = m_services->Usage;
         if (m_tip == key && row.Is == RowKind::Project)
         {
-            if (auto found = shares.Projects.find(std::stoll(row.Id)); found != shares.Projects.end()) use = &found->second;
+            if (auto found = shares.Whole.find(std::stoll(row.Id)); found != shares.Whole.end()) use = &found->second;
         }
         else if (m_tip == key)
             for (auto const& each : shares.Conversations)
@@ -297,24 +191,29 @@ namespace winrt::Agentur::implementation
         Nav().SelectedItem(nullptr);
         m_syncing = false;
         ShowPage(Shown::Use);
+        DrawPc();
         DrawUse();
+        MeasureAsync();
     }
 
     void MainWindow::PlaceFigures(Grid const& line, std::array<TextBlock, 3> const& figures)
     {
         // The same everywhere, so that the figures stand under each other.
-        for (double width : { 0.0, 130.0, 90.0, 80.0, StopWidth })
-        {
-            ColumnDefinition column;
-            column.Width(width > 0 ? GridLength{ width, GridUnitType::Pixel } : GridLength{ 1, GridUnitType::Star });
-            line.ColumnDefinitions().Append(column);
-        }
+        for (int i = 0; i < 5; ++i) line.ColumnDefinitions().Append(ColumnDefinition());
+        WidenFigures(line);
         for (int i = 0; i < 3; ++i)
         {
             Grid::SetColumn(figures[i], i + 1);
             figures[i].HorizontalAlignment(HorizontalAlignment::Right);
             figures[i].VerticalAlignment(VerticalAlignment::Center);
         }
+    }
+
+    void MainWindow::WidenFigures(Grid const& line) const
+    {
+        double const widths[]{ 0, m_useWide ? 200.0 + m_useMore : 60.0, m_useWide ? 170.0 + m_useMore : 92.0, m_useWide ? 150.0 + m_useMore : 56.0, StopWidth };
+        for (uint32_t i = 0; i < 5; ++i)
+            line.ColumnDefinitions().GetAt(i).Width(widths[i] > 0 ? GridLength{ widths[i], GridUnitType::Pixel } : GridLength{ 1, GridUnitType::Star });
     }
 
     void MainWindow::DrawUse()
@@ -324,20 +223,29 @@ namespace winrt::Agentur::implementation
             PlaceFigures(UseHead(), { UseCpuHead(), UseMemoryHead(), UseGpuHead() });
             for (auto const& head : { UseCpuHead(), UseMemoryHead(), UseGpuHead() }) head.VerticalAlignment(VerticalAlignment::Bottom);
         }
+        WidenFigures(UseHead());
+        // One scale for all in a column, so that they can be compared, and
+        // not so fine that next to nothing looks like much. The rest of the
+        // PC has none: beside it the projects would all be flat.
+        std::array<double, 3> tops{ 10, 1024.0 * 1024 * 1024, 10 };
+        for (auto const& [name, trails] : m_trails)
+            for (size_t i = 0; i < 3; ++i)
+                if (auto range = trails[i].Range(m_sharesAt)) tops[i] = (std::max)(tops[i], range->second);
 
         auto rows = Ui::UsageRows(m_services->Usage, m_services->Projects, m_services->Conversations, m_useClosed, m_useOpen, Say);
-        // Measured, and there was nothing but Agentur.
-        UseNothing().Visibility(rows.size() == 1 && rows[0].Is == LineKind::Own ? Visibility::Visible : Visibility::Collapsed);
+        // Measured, and there was nothing of a project.
+        UseNothing().Visibility(!rows.empty() && rows[0].Is == LineKind::Own ? Visibility::Visible : Visibility::Collapsed);
 
         std::set<std::wstring> keys;
         auto list = UseList().Children();
         uint32_t at = 0;
+        int colour = 0;
         for (auto const& row : rows)
         {
             auto key = KeyOfLine(row);
             keys.insert(key);
             auto& line = m_useLines[key];
-            bool turns = row.Is == LineKind::Project || row.Is == LineKind::Conversation;
+            bool turns = !row.Folds.empty();
             if (!line.Whole)
             {
                 Grid inside;
@@ -348,22 +256,32 @@ namespace winrt::Agentur::implementation
                 }
                 PlaceFigures(inside, line.Figures);
                 for (auto const& each : line.Figures) inside.Children().Append(each);
+                line.Inside = inside;
+                // As far in as those in a button, which has a border.
+                if (!turns) inside.Margin(Thickness{ 1, 0, 1, 0 });
+                if (row.Is != LineKind::Program && row.Is != LineKind::Rest)
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        auto& trail = line.Trails[i] = MakeTrail(28);
+                        trail.Whole.Margin(Thickness{ 20, 0, 0, 0 });
+                        trail.Whole.HorizontalAlignment(HorizontalAlignment::Left);
+                        trail.Whole.VerticalAlignment(VerticalAlignment::Center);
+                        Grid::SetColumn(trail.Whole, i + 1);
+                        inside.Children().Append(trail.Whole);
+                    }
 
-                StackPanel name;
-                name.Orientation(Orientation::Horizontal);
-                name.Spacing(8);
                 line.Title = TextBlock();
                 line.Title.TextTrimming(TextTrimming::CharacterEllipsis);
                 line.Title.VerticalAlignment(VerticalAlignment::Center);
                 Grid front;
                 front.ColumnSpacing(8);
-                for (int i = 0; i < 3; ++i)
+                for (int i = 0; i < 4; ++i)
                 {
                     ColumnDefinition column;
-                    column.Width(GridLength{ i == 2 ? 1.0 : 0.0, i == 2 ? GridUnitType::Star : GridUnitType::Auto });
+                    column.Width(GridLength{ i == 3 ? 1.0 : 0.0, i == 3 ? GridUnitType::Star : GridUnitType::Auto });
                     front.ColumnDefinitions().Append(column);
                 }
-                front.Margin(Thickness{ row.Is == LineKind::Conversation ? 32.0 : row.Is == LineKind::Program ? 58.0 : 8.0, 0, 8, 0 });
+                line.Front = front;
                 if (turns)
                 {
                     line.Arrow = FontIcon();
@@ -371,6 +289,15 @@ namespace winrt::Agentur::implementation
                     line.Arrow.Width(10);
                     line.Arrow.Style(Look(L"SecondaryIcon"));
                     front.Children().Append(line.Arrow);
+                }
+                if (row.Is == LineKind::Rest)
+                {
+                    FontIcon icon;
+                    icon.Glyph(L"\xE7F4");
+                    icon.FontSize(16);
+                    icon.Style(Look(L"SecondaryIcon"));
+                    Grid::SetColumn(icon, 1);
+                    front.Children().Append(icon);
                 }
                 if (row.Is == LineKind::Project || row.Is == LineKind::Own)
                 {
@@ -382,7 +309,18 @@ namespace winrt::Agentur::implementation
                     front.Children().Append(icon);
                 }
                 if (row.Is == LineKind::Program) line.Title.Style(Look(L"SecondaryText"));
-                Grid::SetColumn(line.Title, 2);
+                if (row.Is == LineKind::Project || row.Is == LineKind::Own || row.Is == LineKind::Rest)
+                {
+                    line.Dot = Shapes::Ellipse();
+                    // It has no lines, but its name stands below the others.
+                    if (row.Is == LineKind::Rest) line.Dot.Opacity(0);
+                    line.Dot.Width(8);
+                    line.Dot.Height(8);
+                    line.Dot.StrokeThickness(0);
+                    Grid::SetColumn(line.Dot, 2);
+                    front.Children().Append(line.Dot);
+                }
+                Grid::SetColumn(line.Title, 3);
                 front.Children().Append(line.Title);
                 inside.Children().Append(front);
 
@@ -393,10 +331,13 @@ namespace winrt::Agentur::implementation
                     line.Turns = Button();
                     line.Turns.Style(Look(L"UseRow"));
                     line.Turns.Content(inside);
-                    line.Turns.Click([this, id = row.Id, project = row.Is == LineKind::Project](auto&&, auto&&)
+                    line.Turns.Click([this, key](auto&&, auto&&)
                     {
-                        auto& set = project ? m_useClosed : m_useOpen;
-                        if (!set.erase(id)) set.insert(id);
+                        auto line = m_useLines.find(key);
+                        if (line == m_useLines.end()) return;
+                        auto name = line->second.Shows.Folds;
+                        auto& set = line->second.Shows.FromStart ? m_useClosed : m_useOpen;
+                        if (!set.erase(name)) set.insert(name);
                         DrawUse();
                     });
                     line.Whole.Children().Append(line.Turns);
@@ -420,6 +361,7 @@ namespace winrt::Agentur::implementation
             if (!(line.Shows == row))
             {
                 line.Title.Text(row.Title);
+                line.Front.Margin(Thickness{ row.Depth == 2 ? 74.0 : row.Depth == 0 ? 8.0 : row.Is == LineKind::Program ? 50.0 : 32.0, 0, 8, 0 });
                 line.Figures[0].Text(row.Cpu);
                 line.Figures[1].Text(row.Memory);
                 line.Figures[2].Text(row.Gpu);
@@ -433,6 +375,37 @@ namespace winrt::Agentur::implementation
                     Automation::AutomationProperties::SetName(line.Stops, name);
                 }
                 line.Shows = row;
+            }
+            WidenFigures(line.Inside);
+            // What is under a project has its colour.
+            if (row.Is == LineKind::Project) colour = ColourOf(row.Trail);
+            else if (row.Is == LineKind::Own) colour = 0;
+            if (line.Dot) line.Dot.Style(Look((L"Trail" + std::to_wstring(colour)).c_str()));
+            if (auto trails = m_trails.find(row.Trail); line.Trails[0].Whole && trails != m_trails.end())
+            {
+                auto tip = row.Title + L"\n" + Strings::Get(L"UseMinute");
+                for (size_t i = 0; i < 3; ++i)
+                {
+                    auto const& trail = trails->second[i];
+                    auto range = trail.Range(m_sharesAt);
+                    line.Trails[i].Whole.Visibility(m_useWide && range ? Visibility::Visible : Visibility::Collapsed);
+                    if (m_useWide)
+                    {
+                        line.Trails[i].Whole.Width(TrailWidth + m_useMore);
+                        DrawTrail(line.Trails[i], trail, m_sharesAt, TrailWidth + m_useMore, tops[i], colour);
+                    }
+                    if (!range) continue;
+                    auto low = i == 1 ? Usage::Bytes(range->first) : Usage::Percent(range->first), high = i == 1 ? Usage::Bytes(range->second) : Usage::Percent(range->second);
+                    auto from = low == high ? low : low + L" \x2013 " + high;
+                    tip += L"\n" + (i == 1 ? Say(L"UseMemory", { from }) : (i == 0 ? L"CPU " : L"GPU ") + from);
+                }
+                if (!line.Tip)
+                {
+                    line.Tip = ToolTip();
+                    if (line.Turns) ToolTipService::SetToolTip(line.Turns, line.Tip);
+                    else ToolTipService::SetToolTip(line.Whole, line.Tip);
+                }
+                line.Tip.Content(box_value(tip));
             }
             // Only what is not in its place is moved: the rest keeps the
             // focus and stands still under the pointer.
@@ -532,11 +505,9 @@ namespace winrt::Agentur::implementation
         dialog.CloseButtonText(Strings::Get(L"Cancel"));
         dialog.DefaultButton(ContentDialogButton::Primary);
         m_limiting = id;
-        Watch();
         auto result = co_await dialog.ShowAsync();
         m_limiting = 0;
         m_limitNow = nullptr;
-        Watch();
         if (result != ContentDialogResult::Primary) co_return;
         auto of = [](NumberBox const& each) { return std::isnan(each.Value()) ? 0.0 : each.Value(); };
         Ask(Link::Type::LimitProject, { { L"project", static_cast<double>(id) }, { L"cpuLimit", of(cpu) }, { L"memoryLimit", of(memory) }, { L"fullSpeed", full.IsChecked().GetBoolean() } });

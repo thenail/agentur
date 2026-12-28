@@ -68,6 +68,8 @@ namespace Agentur
         /// What the user has allowed and denied, as asked for.
         Event<Core::Json::Value const&> PermissionsArrived;
         Event<Core::Json::Value const&> TokensArrived;
+        /// Whose plan it is and what its limits went to, as asked for.
+        Event<Core::Json::Value const&> ReportArrived;
         /// A conversation as the first message to another agent.
         Event<Core::Json::Value const&> HandedOver;
         /// A working copy was made, looked at or removed, or was not.

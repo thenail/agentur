@@ -84,6 +84,9 @@
   <data name="ModelAndEffort" xml:space="preserve">
     <value>模型與推理強度：{0}</value>
   </data>
+  <data name="SuggestedTip" xml:space="preserve">
+    <value>建議：{0}。按 Tab 鍵使用。</value>
+  </data>
   <data name="SendTip" xml:space="preserve">
     <value>傳送 (Enter)</value>
   </data>
@@ -660,6 +663,15 @@
   <data name="MenuDown" xml:space="preserve">
     <value>下移</value>
   </data>
+  <data name="MenuFavorite" xml:space="preserve">
+    <value>新增至我的最愛</value>
+  </data>
+  <data name="MenuNoFavorite" xml:space="preserve">
+    <value>從我的最愛移除</value>
+  </data>
+  <data name="FavoritesHere" xml:space="preserve">
+    <value>拖放到此處以加入最愛</value>
+  </data>
   <data name="RenameTitle" xml:space="preserve">
     <value>重新命名對話</value>
   </data>
@@ -895,10 +907,28 @@
     <value>已結束的處理程序</value>
   </data>
   <data name="UseNothing.Text" xml:space="preserve">
-    <value>沒有執行中的代理程式。</value>
+    <value>您的專案資料夾中沒有執行中的程式。</value>
   </data>
   <data name="UseNote.Text" xml:space="preserve">
-    <value>不計入：原本就在執行、只是為代理程式處理工作的程式 (例如 Docker 或 WSL)，以及在終端機或編輯器中開啟的對話。</value>
+    <value>程式會計入其執行所在資料夾的專案，即使不是由 Agentur 啟動。為多個專案服務的程式 (例如編輯器、Docker 或 WSL) 列在「其他所有項目」。</value>
+  </data>
+  <data name="UseOutside" xml:space="preserve">
+    <value>Agentur 之外</value>
+  </data>
+  <data name="UseOwn" xml:space="preserve">
+    <value>Agentur 應用程式</value>
+  </data>
+  <data name="UseRest" xml:space="preserve">
+    <value>其他所有項目</value>
+  </data>
+  <data name="UseOthers" xml:space="preserve">
+    <value>其他處理程序：{0}</value>
+  </data>
+  <data name="UseMinute" xml:space="preserve">
+    <value>最近 60 秒</value>
+  </data>
+  <data name="UseAgo" xml:space="preserve">
+    <value>{0} 秒前：{1}</value>
   </data>
   <data name="UseStop" xml:space="preserve">
     <value>停止 {0} 的代理程式</value>
@@ -1407,6 +1437,12 @@
   <data name="TasksNothing" xml:space="preserve">
     <value>沒有工作</value>
   </data>
+  <data name="TasksUpdate" xml:space="preserve">
+    <value>讓代理程式更新工作</value>
+  </data>
+  <data name="TasksMessageUpdate" xml:space="preserve">
+    <value>請更新此專案的工作。工作是 backlog 資料夾中採用 Backlog.md 格式的檔案；如果沒有該資料夾，請建立。請將工作與程式碼、文件和最近的變更進行對照：標記已完成的，更正不再正確的，並新增尚未完成的事項，如有合適的里程碑，請放在其下。除工作外不要變更任何內容，最後簡要總結你所做的變更。</value>
+  </data>
   <data name="OutputCut" xml:space="preserve">
     <value>其餘 {0} 過長，未儲存</value>
   </data>
@@ -1682,5 +1718,56 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>請查看此專案的文件和筆記，將尚未完成的事項以及所有有日期的事項新增到我的待辦清單中。略去已完成的事項，以及專案本身作為工作管理的事項。不要變更其他任何內容。</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>帳戶</value>
+  </data>
+  <data name="AccountEmail" xml:space="preserve">
+    <value>電子郵件</value>
+  </data>
+  <data name="AccountOrganization" xml:space="preserve">
+    <value>組織</value>
+  </data>
+  <data name="AccountPlan" xml:space="preserve">
+    <value>方案</value>
+  </data>
+  <data name="PlanLimits" xml:space="preserve">
+    <value>限額</value>
+  </data>
+  <data name="PlanManage" xml:space="preserve">
+    <value>在 {0} 上管理用量</value>
+  </data>
+  <data name="SpentTitle" xml:space="preserve">
+    <value>哪些內容占用了限額</value>
+  </data>
+  <data name="SpentDay" xml:space="preserve">
+    <value>24 小時</value>
+  </data>
+  <data name="SpentAbout" xml:space="preserve">
+    <value>資料來自 {0}。僅為此電腦的大略數值，各項占比會有重疊。</value>
+  </data>
+  <data name="SpentNothing" xml:space="preserve">
+    <value>沒有突出的項目。</value>
+  </data>
+  <data name="SpentFix" xml:space="preserve">
+    <value>開始對話以解決</value>
+  </data>
+  <data name="SpentFixTip" xml:space="preserve">
+    <value>將要求放入訊息方塊。在您傳送之前不會傳送任何內容。</value>
+  </data>
+  <data name="SpentExtras" xml:space="preserve">
+    <value>技能、子代理、外掛程式和 MCP 伺服器</value>
+  </data>
+  <data name="SpentAsking" xml:space="preserve">
+    <value>{0} 正在讀取您的對話，可能需要一分鐘。</value>
+  </data>
+  <data name="SpentUnknown" xml:space="preserve">
+    <value>{0} 未提供資料。請重新開啟此頁面以重試。</value>
+  </data>
+  <data name="PlansUse" xml:space="preserve">
+    <value>方案用量</value>
+  </data>
+  <data name="PlansTitle.Text" xml:space="preserve">
+    <value>方案用量</value>
   </data>
 </root>

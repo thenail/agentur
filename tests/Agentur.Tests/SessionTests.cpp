@@ -385,6 +385,20 @@ TEST(Session_ServersWithoutConnection)
     CHECK(!played->Of->Working());
 }
 
+TEST(Session_SuggestsWhatToSayNext)
+{
+    auto played = Working();
+    played->Say(R"({"type":"result","subtype":"success","result":""})");
+    CHECK(played->Of->Suggested().empty());
+    played->Say(R"({"type":"prompt_suggestion","suggestion":"run the\ntests ","uuid":"u","session_id":"s"})");
+    CHECK_EQ(std::wstring(L"run the tests"), played->Of->Suggested());
+    CHECK(played->All(Kind::Notice, L"other").empty());
+    // It is for that moment only.
+    played->Of->Say(Agents::Message(L"No, commit"));
+    played->Say(R"({"type":"result","subtype":"success","result":""})");
+    CHECK(played->Of->Suggested().empty());
+}
+
 TEST(Session_AMessageIntoTheTurn)
 {
     auto played = Working();

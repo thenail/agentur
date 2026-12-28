@@ -111,55 +111,136 @@ namespace Agentur
             auto since = now - m_planAsked[agent.Id];
             if (since < Between || (since < 3 * Between && now - m_plans[agent.Id].At < Between)) continue;
             m_planAsked[agent.Id] = now;
-            std::thread([this, id = agent.Id, program = tool.Path, alive = std::weak_ptr(m_alive), dispatcher = m_dispatcher]
+            auto limits = std::make_shared<std::vector<Core::Usage::Limit>>();
+            AskAside(agent.Id, agent.PlanQuestion(), 20,
+                [limits, answer = agent.PlanAnswer](std::string& heard)
+                {
+                    auto told = answer(heard);
+                    if (told) *limits = std::move(*told);
+                    return told.has_value();
+                },
+                [this, limits, id = agent.Id, alive = std::weak_ptr(m_alive), dispatcher = m_dispatcher]
+                {
+                    if (limits->empty()) return Trace::Log(id + L": did not say how much of the plan is used");
+                    dispatcher.TryEnqueue([this, id, alive, limits] { if (alive.lock()) OnLimits(id, *limits, true); });
+                });
+        }
+    }
+
+    void Conversations::TellReport(std::wstring const& agent)
+    {
+        auto const& its = m_reports[agent];
+        auto message = Link::Make(Link::Type::Report);
+        message.Set(L"agent", agent);
+        message.Set(L"report", its.Is.ToJson());
+        message.Set(L"asking", its.Asking);
+        m_send(message);
+    }
+
+    void Conversations::LookAtReport(std::wstring const& id)
+    {
+        constexpr double Fresh = 5 * 60 * 1000;
+        auto const& agent = Agents::Of(id);
+        if (agent.Id != id || !agent.ReportQuestion) return;
+        auto& its = m_reports[id];
+        bool known = its.Is.Told && Core::Time::Now() - its.At < Fresh;
+        if (its.Asking || known || m_tools[id].Path.empty() || !m_recording.empty()) return TellReport(id);
+        its.Asking = true;
+        TellReport(id);
+
+        struct Heard
+        {
+            Core::Usage::Report Is;
+            std::vector<Core::Usage::Limit> Limits;
+            bool All{ false };
+        };
+        auto heard = std::make_shared<Heard>();
+        auto alive = std::weak_ptr(m_alive);
+        AskAside(id, agent.ReportQuestion(), 120,
+            [this, heard, id, alive, dispatcher = m_dispatcher, answer = agent.ReportAnswer](std::string& text)
             {
-                auto const& who = Agents::Of(id);
-                struct Heard
+                bool who = heard->Is.Email.empty() && heard->Is.Plan.empty();
+                heard->All = answer(text, heard->Is, heard->Limits);
+                // Whose it is comes long before the rest. What was known of that stays meanwhile.
+                if (!heard->All && who && !(heard->Is.Email.empty() && heard->Is.Plan.empty()))
+                    dispatcher.TryEnqueue([this, id, alive, now = heard->Is]
+                    {
+                        if (!alive.lock()) return;
+                        auto& its = m_reports[id].Is;
+                        its.Email = now.Email;
+                        its.Organization = now.Organization;
+                        its.Plan = now.Plan;
+                        TellReport(id);
+                    });
+                return heard->All;
+            },
+            [this, heard, id, alive, dispatcher = m_dispatcher]
+            {
+                if (!heard->All) Trace::Log(id + L": did not say what the limits went to");
+                dispatcher.TryEnqueue([this, id, alive, heard]
                 {
-                    std::mutex Lock;
-                    std::condition_variable Some;
-                    bool Over{ false };
-                    std::string Text;
-                    std::vector<Core::Usage::Limit> Limits;
-                } heard;
-                Native::ChildProcess::Options options;
-                options.Program = program;
-                options.Arguments = who.PlanArguments;
-                // Not a project's folder: nothing in one has to do with it.
-                wchar_t folder[MAX_PATH]{};
-                GetTempPathW(MAX_PATH, folder);
-                options.Folder = folder;
-                options.Raw = [&](std::string_view text)
+                    if (!alive.lock()) return;
+                    auto& its = m_reports[id];
+                    its.Asking = false;
+                    if (heard->All)
+                    {
+                        its.Is = heard->Is;
+                        its.At = Core::Time::Now();
+                        if (!heard->Limits.empty()) OnLimits(id, heard->Limits, true);
+                    }
+                    TellReport(id);
+                });
+            });
+    }
+
+    void Conversations::AskAside(std::wstring const& agent, std::vector<std::string> lines, int seconds, std::function<bool(std::string&)> take, std::function<void()> over)
+    {
+        std::thread([program = m_tools[agent].Path, arguments = Agents::Of(agent).PlanArguments, lines = std::move(lines), seconds, take = std::move(take), over = std::move(over)]
+        {
+            struct Heard
+            {
+                std::mutex Lock;
+                std::condition_variable Some;
+                bool Over{ false };
+                std::string Text;
+            } heard;
+            Native::ChildProcess::Options options;
+            options.Program = program;
+            options.Arguments = arguments;
+            // Not a project's folder: nothing in one has to do with it.
+            wchar_t folder[MAX_PATH]{};
+            GetTempPathW(MAX_PATH, folder);
+            options.Folder = folder;
+            options.Raw = [&](std::string_view text)
+            {
+                std::lock_guard guard(heard.Lock);
+                if (heard.Over) return;
+                heard.Text += text;
+                if (!take(heard.Text)) return;
+                heard.Over = true;
+                heard.Some.notify_all();
+            };
+            options.Closed = [&]
+            {
+                std::lock_guard guard(heard.Lock);
+                heard.Over = true;
+                heard.Some.notify_all();
+            };
+            {
+                Native::ChildProcess process(std::move(options));
+                if (process.Started())
                 {
-                    std::lock_guard guard(heard.Lock);
-                    if (heard.Over) return;
-                    heard.Text += text;
-                    auto limits = who.PlanAnswer(heard.Text);
-                    if (!limits) return;
-                    heard.Limits = std::move(*limits);
-                    heard.Over = true;
-                    heard.Some.notify_all();
-                };
-                options.Closed = [&]
-                {
-                    std::lock_guard guard(heard.Lock);
-                    heard.Over = true;
-                    heard.Some.notify_all();
-                };
-                {
-                    Native::ChildProcess process(std::move(options));
-                    if (!process.Started()) return;
-                    for (auto const& line : who.PlanQuestion()) process.Write(line);
+                    for (auto const& line : lines) process.Write(line);
                     std::unique_lock guard(heard.Lock);
-                    heard.Some.wait_for(guard, std::chrono::seconds(20), [&] { return heard.Over; });
+                    heard.Some.wait_for(guard, std::chrono::seconds(seconds), [&] { return heard.Over; });
+                    heard.Over = true;
                     guard.unlock();
                     process.CloseInput();
                     process.Wait(2000);
                 }
-                if (heard.Limits.empty()) return Trace::Log(id + L": did not say how much of the plan is used");
-                dispatcher.TryEnqueue([this, id, alive, limits = std::move(heard.Limits)] { if (alive.lock()) OnLimits(id, limits, true); });
-            }).detach();
-        }
+            }
+            over();
+        }).detach();
     }
 
     std::wstring Conversations::KeyOf(Agents::Agent const& agent) const

@@ -19,13 +19,15 @@ namespace Agentur
     /// How much of the PC the agents take, and the limits to it (DESIGN.md
     /// section 8), in the host. On its main thread, but for the measuring.
     ///
-    /// Every two seconds while somebody looks, every thirty while an agent
-    /// runs, and otherwise not at all.
+    /// Every two seconds while the window can be seen, every thirty while an
+    /// agent runs, and otherwise not at all.
     class Resources
     {
     public:
         using Running = std::function<std::vector<Native::Gauge::Agent>()>;
-        Resources(winrt::Windows::System::DispatcherQueue const& dispatcher, Running running, std::function<void(Core::Json::Value const&)> send);
+        /// Those of the projects on the left side.
+        using Folders = std::function<Core::Usage::Folders()>;
+        Resources(winrt::Windows::System::DispatcherQueue const& dispatcher, Running running, Folders folders, std::function<void(Core::Json::Value const&)> send);
         ~Resources();
 
         /// The PC is short of memory, and most likely because of this project.
@@ -60,6 +62,7 @@ namespace Agentur
         winrt::Windows::System::DispatcherQueueTimer m_timer{ nullptr };
         winrt::Windows::System::DispatcherQueue m_dispatcher{ nullptr };
         Running m_running;
+        Folders m_folders;
         std::function<void(Core::Json::Value const&)> m_send;
         std::shared_ptr<Native::Job> m_all;
         std::map<long long, std::shared_ptr<Native::Job>> m_projects;

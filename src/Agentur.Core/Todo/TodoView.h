@@ -18,7 +18,9 @@ namespace Agentur::Core::Todo
     /// steps is "start group 12|...", with the first of them. unread are the
     /// projects whose list could not be read, and bare those that have none:
     /// they are last, each a line "fill 0|..." that is pressed as a button.
-    Json::Value Page(List const& list, std::wstring const& today, double now, Chat::Say const& say, std::wstring const& language, std::vector<std::wstring> const& unread = {}, std::vector<std::wstring> const& bare = {});
+    /// On the page of one project nothing says which it is, and when it has no
+    /// list a button makes one.
+    Json::Value Page(List const& list, std::wstring const& today, double now, Chat::Say const& say, std::wstring const& language, std::vector<std::wstring> const& unread = {}, std::vector<std::wstring> const& bare = {}, bool one = false);
 
     /// Which one a key is of.
     struct Of

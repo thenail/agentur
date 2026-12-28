@@ -64,7 +64,7 @@ function activity(view, el) {
   const asks = isOpen || !children.length ? [] : askingIn(view.id)
   // A change opens as in an editor, and not in the conversation.
   const change = !children.length && view.body?.length === 1 && view.body[0].t === 'diff' && view.body[0].rows.length ? view.body[0] : undefined
-  el.className = `act ${view.state} ${isOpen ? 'opened' : view.peek ? 'peek' : asks.length ? 'asks' : ''}`
+  el.className = `act ${view.icon === 'thinking' ? 'thought' : ''} ${view.state} ${isOpen ? 'opened' : view.peek ? 'peek' : asks.length ? 'asks' : ''}`
   const turn = () => {
     if (!has) return
     if (change) return showChange(change)
@@ -338,7 +338,7 @@ const drawnRuns = new Map() // id -> its element
 
 function fillRun(run, el) {
   const isOpen = opened.has(run.id)
-  el.className = `act run ${run.running ? 'running' : ''} ${isOpen ? 'opened' : ''}`
+  el.className = `act run ${run.running ? 'running' : 'done'} ${isOpen ? 'opened' : ''}`
   el.dataset.run = run.id
   const line = make('button', { class: 'line', 'aria-expanded': String(isOpen), onclick: () => {
     isOpen ? opened.delete(run.id) : opened.add(run.id)

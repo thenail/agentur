@@ -13,7 +13,7 @@ namespace Agentur::Core::Store
 
     namespace
     {
-        constexpr int Version = 9;
+        constexpr int Version = 10;
 
         [[noreturn]] void Fail(sqlite3* db, wchar_t const* what)
         {
@@ -196,6 +196,11 @@ namespace Agentur::Core::Store
             if (version < 9) Execute(m_db, R"(
                 CREATE TABLE choices (agent TEXT PRIMARY KEY, models TEXT NOT NULL, modes TEXT NOT NULL);
                 PRAGMA user_version = 9;)");
+            // The places were those of all projects. Now they are only for the
+            // favorites, and nobody has chosen one yet.
+            if (version < 10) Execute(m_db, R"(
+                UPDATE project SET position = -1 WHERE position > 0;
+                PRAGMA user_version = 10;)");
         });
     }
 

@@ -87,6 +87,7 @@
     <ClInclude Include="Chat\Mentions.h" />
     <ClInclude Include="Ui\Arrangement.h" />
     <ClInclude Include="Ui\UsageRows.h" />
+    <ClInclude Include="Ui\Visited.h" />
     <ClInclude Include="Ui\Taskbar.h" />
     <ClInclude Include="Shortcut.h" />
     <ClInclude Include="Git\Git.h" />
@@ -103,7 +104,10 @@
     <ClInclude Include="Todo\TodoServer.h" />
     <ClInclude Include="Todo\TodoView.h" />
     <ClInclude Include="Usage\Meter.h" />
+    <ClInclude Include="Usage\Owners.h" />
     <ClInclude Include="Usage\Plan.h" />
+    <ClInclude Include="Usage\Report.h" />
+    <ClInclude Include="Usage\Trail.h" />
     <ClInclude Include="Agents\Session.h" />
     <ClInclude Include="Agents\Acp\Listing.h" />
     <ClInclude Include="Agents\Acp\Session.h" />
@@ -157,10 +161,13 @@
     </ClCompile>
     <ClCompile Include="Shortcut.cpp" />
     <ClCompile Include="Usage\Meter.cpp" />
+    <ClCompile Include="Usage\Owners.cpp" />
     <ClCompile Include="Todo\TodoList.cpp" />
     <ClCompile Include="Todo\TodoServer.cpp" />
     <ClCompile Include="Todo\TodoView.cpp" />
     <ClCompile Include="Usage\Plan.cpp" />
+    <ClCompile Include="Usage\Report.cpp" />
+    <ClCompile Include="Usage\Trail.cpp" />
     <ClCompile Include="Agents\Session.cpp">
       <ObjectFileName>$(IntDir)Agents\</ObjectFileName>
     </ClCompile>

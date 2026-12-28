@@ -2,6 +2,7 @@
 
 #include "MainWindow.g.h"
 #include "Native/PcMeter.h"
+#include "Usage/Trail.h"
 #include "ChangesPanel.xaml.h"
 #include "ChatPanel.xaml.h"
 #include "ListPage.xaml.h"
@@ -12,6 +13,7 @@
 #include "Chat/Permissions.h"
 #include "Usage/Tokens.h"
 #include "Ui/MainModel.h"
+#include "Ui/Visited.h"
 #include "Ui/UsageRows.h"
 
 namespace winrt::Agentur::implementation
@@ -44,6 +46,8 @@ namespace winrt::Agentur::implementation
         void ShowSettings();
         /// To the page before this one, and in the end to the chats.
         void GoBack();
+        /// As the pointer does on a card of the resource use page.
+        void PointAtMinute(size_t card, double ago);
         /// An empty chat, to write in.
         /// In the folder; without one, in the last used.
         void NewConversation(std::wstring const& folder = {});
@@ -63,7 +67,7 @@ namespace winrt::Agentur::implementation
         void ShowTokens(std::wstring const& id = {}, long long project = 0, bool tasks = false);
         /// The tabs of a project's page: what is left to do, its tokens and
         /// limits, and what is done.
-        enum class ProjectTab { Tasks, Tokens, History, Conversations };
+        enum class ProjectTab { Tasks, Todo, Tokens, History, Conversations, Settings };
         void ShowProjectTab(ProjectTab tab);
         /// A press on a project on the left, that is open or not.
         void PressProject(long long id, bool open);
@@ -100,6 +104,9 @@ namespace winrt::Agentur::implementation
         void OnSearchChanged(Microsoft::UI::Xaml::Controls::AutoSuggestBox const&, Microsoft::UI::Xaml::Controls::AutoSuggestBoxTextChangedEventArgs const& e);
         void OnSearchChosen(Microsoft::UI::Xaml::Controls::AutoSuggestBox const&, Microsoft::UI::Xaml::Controls::AutoSuggestBoxQuerySubmittedEventArgs const& e);
         void OnMeters(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnPlans(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnPlansSize(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::SizeChangedEventArgs const&);
+        void OnUseSize(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::SizeChangedEventArgs const&);
         void OnTodo(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnNavTokens(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void HearLine();
@@ -155,8 +162,10 @@ namespace winrt::Agentur::implementation
         fire_and_forget ReadStartAsync();
         /// The settings that are only on or off, and their switches.
         std::vector<std::pair<Microsoft::UI::Xaml::Controls::ToggleSwitch, bool*>> Switches();
-        enum class Shown { Chat, Settings, Use, Permissions, Tokens, Todo };
-        void ShowPage(Shown page);
+        enum class Shown { Chat, Settings, Use, Plans, Permissions, Tokens, Todo };
+        /// chat: the conversation about to be shown, if the page is the chats
+        /// and it is not the one that is there.
+        void ShowPage(Shown page, std::optional<std::wstring> const& chat = {});
         /// Shows the conversation nothing has been said in yet, if there is
         /// one, and otherwise the chat without a folder.
         void ShowEmpty();
@@ -167,7 +176,9 @@ namespace winrt::Agentur::implementation
         using Row = ::Agentur::Core::Ui::Row;
         struct Drawn
         {
+            /// The line below the favorites has only that.
             Microsoft::UI::Xaml::Controls::NavigationViewItem Item{ nullptr };
+            Microsoft::UI::Xaml::Controls::NavigationViewItemSeparator Line{ nullptr };
             Row Shows;
             bool Compact{ false };
             /// Of a conversation, one in the place of the other.
@@ -186,8 +197,8 @@ namespace winrt::Agentur::implementation
             bool On{ false }, Held{ false };
             /// The place on the board it lands on.
             std::optional<size_t> At;
-            /// Which project it lands before; 0 is last.
-            std::optional<long long> Before;
+            /// Among the favorites, or out of them.
+            std::optional<::Agentur::Core::Ui::MainModel::Lands> Lands;
         };
         void HearDragging();
         void OnPressed(Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& e);
@@ -247,6 +258,7 @@ namespace winrt::Agentur::implementation
         void DrawPermissions();
         void AskTokens();
         void DrawTokens();
+        void DrawProjectSettings();
         void OnPermissions(::Agentur::Core::Json::Value const& message);
         ::Agentur::Core::Chat::Setting SettingOf(std::wstring const& id) const;
         /// In the box of the empty chat, after what is written there.
@@ -256,7 +268,61 @@ namespace winrt::Agentur::implementation
         // What the agents take (MainWindow.Use.cpp)
         void DrawUse();
         void PlaceFigures(Microsoft::UI::Xaml::Controls::Grid const& line, std::array<Microsoft::UI::Xaml::Controls::TextBlock, 3> const& figures);
-        /// The host only measures while something here shows it.
+        /// As wide as they are with the lines beside them, or without.
+        void WidenFigures(Microsoft::UI::Xaml::Controls::Grid const& line) const;
+
+        // The last minute of it (MainWindow.Pc.cpp)
+        struct TrailView
+        {
+            Microsoft::UI::Xaml::Controls::Grid Whole{ nullptr };
+            Microsoft::UI::Xaml::Shapes::Path Line{ nullptr }, Fill{ nullptr };
+        };
+        static TrailView MakeTrail(double height);
+        /// colour: 1 to 8, or 0 for what is no project's.
+        static void DrawTrail(TrailView const& view, ::Agentur::Core::Usage::Trail const& trail, double now, double width, double top, int colour);
+        /// The colour of a project, the same for as long as the window is
+        /// open; 0 when there are more than colours.
+        int ColourOf(std::wstring const& trail) const;
+        /// What each project took when the pointer is there.
+        void DrawReadout(size_t card, double ago, double at, double width, double now);
+        void KeepTrails();
+        void KeepPc(::Agentur::Native::PcMeter::Reading const& now);
+        void DrawPc();
+        void PlaceUse();
+        /// CPU, memory and GPU of each that has a row, by Shares::Each.
+        std::map<std::wstring, std::array<::Agentur::Core::Usage::Trail, 3>> m_trails;
+        double m_sharesAt{ 0 }, m_pcAt{ 0 };
+        /// CPU, memory, disk and GPU of the whole PC; the disk has no trail.
+        struct PcCard
+        {
+            Microsoft::UI::Xaml::Controls::Border Whole{ nullptr };
+            Microsoft::UI::Xaml::Controls::TextBlock Number{ nullptr }, Caption{ nullptr };
+            Microsoft::UI::Xaml::Controls::Grid Bar{ nullptr };
+            /// The whole PC, and over it a line for each project.
+            TrailView Plot;
+            std::map<std::wstring, Microsoft::UI::Xaml::Shapes::Path> Lines;
+            Microsoft::UI::Xaml::Shapes::Rectangle Cross{ nullptr };
+            Microsoft::UI::Xaml::Controls::Canvas Over{ nullptr };
+            Microsoft::UI::Xaml::Controls::Border Readout{ nullptr };
+            /// How many seconds back the pointer is; below 0 when it is away.
+            double Ago{ -1 };
+            std::wstring Told;
+        };
+        std::array<PcCard, 4> m_pcCards;
+        std::array<::Agentur::Core::Usage::Trail, 4> m_pcTrails;
+        ::Agentur::Native::PcMeter::Reading m_pcNow;
+        std::map<std::wstring, int> m_colours;
+        bool m_useWide{ true };
+        /// Cards beside each other, and how much longer the rows' lines are
+        /// than at the least.
+        uint32_t m_useAcross{ 0 };
+        double m_useMore{ 0 };
+        /// The labels that the left side has.
+        std::map<long long, std::wstring> m_takesDrawn;
+        bool m_refusedDrawn{ false };
+
+        /// The host measures all while the window can be seen, so that the
+        /// last minute is there when somebody wants to know.
         void Watch();
         /// The rings in the title bar.
         winrt::fire_and_forget MeasureAsync();
@@ -269,8 +335,22 @@ namespace winrt::Agentur::implementation
             Microsoft::UI::Xaml::Controls::ProgressRing Ring{ nullptr };
             Microsoft::UI::Xaml::Controls::TextBlock Number{ nullptr }, Label{ nullptr };
             Microsoft::UI::Xaml::Controls::ToolTip Tip{ nullptr };
+            /// On the page: the limits, whose plan it is and what they went to.
+            Microsoft::UI::Xaml::Controls::StackPanel Section{ nullptr };
             std::wstring Told;
+            ::Agentur::Core::Usage::PlanWords Words;
+            ::Agentur::Core::Usage::Report Report;
+            bool Asking{ false }, Week{ false };
         };
+        void ShowPlansPage();
+        void FillPlan(std::wstring const& agent);
+    public:
+        /// For the probe: opens the page of the plans, or presses what is on it, and logs how much is there.
+        void ProbePlan(std::wstring const& what);
+    private:
+        void OnReport(::Agentur::Core::Json::Value const& message);
+        /// A new conversation in the project on show, with this in its box.
+        void FixUsage(std::wstring const& agent, std::wstring const& text);
         std::map<std::wstring, PlanMeter> m_plans;
         std::shared_ptr<::Agentur::Native::PcMeter> m_pc{ std::make_shared<::Agentur::Native::PcMeter>() };
         Microsoft::UI::Dispatching::DispatcherQueueTimer m_pcRounds{ nullptr };
@@ -311,7 +391,9 @@ namespace winrt::Agentur::implementation
         /// New conversation was chosen, so no other is shown by itself.
         bool m_wantsNew{ false };
         Shown m_page{ Shown::Chat };
-        /// A page, and what it is of.
+        /// A page, and what it is of. For the chats Of is the conversation in
+        /// use, New for one nothing has been said in, and nothing before
+        /// there is any.
         struct Place
         {
             Shown Page{ Shown::Chat };
@@ -320,10 +402,15 @@ namespace winrt::Agentur::implementation
             ProjectTab Tab{ ProjectTab::Tokens };
             bool Same(Place const& other) const { return Page == other.Page && Of == other.Of && Project == other.Project; }
         };
-        /// The page on show, and those that led to it. The chats are always
-        /// the first.
+        static constexpr wchar_t New[] = L"new";
+        Place PlaceOf(std::wstring const& conversation) const;
+        /// After a move, or when a conversation or project went away.
+        void MarkBack(Place const& now);
+        /// The page on show, and what led to it.
         Place m_place;
-        std::vector<Place> m_before;
+        ::Agentur::Core::Ui::Visited<Place> m_visited;
+        /// The next page is one gone back to.
+        bool m_returning{ false };
 
         struct UseLine
         {
@@ -332,7 +419,13 @@ namespace winrt::Agentur::implementation
             Microsoft::UI::Xaml::Controls::Button Turns{ nullptr }, Stops{ nullptr };
             Microsoft::UI::Xaml::Controls::FontIcon Arrow{ nullptr };
             Microsoft::UI::Xaml::Controls::TextBlock Title{ nullptr };
+            Microsoft::UI::Xaml::Controls::Grid Front{ nullptr }, Inside{ nullptr };
+            /// The colour of its lines, for a project.
+            Microsoft::UI::Xaml::Shapes::Ellipse Dot{ nullptr };
+            Microsoft::UI::Xaml::Controls::ToolTip Tip{ nullptr };
             std::array<Microsoft::UI::Xaml::Controls::TextBlock, 3> Figures{ nullptr, nullptr, nullptr };
+            /// Not for a program.
+            std::array<TrailView, 3> Trails;
         };
         std::map<std::wstring, UseLine> m_useLines;
         std::set<std::wstring> m_useClosed, m_useOpen;

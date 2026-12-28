@@ -112,7 +112,9 @@ namespace Agentur::WebPage
             co_return false;
         }
 
+        // Closed while it was being made: there is none, and nothing was thrown.
         auto core = view.CoreWebView2();
+        if (!core) co_return false;
         NoteBrowser(core.BrowserProcessId());
         auto settings = core.Settings();
         settings.AreHostObjectsAllowed(false);

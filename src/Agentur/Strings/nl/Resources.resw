@@ -84,6 +84,9 @@
   <data name="ModelAndEffort" xml:space="preserve">
     <value>Model en inspanning: {0}</value>
   </data>
+  <data name="SuggestedTip" xml:space="preserve">
+    <value>Suggestie: {0}. Druk op Tab om die te gebruiken.</value>
+  </data>
   <data name="SendTip" xml:space="preserve">
     <value>Verzenden (Enter)</value>
   </data>
@@ -660,6 +663,15 @@
   <data name="MenuDown" xml:space="preserve">
     <value>Omlaag</value>
   </data>
+  <data name="MenuFavorite" xml:space="preserve">
+    <value>Toevoegen aan favorieten</value>
+  </data>
+  <data name="MenuNoFavorite" xml:space="preserve">
+    <value>Verwijderen uit favorieten</value>
+  </data>
+  <data name="FavoritesHere" xml:space="preserve">
+    <value>Zet hier neer voor favorieten</value>
+  </data>
   <data name="RenameTitle" xml:space="preserve">
     <value>Naam van gesprek wijzigen</value>
   </data>
@@ -895,10 +907,28 @@
     <value>Beëindigde processen</value>
   </data>
   <data name="UseNothing.Text" xml:space="preserve">
-    <value>Er is geen agent actief.</value>
+    <value>Er wordt niets uitgevoerd in de mappen van je projecten.</value>
   </data>
   <data name="UseNote.Text" xml:space="preserve">
-    <value>Niet meegeteld: programma&apos;s die al actief waren en alleen werk doen voor een agent, zoals Docker of WSL, en gesprekken die zijn geopend in een terminal of editor.</value>
+    <value>Een programma telt mee voor het project in de map waarvan het wordt uitgevoerd, ook als Agentur het niet heeft gestart. Wat voor meerdere projecten werkt, zoals een editor, Docker of WSL, staat onder Al het andere.</value>
+  </data>
+  <data name="UseOutside" xml:space="preserve">
+    <value>Buiten Agentur</value>
+  </data>
+  <data name="UseOwn" xml:space="preserve">
+    <value>De app Agentur</value>
+  </data>
+  <data name="UseRest" xml:space="preserve">
+    <value>Al het andere</value>
+  </data>
+  <data name="UseOthers" xml:space="preserve">
+    <value>Andere processen: {0}</value>
+  </data>
+  <data name="UseMinute" xml:space="preserve">
+    <value>Laatste 60 seconden</value>
+  </data>
+  <data name="UseAgo" xml:space="preserve">
+    <value>{0} s geleden: {1}</value>
   </data>
   <data name="UseStop" xml:space="preserve">
     <value>De agent van {0} stoppen</value>
@@ -1407,6 +1437,12 @@
   <data name="TasksNothing" xml:space="preserve">
     <value>Geen taken</value>
   </data>
+  <data name="TasksUpdate" xml:space="preserve">
+    <value>Laat een agent de taken bijwerken</value>
+  </data>
+  <data name="TasksMessageUpdate" xml:space="preserve">
+    <value>Werk de taken van dit project bij. Het zijn bestanden in de indeling van Backlog.md, in de map backlog; maak die aan als hij er niet is. Vergelijk ze met de code, de documenten en de laatste wijzigingen: markeer wat klaar is, verbeter wat niet meer klopt en voeg toe wat nog te doen is, onder een mijlpaal als er een past. Verander alleen de taken en sluit af met een korte samenvatting van wat je hebt gewijzigd.</value>
+  </data>
   <data name="OutputCut" xml:space="preserve">
     <value>Nog {0} was te lang om te bewaren</value>
   </data>
@@ -1682,5 +1718,56 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Neem de documenten en notities van dit project door en zet op mijn takenlijst wat nog te doen is en alles met een datum. Laat weg wat al klaar is en wat het project zelf als taken bijhoudt. Verander verder niets.</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="AccountEmail" xml:space="preserve">
+    <value>E-mail</value>
+  </data>
+  <data name="AccountOrganization" xml:space="preserve">
+    <value>Organisatie</value>
+  </data>
+  <data name="AccountPlan" xml:space="preserve">
+    <value>Abonnement</value>
+  </data>
+  <data name="PlanLimits" xml:space="preserve">
+    <value>Limieten</value>
+  </data>
+  <data name="PlanManage" xml:space="preserve">
+    <value>Gebruik beheren op {0}</value>
+  </data>
+  <data name="SpentTitle" xml:space="preserve">
+    <value>Wat je limieten verbruikt</value>
+  </data>
+  <data name="SpentDay" xml:space="preserve">
+    <value>24 uur</value>
+  </data>
+  <data name="SpentAbout" xml:space="preserve">
+    <value>Volgens {0}. Bij benadering, alleen voor deze pc, en de aandelen overlappen.</value>
+  </data>
+  <data name="SpentNothing" xml:space="preserve">
+    <value>Er valt niets op.</value>
+  </data>
+  <data name="SpentFix" xml:space="preserve">
+    <value>Een gesprek starten om dit op te lossen</value>
+  </data>
+  <data name="SpentFixTip" xml:space="preserve">
+    <value>Zet het verzoek in het berichtvak. Er wordt niets verstuurd totdat jij het verstuurt.</value>
+  </data>
+  <data name="SpentExtras" xml:space="preserve">
+    <value>Skills, subagents, plug-ins en MCP-servers</value>
+  </data>
+  <data name="SpentAsking" xml:space="preserve">
+    <value>{0} leest je gesprekken door. Dat kan een minuut duren.</value>
+  </data>
+  <data name="SpentUnknown" xml:space="preserve">
+    <value>{0} gaf geen antwoord. Open deze pagina opnieuw om het nog eens te proberen.</value>
+  </data>
+  <data name="PlansUse" xml:space="preserve">
+    <value>Abonnementsgebruik</value>
+  </data>
+  <data name="PlansTitle.Text" xml:space="preserve">
+    <value>Abonnementsgebruik</value>
   </data>
 </root>

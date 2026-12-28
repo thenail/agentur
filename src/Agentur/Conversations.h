@@ -172,6 +172,14 @@ namespace Agentur
         void TellAgents();
         /// How much of the plans is used; asks the programs now and then.
         void LookAtPlans();
+        /// Whose plan it is and what the limits went to. Only when the user
+        /// looks at it: the agent's program reads all conversations for it.
+        void LookAtReport(std::wstring const& agent);
+        void TellReport(std::wstring const& agent);
+        /// Starts an agent's program beside the conversations and asks it
+        /// something. Both are called on a thread of their own: take with all
+        /// that was heard and it has not taken off, until it is true, and then over.
+        void AskAside(std::wstring const& agent, std::vector<std::string> lines, int seconds, std::function<bool(std::string&)> take, std::function<void()> over);
         void OnLimits(std::wstring const& agent, std::vector<Core::Usage::Limit> const& limits, bool all = false);
         /// Whose key its use is paid with: "own", the one given to Agentur;
         /// "windows", one in the environment; or empty.
@@ -312,6 +320,14 @@ namespace Agentur
         std::map<std::wstring, double> m_planAsked;
         /// A window has asked for them.
         bool m_plansWanted{ false };
+        struct Reported
+        {
+            double At{ 0 };
+            bool Asking{ false };
+            Core::Usage::Report Is;
+        };
+        /// Only here, never kept: it is personal.
+        std::map<std::wstring, Reported> m_reports;
         std::map<std::wstring, Asked> m_lists;
         /// There is a window, or was.
         bool m_wantsLists{ false };

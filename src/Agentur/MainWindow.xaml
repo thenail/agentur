@@ -95,8 +95,10 @@
             </TitleBar.Content>
             <TitleBar.RightHeader>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <!-- How much of the plan with each agent's maker is used -->
-                <StackPanel x:Name="Plans" Orientation="Horizontal" Visibility="Collapsed" />
+                <!-- How much of the plan with each agent's maker is used; a click opens more about them all -->
+                <Button x:Name="Plans" Style="{StaticResource SubtleButton}" Width="Auto" Height="36" Padding="0" VerticalAlignment="Center" Visibility="Collapsed" Click="OnPlans">
+                    <StackPanel x:Name="PlanRings" Orientation="Horizontal" />
+                </Button>
                 <Border x:Name="PlansEnd" Width="1" Height="16" Margin="8,0,8,0" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Visibility="Collapsed" />
                 <!-- How busy the whole PC is; a click opens what the agents take of it -->
                 <Button x:Name="Meters" Style="{StaticResource SubtleButton}" Width="Auto" Height="36" Padding="10,0,10,0" Margin="0,0,8,0" VerticalAlignment="Center" Click="OnMeters">
@@ -328,15 +330,24 @@
                 <!-- The tasks or the permission history, made when it is asked for -->
                 <Border x:Name="ListPlace" Visibility="Collapsed" />
 
+                <!-- The plans with the agents' makers, side by side where there is room; made in code -->
+                <ScrollViewer x:Name="PlansPage" Visibility="Collapsed" SizeChanged="OnPlansSize">
+                    <StackPanel Margin="36,8,36,24">
+                        <TextBlock x:Uid="PlansTitle" Style="{StaticResource PageTitle}" />
+                        <StackPanel x:Name="PlanList" Spacing="48" Margin="0,4,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+
                 <!-- What the agents take of the PC; its lines are made in code -->
-                <ScrollViewer x:Name="UsePage" Visibility="Collapsed">
+                <ScrollViewer x:Name="UsePage" Visibility="Collapsed" SizeChanged="OnUseSize">
                     <Grid Margin="36,8,36,24">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" MaxWidth="860" />
+                            <ColumnDefinition Width="*" MaxWidth="1200" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
+                            <TextBlock x:Uid="UseTitle" Style="{StaticResource PageTitle}" />
+                            <Grid x:Name="UseCards" Margin="0,8,0,20" />
                             <Grid x:Name="UseHead" Margin="0,0,0,4">
-                                <TextBlock x:Uid="UseTitle" Style="{StaticResource PageTitle}" />
                                 <TextBlock x:Name="UseCpuHead" Text="CPU" Style="{StaticResource SecondaryCaption}" />
                                 <TextBlock x:Name="UseMemoryHead" x:Uid="UseMemoryHeader" Style="{StaticResource SecondaryCaption}" />
                                 <TextBlock x:Name="UseGpuHead" Text="GPU" Style="{StaticResource SecondaryCaption}" />

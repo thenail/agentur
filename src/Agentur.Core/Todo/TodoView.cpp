@@ -78,7 +78,7 @@ namespace Agentur::Core::Todo
         return static_cast<int>(std::count_if(list.Items.begin(), list.Items.end(), [&](auto const& each) { return each.Done <= 0 && !each.Due.empty() && each.Due <= today; }));
     }
 
-    Value Page(List const& list, std::wstring const& today, double now, Say const& say, std::wstring const& language, std::vector<std::wstring> const& unread, std::vector<std::wstring> const& bare)
+    Value Page(List const& list, std::wstring const& today, double now, Say const& say, std::wstring const& language, std::vector<std::wstring> const& unread, std::vector<std::wstring> const& bare, bool one)
     {
         std::vector<Item const*> late, due, soon, done;
         struct Project
@@ -118,7 +118,7 @@ namespace Agentur::Core::Todo
         {
             if (items.empty()) return;
             auto rows = Value::MakeArray();
-            for (auto each : items) rows.Append(RowOf(*each, true, withDay, say, language));
+            for (auto each : items) rows.Append(RowOf(*each, !one, withDay, say, language));
             add(name, Value::MakeArray(), rows);
         };
         for (auto items : { &late, &due, &soon }) std::sort(items->begin(), items->end(), Before);
@@ -153,20 +153,21 @@ namespace Agentur::Core::Todo
                         ++count;
                     }
                 auto number = std::to_wstring(item->Number) + L"|" + item->Project;
-                auto one = Value::MakeObject();
+                auto feature = Value::MakeObject();
                 // Stays the same when its first step is done.
-                one.Set(L"key", L"group " + project.Folder + L"|" + item->Group);
-                one.Set(L"title", Chat::Visible(item->Group));
-                one.Set(L"end", say(count == 1 ? L"FeatureLeftOne" : L"FeatureLeftMany", { std::to_wstring(count) }));
-                one.Set(L"rows", parts);
+                feature.Set(L"key", L"group " + project.Folder + L"|" + item->Group);
+                feature.Set(L"title", Chat::Visible(item->Group));
+                feature.Set(L"end", say(count == 1 ? L"FeatureLeftOne" : L"FeatureLeftMany", { std::to_wstring(count) }));
+                feature.Set(L"rows", parts);
                 auto tools = Value::MakeArray();
                 tools.Append(Button(L"start group " + number, L"start", say(L"TodoStartAll", {})));
-                one.Set(L"tools", tools);
-                features.Append(one);
+                feature.Set(L"tools", tools);
+                features.Append(feature);
             }
             std::sort(single.begin(), single.end(), Before);
             for (auto each : single) rows.Append(RowOf(*each, false, true, say, language));
-            add(Chat::Visible(Chat::FileName(project.Folder)), features, rows);
+            // Below what is due, the others need a name; by themselves they do not.
+            add(!one ? Chat::Visible(Chat::FileName(project.Folder)) : groups.Items().empty() ? std::wstring() : say(L"PageOther", {}), features, rows);
         }
 
         for (auto const& folder : unread)
@@ -176,7 +177,7 @@ namespace Agentur::Core::Todo
             row.Set(L"title", say(L"TodoUnread", {}));
             auto rows = Value::MakeArray();
             rows.Append(row);
-            add(Chat::Visible(Chat::FileName(folder)), Value::MakeArray(), rows);
+            add(one ? std::wstring() : Chat::Visible(Chat::FileName(folder)), Value::MakeArray(), rows);
         }
 
         std::sort(done.begin(), done.end(), [](auto a, auto b) { return a->Done != b->Done ? a->Done > b->Done : a->Number > b->Number; });
@@ -184,7 +185,12 @@ namespace Agentur::Core::Todo
 
         auto view = Value::MakeObject();
         if (groups.Items().empty()) view.Set(L"nothing", say(L"TodoNothing", {}));
-        if (!bare.empty())
+        if (one && !bare.empty())
+        {
+            view.Set(L"nothing", say(L"TodoNoList", {}));
+            view.Set(L"action", Button(L"fill 0|" + bare[0], L"start", say(L"TodoFill", {})));
+        }
+        else if (!bare.empty())
         {
             auto rows = Value::MakeArray();
             for (auto const& folder : bare)

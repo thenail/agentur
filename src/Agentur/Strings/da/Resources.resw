@@ -84,6 +84,9 @@
   <data name="ModelAndEffort" xml:space="preserve">
     <value>Model og indsats: {0}</value>
   </data>
+  <data name="SuggestedTip" xml:space="preserve">
+    <value>Forslag: {0}. Tryk på Tab for at bruge det.</value>
+  </data>
   <data name="SendTip" xml:space="preserve">
     <value>Send (Enter)</value>
   </data>
@@ -660,6 +663,15 @@
   <data name="MenuDown" xml:space="preserve">
     <value>Flyt ned</value>
   </data>
+  <data name="MenuFavorite" xml:space="preserve">
+    <value>Føj til favoritter</value>
+  </data>
+  <data name="MenuNoFavorite" xml:space="preserve">
+    <value>Fjern fra favoritter</value>
+  </data>
+  <data name="FavoritesHere" xml:space="preserve">
+    <value>Slip her for favoritter</value>
+  </data>
   <data name="RenameTitle" xml:space="preserve">
     <value>Omdøb samtale</value>
   </data>
@@ -895,10 +907,28 @@
     <value>Afsluttede processer</value>
   </data>
   <data name="UseNothing.Text" xml:space="preserve">
-    <value>Ingen agent kører.</value>
+    <value>Der kører ikke noget i dine projekters mapper.</value>
   </data>
   <data name="UseNote.Text" xml:space="preserve">
-    <value>Ikke medregnet: programmer, der allerede kørte og kun udfører arbejde for en agent, f.eks. Docker eller WSL, og samtaler, der er åbne i en terminal eller en editor.</value>
+    <value>Et program tæller med i det projekt, hvis mappe det kører i, også selvom Agentur ikke startede det. Det, der bruges af flere projekter, f.eks. en editor, Docker eller WSL, står under Alt andet.</value>
+  </data>
+  <data name="UseOutside" xml:space="preserve">
+    <value>Uden for Agentur</value>
+  </data>
+  <data name="UseOwn" xml:space="preserve">
+    <value>Appen Agentur</value>
+  </data>
+  <data name="UseRest" xml:space="preserve">
+    <value>Alt andet</value>
+  </data>
+  <data name="UseOthers" xml:space="preserve">
+    <value>Andre processer: {0}</value>
+  </data>
+  <data name="UseMinute" xml:space="preserve">
+    <value>Seneste 60 sekunder</value>
+  </data>
+  <data name="UseAgo" xml:space="preserve">
+    <value>For {0} s siden: {1}</value>
   </data>
   <data name="UseStop" xml:space="preserve">
     <value>Stop agenten for {0}</value>
@@ -1407,6 +1437,12 @@
   <data name="TasksNothing" xml:space="preserve">
     <value>Ingen opgaver</value>
   </data>
+  <data name="TasksUpdate" xml:space="preserve">
+    <value>Lad en agent opdatere opgaverne</value>
+  </data>
+  <data name="TasksMessageUpdate" xml:space="preserve">
+    <value>Opdater projektets opgaver. De er filer i formatet Backlog.md i mappen backlog; opret den, hvis den ikke findes. Sammenlign dem med koden, dokumenterne og de seneste ændringer: marker det, der er færdigt, ret det, der ikke længere passer, og tilføj det, der mangler, under en milepæl, hvor en passer. Lav ikke ændringer i andet end opgaverne, og slut med en kort opsummering af, hvad du har ændret.</value>
+  </data>
   <data name="OutputCut" xml:space="preserve">
     <value>{0} mere var for langt til at blive gemt</value>
   </data>
@@ -1682,5 +1718,56 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Gennemgå projektets dokumenter og noter, og føj det, der mangler at blive gjort, og alt med en dato til min huskeliste. Udelad det, der allerede er gjort, og det, projektet har som egne opgaver. Lav ikke andre ændringer.</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>Konto</value>
+  </data>
+  <data name="AccountEmail" xml:space="preserve">
+    <value>E-mail</value>
+  </data>
+  <data name="AccountOrganization" xml:space="preserve">
+    <value>Organisation</value>
+  </data>
+  <data name="AccountPlan" xml:space="preserve">
+    <value>Abonnement</value>
+  </data>
+  <data name="PlanLimits" xml:space="preserve">
+    <value>Grænser</value>
+  </data>
+  <data name="PlanManage" xml:space="preserve">
+    <value>Administrer forbruget på {0}</value>
+  </data>
+  <data name="SpentTitle" xml:space="preserve">
+    <value>Det bruger dine grænser</value>
+  </data>
+  <data name="SpentDay" xml:space="preserve">
+    <value>24 timer</value>
+  </data>
+  <data name="SpentAbout" xml:space="preserve">
+    <value>Ifølge {0}. Omtrentligt, kun for denne pc, og andelene overlapper.</value>
+  </data>
+  <data name="SpentNothing" xml:space="preserve">
+    <value>Intet skiller sig ud.</value>
+  </data>
+  <data name="SpentFix" xml:space="preserve">
+    <value>Start en samtale for at rette det</value>
+  </data>
+  <data name="SpentFixTip" xml:space="preserve">
+    <value>Lægger anmodningen i beskedfeltet. Intet sendes, før du sender det.</value>
+  </data>
+  <data name="SpentExtras" xml:space="preserve">
+    <value>Skills, underagenter, plugins og MCP-servere</value>
+  </data>
+  <data name="SpentAsking" xml:space="preserve">
+    <value>{0} læser dine samtaler igennem. Det kan tage et minut.</value>
+  </data>
+  <data name="SpentUnknown" xml:space="preserve">
+    <value>{0} svarede ikke. Åbn siden igen for at prøve en gang til.</value>
+  </data>
+  <data name="PlansUse" xml:space="preserve">
+    <value>Abonnementsforbrug</value>
+  </data>
+  <data name="PlansTitle.Text" xml:space="preserve">
+    <value>Abonnementsforbrug</value>
   </data>
 </root>

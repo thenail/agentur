@@ -12,6 +12,7 @@ namespace Agentur
     {
         constexpr DWORD Settle = 1500;  // ms, for more changes to come
         constexpr DWORD Rounds = 10'000; // ms, to see who has left
+        constexpr DWORD Between = 1000; // ms, from one look at who is there to the next while much else goes on
         constexpr size_t MostText = 20 * 1024 * 1024;
         constexpr size_t AtOnce = 512 * 1024;
 
@@ -117,7 +118,8 @@ namespace Agentur
             return FindFirstChangeNotificationW(folder.c_str(), below, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE);
         };
         HANDLE projects = INVALID_HANDLE_VALUE, sessions = INVALID_HANDLE_VALUE;
-        ULONGLONG changed = 0;
+        ULONGLONG changed = 0, saw = 0;
+        bool moved = true;
         while (!m_stopping)
         {
             // Claude Code may be installed later than we are.
@@ -130,7 +132,13 @@ namespace Agentur
                 changed = 0;
                 Scan(asked);
             }
-            SeeRunning();
+            // Not for each file that is read for the search: with other agents
+            // at work, all are gone through every other second.
+            if (std::exchange(moved, false) || asked || GetTickCount64() - saw >= Between)
+            {
+                saw = GetTickCount64();
+                SeeRunning();
+            }
 
             bool more = false, count = false;
             {
@@ -147,6 +155,7 @@ namespace Agentur
             {
                 auto handle = all[waited - WAIT_OBJECT_0];
                 if (handle == projects && !changed) changed = GetTickCount64();
+                moved = moved || handle == sessions;
                 if (!FindNextChangeNotification(handle))
                 {
                     // Its folder is gone.
@@ -157,7 +166,20 @@ namespace Agentur
                 // They come in crowds.
                 if (!more) WaitForSingleObject(m_wake, 200);
             }
-            else if (waited == WAIT_TIMEOUT && more) count ? CountNext() : IndexNext();
+            else if (waited == WAIT_TIMEOUT && more)
+            {
+                if (count) CountNext();
+                else
+                {
+                    // Most have nothing new.
+                    auto until = GetTickCount64() + 100;
+                    while (!m_stopping && !IndexNext() && GetTickCount64() < until)
+                    {
+                        std::lock_guard guard(m_lock);
+                        if (m_toIndex.empty()) break;
+                    }
+                }
+            }
         }
         for (auto handle : { projects, sessions })
             if (handle != INVALID_HANDLE_VALUE) FindCloseChangeNotification(handle);
@@ -301,12 +323,12 @@ namespace Agentur
         m_counting = !m_toCount.empty();
     }
 
-    void Library::IndexNext()
+    bool Library::IndexNext()
     {
         ToIndex next;
         {
             std::lock_guard guard(m_lock);
-            if (m_toIndex.empty()) return;
+            if (m_toIndex.empty()) return false;
             next = std::move(m_toIndex.back());
             m_toIndex.pop_back();
         }
@@ -315,7 +337,7 @@ namespace Agentur
             thread_local std::unique_ptr<Core::Store::Store> store;
             if (!store) store = std::make_unique<Core::Store::Store>(Core::Store::Store::DefaultPath());
             auto from = store->Indexed(next.Conversation);
-            if (from >= next.To) return;
+            if (from >= next.To) return false;
 
             // Behind what the user does, but not in the background mode: with a
             // busy computer that stands still, and the counting and the looking
@@ -328,7 +350,7 @@ namespace Agentur
                 return !m_stopping;
             });
             SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL);
-            if (m_stopping) return;
+            if (m_stopping) return true;
 
             // A little at a time: meanwhile nothing else can be stored.
             std::vector<Core::Store::Words> some;
@@ -351,12 +373,14 @@ namespace Agentur
             std::lock_guard guard(m_lock);
             m_toIndex.clear();
         }
+        return true;
     }
 
-    Worker::Worker()
+    Worker::Worker(int priority)
     {
-        m_thread = std::thread([this]
+        m_thread = std::thread([this, priority]
         {
+            SetThreadPriority(GetCurrentThread(), priority);
             for (;;)
             {
                 std::function<void()> work;

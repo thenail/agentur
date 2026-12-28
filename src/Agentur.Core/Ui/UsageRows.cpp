@@ -22,9 +22,23 @@ namespace Agentur::Core::Ui
             return CompareStringEx(LOCALE_NAME_USER_DEFAULT, NORM_IGNORECASE, a.c_str(), -1, b.c_str(), -1, nullptr, nullptr, 0) == CSTR_LESS_THAN;
         };
 
+        auto programs = [&](Usage::Part const& part, std::wstring const& under, int depth)
+        {
+            for (auto const& program : part.Programs)
+            {
+                bool ended = program.Name.empty() && !program.Count, others = program.Name.empty() && !ended;
+                UsageRow each{ UsageRow::Kind::Program, under + L"|" + program.Name + (others ? L"|" : L""),
+                               ended ? say(L"UseEnded", {}) : others ? say(L"UseOthers", { std::to_wstring(program.Count) }) : program.Count > 1 ? program.Name + L" \x00D7" + std::to_wstring(program.Count) : program.Name };
+                each.Depth = depth;
+                figures(each, program.Takes);
+                if (ended) each.Memory = each.Gpu = L"";
+                rows.push_back(each);
+            }
+        };
+
         std::vector<std::pair<std::wstring, long long>> named;
         std::map<long long, int> limits;
-        for (auto const& [id, use] : shares.Projects)
+        for (auto const& [id, use] : shares.Whole)
         {
             auto project = std::find_if(projects.begin(), projects.end(), [&](auto const& each) { return each.Id == id; });
             named.emplace_back(project == projects.end() ? std::wstring() : Chat::FileName(project->Folder), id);
@@ -34,11 +48,23 @@ namespace Agentur::Core::Ui
 
         for (auto const& [name, id] : named)
         {
-            UsageRow row{ UsageRow::Kind::Project, std::to_wstring(id), name };
-            row.Open = !closed.contains(row.Id);
-            figures(row, shares.Projects.at(id), limits[id]);
+            auto number = std::to_wstring(id), outsideName = L"outside:" + number;
+            auto outside = shares.Outside.find(id);
+            bool beside = outside != shares.Outside.end(), agents = shares.Projects.contains(id);
+            UsageRow row{ UsageRow::Kind::Project, number, name };
+            row.Trail = L"project:" + number;
+            row.FromStart = agents;
+            row.Folds = agents ? number : outsideName;
+            row.Open = agents ? !closed.contains(number) : open.contains(outsideName);
+            // The limit is for the agents, and says nothing of the rest.
+            figures(row, shares.Whole.at(id), beside ? 0 : limits[id]);
             rows.push_back(row);
             if (!row.Open) continue;
+            if (!agents)
+            {
+                if (beside) programs(outside->second, outsideName, 1);
+                continue;
+            }
 
             std::vector<std::pair<std::wstring, Usage::Part const*>> parts;
             for (auto const& part : shares.Conversations)
@@ -49,28 +75,35 @@ namespace Agentur::Core::Ui
                 parts.emplace_back(title.empty() ? say(L"NewConversation", {}) : title, &part);
             }
             std::stable_sort(parts.begin(), parts.end(), [&](auto const& a, auto const& b) { return before(a.first, b.first); });
+            if (beside) parts.emplace_back(say(L"UseOutside", {}), &outside->second);
             for (auto const& [title, part] : parts)
             {
-                UsageRow one{ UsageRow::Kind::Conversation, part->Id, title };
-                one.Open = open.contains(part->Id);
+                bool is = part->Id.empty();
+                UsageRow one{ is ? UsageRow::Kind::Outside : UsageRow::Kind::Conversation, is ? number : part->Id, title };
+                one.Depth = 1;
+                one.Folds = is ? outsideName : part->Id;
+                one.Trail = is ? outsideName : L"conversation:" + part->Id;
+                one.Open = open.contains(one.Folds);
                 figures(one, part->Takes);
                 rows.push_back(one);
-                if (!one.Open) continue;
-                for (auto const& program : part->Programs)
-                {
-                    UsageRow each{ UsageRow::Kind::Program, part->Id + L"|" + program.Name,
-                                   program.Name.empty() ? say(L"UseEnded", {}) : program.Count > 1 ? program.Name + L" \x00D7" + std::to_wstring(program.Count) : program.Name };
-                    figures(each, program.Takes);
-                    if (program.Name.empty()) each.Memory = each.Gpu = L"";
-                    rows.push_back(each);
-                }
+                if (one.Open) programs(*part, one.Folds, 2);
             }
         }
         if (shares.Own)
         {
-            UsageRow own{ UsageRow::Kind::Own, L"", L"Agentur" };
+            UsageRow own{ UsageRow::Kind::Own, L"", say(L"UseOwn", {}) };
+            own.Trail = L"own";
             figures(own, *shares.Own);
             rows.push_back(own);
+        }
+        if (shares.Rest)
+        {
+            UsageRow rest{ UsageRow::Kind::Rest, L"", say(L"UseRest", {}) };
+            rest.Folds = L"rest";
+            rest.Open = open.contains(L"rest");
+            figures(rest, shares.Rest->Takes);
+            rows.push_back(rest);
+            if (rest.Open) programs(*shares.Rest, L"rest", 1);
         }
         return rows;
     }

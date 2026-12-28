@@ -29,7 +29,7 @@ TEST(Control_ACopyNeedsSomethingToCopy)
 
 TEST(Control_InitializeIsOneLine)
 {
-    CHECK_EQ(std::string(R"({"type":"control_request","request_id":"r1","request":{"subtype":"initialize","perTaskStopAffordance":true}})"),
+    CHECK_EQ(std::string(R"({"type":"control_request","request_id":"r1","request":{"subtype":"initialize","perTaskStopAffordance":true,"promptSuggestions":true}})"),
              Control::Initialize(L"r1"));
 }
 

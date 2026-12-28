@@ -187,6 +187,9 @@ namespace winrt::Agentur::implementation
         bool m_sendWhenReady{ false };
         /// The draft as it was put in the box, which is not the user typing.
         std::wstring m_put;
+        /// What the agent suggests to say, shown in the empty box; Tab takes it.
+        std::wstring m_offer;
+        void ShowOffer();
         /// The conversation the host has been told that they write in.
         std::wstring m_typedIn;
         std::string m_waitsShown;

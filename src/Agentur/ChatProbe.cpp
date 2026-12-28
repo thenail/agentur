@@ -277,6 +277,18 @@ namespace Agentur
                         co_await m_window.List()->View().CoreWebView2().ExecuteScriptAsync(L"document.querySelectorAll('.tabs button')[" + std::to_wstring(_wtoi(step.c_str())) + L"].click()");
                     m_wait = 8;
                 }
+                else if (is(L"minute:"))
+                {
+                    // minute:<card> <seconds ago>, pointed at on the resource use page.
+                    m_window.PointAtMinute(_wtoi(step.c_str()), _wtoi(step.substr(2).c_str()));
+                    m_wait = 2;
+                }
+                else if (is(L"action:"))
+                {
+                    // The button above the lines.
+                    if (m_window.List()) co_await m_window.List()->View().CoreWebView2().ExecuteScriptAsync(L"document.querySelector('.periods button')?.click()");
+                    m_wait = 8;
+                }
                 else if (is(L"day:"))
                 {
                     // day:<number>, pointed at in the graph; from the end.
@@ -416,6 +428,12 @@ namespace Agentur
                 {
                     co_await view.ExecuteScriptAsync(L"document.scrollingElement.scrollTop = 0");
                     m_wait = 2 * _wtoi(step.c_str());
+                }
+                else if (is(L"plan:"))
+                {
+                    // plan:<agent>[,week or fix]
+                    m_window.ProbePlan(step);
+                    m_wait = 4;
                 }
                 else if (is(L"draft:"))
                 {

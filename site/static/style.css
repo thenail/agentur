@@ -1,4 +1,4 @@
-/* The type and palette of nagel.se, with Agentur's green as the accent. */
+/* The type and palette of nagel.se, with the blue and violet of Agentur's icon. */
 @font-face {
   font-family: InterVariable;
   font-style: normal;
@@ -20,7 +20,8 @@
   --ink2: #56606b;
   --ink3: #66707b;
   --rule: #dfe4ea;
-  --accent: #0f766e;
+  --accent: #4f46e5;
+  --press: linear-gradient(135deg, #2563eb, #7c3aed);
   --serif: "Instrument Serif", Georgia, serif;
   --pad: clamp(1rem, 4vw, 3rem);
   font-family: InterVariable, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -38,7 +39,7 @@
     --ink2: #9aa5b1;
     --ink3: #85909c;
     --rule: #242c36;
-    --accent: #5eead4;
+    --accent: #a5b4fc;
   }
 }
 
@@ -122,8 +123,8 @@ footer {
 /* The download: the one thing on the site to press. */
 a.button {
   display: inline-block;
-  background: var(--accent);
-  color: var(--paper);
+  background: var(--press);
+  color: #fff;
   text-decoration: none;
   font-weight: 600;
   padding: 0.6em 1.2em;

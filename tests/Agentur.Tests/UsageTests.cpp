@@ -6,6 +6,8 @@
 #include "Settings.h"
 #include "Times.h"
 #include "Ui/UsageRows.h"
+#include "Usage/Owners.h"
+#include "Usage/Trail.h"
 #include <cmath>
 
 using namespace Agentur::Core;
@@ -161,7 +163,7 @@ TEST(Usage_Rows)
     shares.Conversations = { { L"b", 2, { 1, Mega, 0, -1 }, {} },
                              { L"a", 1, { 28, Mega, 0, -1 }, { { L"Linker", 12, { 20, Mega, 0, -1 } }, { L"Claude Code", 1, { 3, Mega, 0, -1 } }, { L"", 0, { 5, 0, 0, -1 } } } },
                              { L"new", 1, { 0, Mega, 0, -1 }, {} } };
-    shares.Projects = { { 1, { 28, 2 * Mega, 0, -1 } }, { 2, { 1, Mega, 0, -1 } } };
+    shares.Whole = shares.Projects = { { 1, { 28, 2 * Mega, 0, -1 } }, { 2, { 1, Mega, 0, -1 } } };
     shares.Own = Usage::Use{ 1, 100 * Mega, 0, -1 };
     Ui::Project zebra{ 1, L"C:\\Dev\\zebra" }, apple{ 2, L"C:\\Dev\\Apple" };
     zebra.CpuLimit = 30;
@@ -170,7 +172,7 @@ TEST(Usage_Rows)
     auto rows = Ui::UsageRows(shares, { zebra, apple }, conversations, { L"2" }, { L"a" }, say);
     std::wstring titles;
     for (auto const& row : rows) titles += row.Title + L"|";
-    CHECK_EQ(std::wstring(L"Apple|zebra|Fix it|Linker \x00D7" L"12|Claude Code|Ended processes|New conversation|Agentur|"), titles);
+    CHECK_EQ(std::wstring(L"Apple|zebra|Fix it|Linker \x00D7" L"12|Claude Code|Ended processes|New conversation|Agentur, the app|"), titles);
     CHECK_EQ(std::wstring(L"28 % of 30 %"), Plain(rows[1].Cpu));
     CHECK_EQ(std::wstring(L"28 %"), Plain(rows[2].Cpu));
     CHECK(rows[5].Memory.empty());
@@ -179,6 +181,137 @@ TEST(Usage_Rows)
     // A project keeps its limits on the way to the window.
     auto back = Ui::Project::FromJson(zebra.ToJson());
     CHECK_EQ(30, back.CpuLimit);
+}
+
+TEST(Usage_WhoseProgramItIs)
+{
+    Usage::Folders folders{ { 1, L"C:\\Dev\\One" }, { 2, L"C:\\Dev\\One\\inner\\" }, { 3, L"D:\\Three" } };
+    std::vector<Usage::Runs> programs{
+        { 10, 4, 1, L"C:\\Windows\\", L"C:\\Editor.exe" },          // the editor is nobody's
+        { 11, 10, 2, L"c:\\dev\\one\\", L"C:\\claude.exe" },        // works there
+        { 12, 11, 3, L"C:\\Dev\\Ones\\", L"C:\\python.exe" },       // another's, but started by it
+        { 13, 10, 3, L"C:\\Dev\\Ones\\", L"C:\\python.exe" },       // another's
+        { 14, 10, 3, L"C:\\Dev\\One\\inner", L"D:\\Three\\a.exe" }, // the innermost, and where it works
+        { 15, 10, 3, L"", L"D:\\Three\\a.exe" },                     // where it is
+        { 16, 12, 4, L"C:\\Windows\\", L"" },                       // a grandchild
+        { 17, 11, 1, L"C:\\Windows\\", L"" },                       // older than its parent
+        { 18, 18, 1, L"", L"" }, { 19, 20, 1, L"", L"" }, { 20, 19, 1, L"", L"" },
+    };
+    CHECK(Usage::Owners(programs, folders) == (std::vector<long long>{ 0, 1, 1, 0, 2, 3, 1, 0, 0, 0, 0 }));
+    CHECK(Usage::Owners(programs, {}) == std::vector<long long>(11, 0));
+
+    // Beside it with its name, where its data is, and one that is a project itself.
+    folders.clear();
+    std::vector<std::wstring> data{ L"C:\\Users\\me\\AppData\\Local", L"" };
+    Usage::AddFolders(folders, 1, L"C:\\Dev\\One\\", data);
+    Usage::AddFolders(folders, 2, L"C:\\Dev\\One-own", data);
+    Usage::AddFolders(folders, 3, L"D:\\temp", data);
+    Usage::AddFolders(folders, 4, L"E:\\", data);
+    CHECK_EQ(size_t(6), folders.size());
+    programs = { { 1, 0, 1, L"C:\\Dev\\One-copy\\src\\", L"" }, { 2, 0, 1, L"C:\\Dev\\One-own\\", L"" }, { 3, 0, 1, L"c:\\users\\me\\appdata\\local\\one\\logs\\", L"" },
+                 { 4, 0, 1, L"C:\\Users\\me\\AppData\\Local\\Temp\\", L"" }, { 5, 0, 1, L"D:\\temp\\x", L"" }, { 6, 0, 1, L"E:\\some", L"" } };
+    CHECK(Usage::Owners(programs, folders) == (std::vector<long long>{ 1, 2, 1, 0, 3, 4 }));
+}
+
+TEST(Usage_OutsideAndTheRest)
+{
+    auto reading = [](double at, double busy, std::vector<Usage::Process> outside, std::vector<Usage::Process> rest)
+    {
+        Usage::Reading reading{ at, 10, false, { { L"a", 1, 1, at, { One(1, L"Claude Code", at) } }, { L"", 0, 0, -1, { One(2, L"Agentur", 0) } } } };
+        if (!outside.empty()) reading.Groups.push_back({ L"", 1, 0, -1, std::move(outside) });
+        reading.Groups.push_back({ L"", 0, 0, -1, std::move(rest), true });
+        reading.Busy = busy;
+        return reading;
+    };
+    // Fifty seconds on ten processors: Python was already there, uncounted.
+    auto before = reading(100, 1000, {}, { One(3, L"Python", 70), One(4, L"Editor", 500, Mega) });
+    auto now = reading(110, 1050, { One(3, L"Python", 80, 100 * Mega) }, { One(4, L"Editor", 505, Mega) });
+    auto shares = Usage::Between(&before, now);
+    CHECK(Near(10, shares.Projects[1].Cpu));
+    CHECK(Near(20, shares.Whole[1].Cpu) && Near(100 * Mega, shares.Whole[1].Memory));
+    CHECK(Near(10, shares.Outside[1].Takes.Cpu));
+    CHECK_EQ(size_t(1), shares.Conversations.size());
+    // 50 less the agent's 10 and Python's 10; the editor had 5 of it.
+    CHECK(shares.Rest && Near(30, shares.Rest->Takes.Cpu));
+    CHECK_EQ(size_t(2), shares.Rest->Programs.size());
+    CHECK(shares.Rest->Programs[1].Name.empty() && !shares.Rest->Programs[1].Count && Near(25, shares.Rest->Programs[1].Takes.Cpu));
+    CHECK_EQ(size_t(4), shares.Each().size());
+    auto json = Json::WriteCompact(shares.ToJson());
+    CHECK_EQ(json, Json::WriteCompact(Usage::Shares::FromJson(*Json::Parse(json)).ToJson()));
+
+    // The reading before was only of the agents: what the others took since
+    // is not known, and not all that they ever took.
+    Usage::Reading agents{ 100, 10, false, { { L"a", 1, 1, 100, { One(1, L"Claude Code", 100) } } } };
+    shares = Usage::Between(&agents, now);
+    CHECK_EQ(-1.0, shares.Outside[1].Takes.Cpu);
+    CHECK_EQ(-1.0, shares.Whole[1].Cpu);
+    CHECK_EQ(-1.0, shares.Rest->Takes.Cpu);
+    CHECK(Near(10, shares.Projects[1].Cpu));
+
+    // Of many, those that take the most have a line.
+    std::vector<Usage::Process> many;
+    for (unsigned long i = 0; i < 30; ++i) many.push_back(One(100 + i, L"P" + std::to_wstring(i), i, (30 - i) * Mega));
+    before = reading(100, 1000, {}, {});
+    now = reading(110, 1000, {}, many);
+    shares = Usage::Between(&before, now);
+    CHECK_EQ(size_t(13), shares.Rest->Programs.size());
+    CHECK_EQ(std::wstring(L"P0"), shares.Rest->Programs[0].Name);
+    CHECK_EQ(18, shares.Rest->Programs[12].Count);
+}
+
+TEST(Usage_RowsOfWhatRunsOutside)
+{
+    Usage::Shares shares;
+    shares.Conversations = { { L"a", 1, { 5, Mega, 0, -1 }, {} } };
+    shares.Projects = { { 1, { 5, Mega, 0, -1 } } };
+    shares.Outside = { { 1, { L"", 1, { 7, Mega, 0, -1 }, { { L"Python", 2, { 7, Mega, 0, -1 } } } } }, { 2, { L"", 2, { 3, Mega, 0, -1 }, { { L"Git", 1, { 3, Mega, 0, -1 } } } } } };
+    shares.Whole = { { 1, { 12, 2 * Mega, 0, -1 } }, { 2, { 3, Mega, 0, -1 } } };
+    shares.Own = Usage::Use{};
+    shares.Rest = Usage::Part{ L"", 0, { 40, Mega, 0, -1 }, { { L"Editor", 1, {} }, { L"", 9, {} }, { L"", 0, {} } } };
+    Ui::Project one{ 1, L"C:\\one" }, two{ 2, L"C:\\two" };
+    one.CpuLimit = 30;
+    auto say = Recording::English().Say;
+    auto titles = [&](std::set<std::wstring> const& closed, std::set<std::wstring> const& open)
+    {
+        std::wstring all;
+        for (auto const& row : Ui::UsageRows(shares, { one, two }, {}, closed, open, say)) all += std::wstring(row.Depth, L'>') + row.Title + L"|";
+        return all;
+    };
+    CHECK_EQ(std::wstring(L"one|>New conversation|>Outside Agentur|two|Agentur, the app|Everything else|"), titles({}, {}));
+    CHECK_EQ(std::wstring(L"one|two|>Git|Agentur, the app|Everything else|>Editor|>Other processes: 9|>Ended processes|"), titles({ L"1" }, { L"outside:2", L"rest" }));
+    CHECK_EQ(std::wstring(L"one|>New conversation|>Outside Agentur|>>Python \x00D7" L"2|two|Agentur, the app|Everything else|"), titles({}, { L"outside:1" }));
+    // The limit is only for the agents.
+    CHECK_EQ(std::wstring(L"12 %"), Plain(Ui::UsageRows(shares, { one, two }, {}, {}, {}, say)[0].Cpu));
+    std::set<std::wstring> keys;
+    auto rows = Ui::UsageRows(shares, { one, two }, {}, {}, { L"outside:1", L"outside:2", L"rest" }, say);
+    for (auto const& row : rows) keys.insert(std::to_wstring(static_cast<int>(row.Is)) + row.Id);
+    CHECK_EQ(rows.size(), keys.size());
+}
+
+TEST(Usage_TheLastMinute)
+{
+    Usage::Trail trail;
+    for (int at = 0; at <= 100; at += 2) trail.Add(at, at);
+    auto lines = trail.Lines(100, 60, 100, 100);
+    CHECK_EQ(size_t(1), lines.size());
+    CHECK_EQ(size_t(31), lines[0].size());
+    CHECK(Near(0, lines[0].front().first) && Near(60, lines[0].front().second));
+    CHECK(Near(60, lines[0].back().first) && Near(0, lines[0].back().second));
+    auto range = trail.Range(100);
+    CHECK(range && Near(40, range->first) && Near(100, range->second));
+    auto close = trail.Near(100, 20.7);
+    CHECK(close && Near(20, close->first) && Near(80, close->second));
+
+    // Not measured for a while: a gap, and no line through what is unknown.
+    trail.Add(130, -1);
+    trail.Add(132, 5);
+    CHECK_EQ(size_t(1), trail.Lines(132, 60, 100, 100).size());
+    trail.Add(134, 500);
+    lines = trail.Lines(134, 60, 100, 100);
+    CHECK_EQ(size_t(2), lines.size());
+    CHECK(Near(0, lines[1].back().second));
+    CHECK(!trail.Over(150) && trail.Over(195));
+    CHECK(!trail.Range(300) && !trail.Near(300, 0) && trail.Lines(300, 60, 100, 100).empty());
 }
 
 TEST(Usage_TheBusiestOfSeveral)
@@ -235,6 +368,45 @@ TEST(Usage_HowMuchOfThePlan)
     // It has begun again since.
     CHECK_EQ(Usage::Tell(plan, L"Claude", plan.Limits[0].Resets + 1, say, L"en-US").Percent, 0);
     CHECK_EQ(Usage::Tell({}, L"Copilot", now, say, L"en-US").Percent, -1);
+}
+
+TEST(Usage_WhatTheLimitsWentTo)
+{
+    // As Claude Code 2.1.337 answers: whose it is first, then the rest.
+    auto const& claude = Agents::Of(L"claude");
+    CHECK_EQ(claude.ReportQuestion().size(), size_t{ 2 });
+    CHECK(claude.ReportQuestion()[1].find("skip_behaviors") == std::string::npos);
+    Usage::Report report;
+    std::vector<Usage::Limit> limits;
+    std::string first = R"({"type":"control_response","response":{"subtype":"success","request_id":"start","response":{"account":{"email":"someone@example.com","organization":"Example","subscriptionType":"Claude Max","apiProvider":"firstParty"}}}})";
+    std::string heard = "{\"type\":\"system\"}\n" + first.substr(0, 60);
+    CHECK(!claude.ReportAnswer(heard, report, limits) && report.Email.empty());
+    heard += first.substr(60) + "\n";
+    CHECK(!claude.ReportAnswer(heard, report, limits));
+    CHECK(report.Email == L"someone@example.com" && report.Organization == L"Example" && report.Plan == L"Claude Max" && !report.Told);
+    heard += R"({"type":"control_response","response":{"request_id":"plan","response":{"rate_limits":{"five_hour":{"utilization":64}},"behaviors":{"day":{"recommendations":[)"
+             R"({"key":"long_context","pct":67,"title":"Start fresh when you switch tasks","detail":"run /clear"},{"key":"new","pct":3}],"fix":{"keys":["a"],"messages":["One.","Two."]},)"
+             R"("skills":[{"name":"deploy","pct":1}],"agents":[],"plugins":[],"mcp_servers":[{"name":"garden","pct":5}]},"week":{"recommendations":[]}}}}})"
+             "\n";
+    CHECK(claude.ReportAnswer(heard, report, limits));
+    CHECK(limits.size() == 1 && limits[0].Percent == 64);
+    CHECK(report.Told);
+    // One without words cannot be shown.
+    CHECK(report.Day.Habits.size() == 1 && report.Day.Habits[0] == (Usage::Spent{ L"Start fresh when you switch tasks", L"run /clear", 67 }));
+    CHECK(report.Day.Extras.size() == 2 && report.Day.Extras[0].Name == L"garden" && report.Day.Extras[1].Percent == 1);
+    CHECK_EQ(report.Day.Fix, std::wstring(L"One.\n\nTwo."));
+    CHECK(report.Week == Usage::Period{});
+    CHECK(Usage::Report::FromJson(report.ToJson()) == report);
+
+    // An older one, or an error, has nothing of it: an answer all the same.
+    for (auto answer : { R"({"type":"control_response","response":{"request_id":"plan","response":{"rate_limits":{"five_hour":{"utilization":7}},"behaviors":{"day":{"behaviors":[]}}}}})",
+                         R"({"type":"control_response","response":{"subtype":"error","request_id":"plan","error":"No"}})" })
+    {
+        Usage::Report none;
+        heard = std::string(answer) + "\n";
+        CHECK(claude.ReportAnswer(heard, none, limits) && !none.Told);
+    }
+    CHECK(!Agents::Of(L"copilot").ReportQuestion);
 }
 
 TEST(Usage_HowMuchOfCopilotsPlan)

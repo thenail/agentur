@@ -84,6 +84,9 @@
   <data name="ModelAndEffort" xml:space="preserve">
     <value>Модель и уровень усилий: {0}</value>
   </data>
+  <data name="SuggestedTip" xml:space="preserve">
+    <value>Предложение: {0}. Нажмите Tab, чтобы использовать его.</value>
+  </data>
   <data name="SendTip" xml:space="preserve">
     <value>Отправить (Enter)</value>
   </data>
@@ -660,6 +663,15 @@
   <data name="MenuDown" xml:space="preserve">
     <value>Переместить вниз</value>
   </data>
+  <data name="MenuFavorite" xml:space="preserve">
+    <value>Добавить в избранное</value>
+  </data>
+  <data name="MenuNoFavorite" xml:space="preserve">
+    <value>Удалить из избранного</value>
+  </data>
+  <data name="FavoritesHere" xml:space="preserve">
+    <value>Перетащите сюда в избранное</value>
+  </data>
   <data name="RenameTitle" xml:space="preserve">
     <value>Переименовать беседу</value>
   </data>
@@ -895,10 +907,28 @@
     <value>Завершённые процессы</value>
   </data>
   <data name="UseNothing.Text" xml:space="preserve">
-    <value>Нет работающих агентов.</value>
+    <value>В папках ваших проектов ничего не запущено.</value>
   </data>
   <data name="UseNote.Text" xml:space="preserve">
-    <value>Не учитываются программы, которые уже были запущены и лишь выполняют работу для агента, например Docker или WSL, а также беседы, открытые в терминале или редакторе.</value>
+    <value>Программа относится к проекту, в папке которого она работает, даже если её запустил не Agentur. То, что служит нескольким проектам, например редактор, Docker или WSL, находится в разделе «Всё остальное».</value>
+  </data>
+  <data name="UseOutside" xml:space="preserve">
+    <value>Вне Agentur</value>
+  </data>
+  <data name="UseOwn" xml:space="preserve">
+    <value>Приложение Agentur</value>
+  </data>
+  <data name="UseRest" xml:space="preserve">
+    <value>Всё остальное</value>
+  </data>
+  <data name="UseOthers" xml:space="preserve">
+    <value>Другие процессы: {0}</value>
+  </data>
+  <data name="UseMinute" xml:space="preserve">
+    <value>Последние 60 секунд</value>
+  </data>
+  <data name="UseAgo" xml:space="preserve">
+    <value>{0} с назад: {1}</value>
   </data>
   <data name="UseStop" xml:space="preserve">
     <value>Остановить агента: {0}</value>
@@ -1407,6 +1437,12 @@
   <data name="TasksNothing" xml:space="preserve">
     <value>Нет задач</value>
   </data>
+  <data name="TasksUpdate" xml:space="preserve">
+    <value>Поручить агенту обновить задачи</value>
+  </data>
+  <data name="TasksMessageUpdate" xml:space="preserve">
+    <value>Приведи задачи этого проекта в актуальное состояние. Это файлы в формате Backlog.md в папке backlog; создай её, если её нет. Сравни их с кодом, документами и последними изменениями: отметь сделанное, исправь то, что уже неверно, и добавь то, что осталось сделать, в подходящую веху, если такая есть. Не меняй ничего, кроме задач, и в конце кратко опиши, что изменилось.</value>
+  </data>
   <data name="OutputCut" xml:space="preserve">
     <value>Ещё {0}: слишком длинно для хранения</value>
   </data>
@@ -1682,5 +1718,56 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Просмотри документы и заметки этого проекта и добавь в мой список дел то, что осталось сделать, и всё, у чего есть дата. Пропусти то, что уже сделано, и то, что проект ведёт как собственные задачи. Больше ничего не меняй.</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>Аккаунт</value>
+  </data>
+  <data name="AccountEmail" xml:space="preserve">
+    <value>Электронная почта</value>
+  </data>
+  <data name="AccountOrganization" xml:space="preserve">
+    <value>Организация</value>
+  </data>
+  <data name="AccountPlan" xml:space="preserve">
+    <value>План</value>
+  </data>
+  <data name="PlanLimits" xml:space="preserve">
+    <value>Лимиты</value>
+  </data>
+  <data name="PlanManage" xml:space="preserve">
+    <value>Управлять использованием на {0}</value>
+  </data>
+  <data name="SpentTitle" xml:space="preserve">
+    <value>На что уходят ваши лимиты</value>
+  </data>
+  <data name="SpentDay" xml:space="preserve">
+    <value>24 часа</value>
+  </data>
+  <data name="SpentAbout" xml:space="preserve">
+    <value>По данным {0}. Приблизительно, только для этого компьютера; доли пересекаются.</value>
+  </data>
+  <data name="SpentNothing" xml:space="preserve">
+    <value>Ничего не выделяется.</value>
+  </data>
+  <data name="SpentFix" xml:space="preserve">
+    <value>Начать беседу, чтобы это исправить</value>
+  </data>
+  <data name="SpentFixTip" xml:space="preserve">
+    <value>Помещает запрос в поле сообщения. Ничего не отправится, пока вы не отправите сами.</value>
+  </data>
+  <data name="SpentExtras" xml:space="preserve">
+    <value>Навыки, субагенты, плагины и серверы MCP</value>
+  </data>
+  <data name="SpentAsking" xml:space="preserve">
+    <value>{0} просматривает ваши беседы. Это может занять минуту.</value>
+  </data>
+  <data name="SpentUnknown" xml:space="preserve">
+    <value>{0} не сообщил. Откройте эту страницу снова, чтобы повторить.</value>
+  </data>
+  <data name="PlansUse" xml:space="preserve">
+    <value>Использование планов</value>
+  </data>
+  <data name="PlansTitle.Text" xml:space="preserve">
+    <value>Использование планов</value>
   </data>
 </root>

@@ -11,6 +11,7 @@
 #include "Chat/Item.h"
 #include "Chat/Mentions.h"
 #include "Usage/Plan.h"
+#include "Usage/Report.h"
 
 namespace Agentur::Core::Agents
 {
@@ -153,6 +154,10 @@ namespace Agentur::Core::Agents
         /// What can be written after a "/"; none before the agent has said it.
         std::vector<Chat::Command> const& Commands() const { return m_commands; }
 
+        /// What the agent thinks the user may say next, on one line; empty
+        /// when it has no idea, and while it works.
+        std::wstring Suggested() const { return Working() || Waiting() ? std::wstring() : m_suggested; }
+
         /// What it takes up of the model's room, with the room if it is known.
         Chat::Context Context() const;
         void SetContext(Chat::Context context) { m_context = std::move(context); }
@@ -189,6 +194,7 @@ namespace Agentur::Core::Agents
 
         std::vector<Chat::Item> m_items;
         std::vector<Chat::Command> m_commands;
+        std::wstring m_suggested;
 
         bool m_ready{ false };
         bool m_broken{ false };

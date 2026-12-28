@@ -14,8 +14,8 @@ namespace Agentur
         constexpr unsigned long long Giga = 1ull << 30;
     }
 
-    Resources::Resources(winrt::Windows::System::DispatcherQueue const& dispatcher, Running running, std::function<void(Core::Json::Value const&)> send)
-        : m_dispatcher(dispatcher), m_running(std::move(running)), m_send(std::move(send)), m_all(std::make_shared<Native::Job>()), m_worker(std::make_unique<Worker>())
+    Resources::Resources(winrt::Windows::System::DispatcherQueue const& dispatcher, Running running, Folders folders, std::function<void(Core::Json::Value const&)> send)
+        : m_dispatcher(dispatcher), m_running(std::move(running)), m_folders(std::move(folders)), m_send(std::move(send)), m_all(std::make_shared<Native::Job>()), m_worker(std::make_unique<Worker>())
     {
         m_news = std::make_unique<Native::JobNews>(Native::JobNews::Events{
             [this](ULONG_PTR project, DWORD process)
@@ -139,10 +139,10 @@ namespace Agentur
     {
         // One that takes long is not followed by another.
         if (std::exchange(m_measuring, true)) return;
-        m_worker->Post([this, agents = m_running(), watched = m_watched, round = m_round, gauge = m_gauge, all = m_all, alive = std::weak_ptr(m_alive), dispatcher = m_dispatcher]
+        m_worker->Post([this, agents = m_running(), folders = m_folders(), watched = m_watched, round = m_round, gauge = m_gauge, all = m_all, alive = std::weak_ptr(m_alive), dispatcher = m_dispatcher]
         {
             auto began = GetTickCount64();
-            auto reading = gauge->Read(agents, *all, watched);
+            auto reading = gauge->Read(agents, *all, watched, folders);
             if (auto took = GetTickCount64() - began; took > 200) Trace::Log(L"resources: " + std::to_wstring(took) + L" ms to read");
             dispatcher.TryEnqueue([this, alive, reading = std::move(reading), watched, round]() mutable { if (alive.lock()) Take(std::move(reading), watched, round); });
         });
@@ -185,7 +185,8 @@ namespace Agentur
     {
         m_told = m_labels.Text();
         auto message = Link::Make(Link::Type::Usage);
-        if (m_watched) message.Set(L"shares", shares.ToJson());
+        // Without them, the window keeps those that it has.
+        if (m_watched && shares.Own) message.Set(L"shares", shares.ToJson());
         auto labels = Core::Json::Value::MakeArray();
         for (auto const& [project, text] : m_told)
         {

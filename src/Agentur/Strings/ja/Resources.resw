@@ -84,6 +84,9 @@
   <data name="ModelAndEffort" xml:space="preserve">
     <value>モデルと推論レベル: {0}</value>
   </data>
+  <data name="SuggestedTip" xml:space="preserve">
+    <value>候補: {0}。Tab キーで使用します。</value>
+  </data>
   <data name="SendTip" xml:space="preserve">
     <value>送信 (Enter)</value>
   </data>
@@ -660,6 +663,15 @@
   <data name="MenuDown" xml:space="preserve">
     <value>下へ移動</value>
   </data>
+  <data name="MenuFavorite" xml:space="preserve">
+    <value>お気に入りに追加</value>
+  </data>
+  <data name="MenuNoFavorite" xml:space="preserve">
+    <value>お気に入りから削除</value>
+  </data>
+  <data name="FavoritesHere" xml:space="preserve">
+    <value>ここにドロップしてお気に入りに追加</value>
+  </data>
   <data name="RenameTitle" xml:space="preserve">
     <value>会話の名前の変更</value>
   </data>
@@ -895,10 +907,28 @@
     <value>終了したプロセス</value>
   </data>
   <data name="UseNothing.Text" xml:space="preserve">
-    <value>実行中のエージェントはありません。</value>
+    <value>プロジェクトのフォルダーで実行中のものはありません。</value>
   </data>
   <data name="UseNote.Text" xml:space="preserve">
-    <value>次のものは含まれません: Docker や WSL など、既に実行中でエージェントの処理を行うだけのプログラム、およびターミナルやエディターで開いている会話。</value>
+    <value>プログラムは、Agentur が起動したものでなくても、実行場所のフォルダーのプロジェクトに含まれます。エディター、Docker、WSL など複数のプロジェクトで使われるものは「その他すべて」に含まれます。</value>
+  </data>
+  <data name="UseOutside" xml:space="preserve">
+    <value>Agentur の外</value>
+  </data>
+  <data name="UseOwn" xml:space="preserve">
+    <value>Agentur アプリ</value>
+  </data>
+  <data name="UseRest" xml:space="preserve">
+    <value>その他すべて</value>
+  </data>
+  <data name="UseOthers" xml:space="preserve">
+    <value>その他のプロセス: {0}</value>
+  </data>
+  <data name="UseMinute" xml:space="preserve">
+    <value>過去 60 秒</value>
+  </data>
+  <data name="UseAgo" xml:space="preserve">
+    <value>{0} 秒前: {1}</value>
   </data>
   <data name="UseStop" xml:space="preserve">
     <value>{0} のエージェントを停止</value>
@@ -1407,6 +1437,12 @@
   <data name="TasksNothing" xml:space="preserve">
     <value>タスクはありません</value>
   </data>
+  <data name="TasksUpdate" xml:space="preserve">
+    <value>エージェントにタスクを更新させる</value>
+  </data>
+  <data name="TasksMessageUpdate" xml:space="preserve">
+    <value>このプロジェクトのタスクを最新の状態にしてください。タスクは backlog フォルダーにある Backlog.md 形式のファイルです。フォルダーがなければ作成してください。コード、文書、最近の変更と照らし合わせ、完了したものに印を付け、正しくなくなったものを直し、残っている作業を、合うマイルストーンがあればその下に追加してください。タスク以外は何も変更せず、最後に変更点を短くまとめてください。</value>
+  </data>
   <data name="OutputCut" xml:space="preserve">
     <value>残りの {0} は長すぎるため保存されていません</value>
   </data>
@@ -1682,5 +1718,56 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>このプロジェクトの文書とメモに目を通し、残っている作業と日付のあるものをすべて私の To Do リストに追加してください。完了済みのものと、プロジェクトが独自のタスクとして管理しているものは除いてください。それ以外は何も変更しないでください。</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>アカウント</value>
+  </data>
+  <data name="AccountEmail" xml:space="preserve">
+    <value>メール</value>
+  </data>
+  <data name="AccountOrganization" xml:space="preserve">
+    <value>組織</value>
+  </data>
+  <data name="AccountPlan" xml:space="preserve">
+    <value>プラン</value>
+  </data>
+  <data name="PlanLimits" xml:space="preserve">
+    <value>上限</value>
+  </data>
+  <data name="PlanManage" xml:space="preserve">
+    <value>{0} で使用量を管理</value>
+  </data>
+  <data name="SpentTitle" xml:space="preserve">
+    <value>上限を使っているもの</value>
+  </data>
+  <data name="SpentDay" xml:space="preserve">
+    <value>24時間</value>
+  </data>
+  <data name="SpentAbout" xml:space="preserve">
+    <value>{0} による情報です。この PC のみのおおよその値で、割合は重複します。</value>
+  </data>
+  <data name="SpentNothing" xml:space="preserve">
+    <value>目立つものはありません。</value>
+  </data>
+  <data name="SpentFix" xml:space="preserve">
+    <value>会話を始めて改善する</value>
+  </data>
+  <data name="SpentFixTip" xml:space="preserve">
+    <value>依頼をメッセージ欄に入れます。送信するまで何も送られません。</value>
+  </data>
+  <data name="SpentExtras" xml:space="preserve">
+    <value>スキル、サブエージェント、プラグイン、MCP サーバー</value>
+  </data>
+  <data name="SpentAsking" xml:space="preserve">
+    <value>{0} が会話を読み込んでいます。1 分ほどかかることがあります。</value>
+  </data>
+  <data name="SpentUnknown" xml:space="preserve">
+    <value>{0} から回答がありませんでした。このページをもう一度開くと再試行します。</value>
+  </data>
+  <data name="PlansUse" xml:space="preserve">
+    <value>プランの使用量</value>
+  </data>
+  <data name="PlansTitle.Text" xml:space="preserve">
+    <value>プランの使用量</value>
   </data>
 </root>

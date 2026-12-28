@@ -90,8 +90,12 @@ namespace Agentur
 
     Conversations::Conversations(winrt::Windows::System::DispatcherQueue const& dispatcher, Core::AppSettings const& settings,
                                  std::function<void(Value const&)> send)
-        : m_dispatcher(dispatcher), m_settings(settings), m_send(std::move(send)), m_reader(std::make_unique<Worker>())
+        : m_dispatcher(dispatcher), m_settings(settings), m_send(std::move(send)), m_reader(std::make_unique<Worker>(THREAD_PRIORITY_ABOVE_NORMAL))
     {
+        // The window gets more from Windows while the user is in it, but this
+        // process, which answers it, does not. On a busy PC it was that wait
+        // one saw when choosing a conversation. It seldom has much to do.
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
         m_run = std::to_wstring(static_cast<long long>(Core::Time::Now())) + L".";
         m_resources = std::make_unique<Resources>(m_dispatcher, [this]
         {
@@ -99,6 +103,22 @@ namespace Agentur
             for (auto const& each : m_all)
                 if (each->Process) running.push_back({ each->Is.Id, each->Is.Project, each->Generation, each->Process->In() });
             return running;
+        }, [this]
+        {
+            static std::vector<std::wstring> const data = []
+            {
+                std::vector<std::wstring> all;
+                for (auto name : { L"LOCALAPPDATA", L"APPDATA" })
+                {
+                    wchar_t folder[MAX_PATH]{};
+                    if (auto length = GetEnvironmentVariableW(name, folder, MAX_PATH); length && length < MAX_PATH) all.emplace_back(folder);
+                }
+                return all;
+            }();
+            Core::Usage::Folders folders;
+            for (auto const& each : m_projects)
+                if (!each.Hidden) Core::Usage::AddFolders(folders, each.Id, each.Folder, data);
+            return folders;
         }, m_send);
         m_resources->RunsOut = [this](long long project)
         {
@@ -624,7 +644,7 @@ namespace Agentur
                         auto before = each;
                         if (order)
                         {
-                            each.Position = 0;
+                            each.Position = each.Position ? Core::Ui::Project::Kept : 0;
                             for (size_t i = 0; i < order->Items().size(); ++i)
                                 if (number(&order->Items()[i]) == each.Id) each.Position = static_cast<int>(i) + 1;
                         }
@@ -654,6 +674,11 @@ namespace Agentur
         {
             m_plansWanted = true;
             this->LookAtPlans();
+            return true;
+        }
+        if (type == Link::Type::LookAtReport)
+        {
+            this->LookAtReport(TextOf(message, L"agent"));
             return true;
         }
         if (type == SetUpAgent)
@@ -975,6 +1000,8 @@ namespace Agentur
             status.Set(L"base", copy->Base);
         }
         status.Set(L"runs", conversation.Process != nullptr);
+        if (session && conversation.Process)
+            if (auto text = session->Suggested(); !text.empty()) status.Set(L"suggested", text);
         status.Set(L"canCopy", !is.File.empty());
         status.Set(L"canPhone", conversation.Who().Remote);
         if (session && conversation.Remote())

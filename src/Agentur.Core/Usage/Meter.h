@@ -27,10 +27,11 @@ namespace Agentur::Core::Usage
         std::map<std::wstring, double> Engines;
     };
 
-    /// All that one conversation's agent runs, or Agentur itself.
+    /// All that one conversation's agent runs, what else runs for a project,
+    /// Agentur itself, or the rest of the PC.
     struct Group
     {
-        /// The conversation; empty for Agentur.
+        /// The conversation; empty for the others.
         std::wstring Id;
         long long Project{ 0 };
         /// Which of the conversation's agents: one may have ended since.
@@ -38,6 +39,8 @@ namespace Agentur::Core::Usage
         /// Of the ended ones too; below 0 when only the processes tell.
         double Seconds{ -1 };
         std::vector<Process> Processes;
+        /// All that is in no other group; the last one.
+        bool Rest{ false };
     };
 
     struct Reading
@@ -48,6 +51,9 @@ namespace Agentur::Core::Usage
         /// Whether Windows told about the graphics card.
         bool Gpu{ false };
         std::vector<Group> Groups;
+        /// The processor time that all of the PC has taken; below 0 is not
+        /// known.
+        double Busy{ -1 };
     };
 
     /// Percent of the whole PC, and bytes. Below 0 is not known.
@@ -58,7 +64,8 @@ namespace Agentur::Core::Usage
 
     struct Program
     {
-        /// Empty for those that have ended.
+        /// Empty for those that have ended, which have no number, and for the
+        /// others that are not worth a line each.
         std::wstring Name;
         int Count{ 0 };
         Use Takes;
@@ -75,8 +82,18 @@ namespace Agentur::Core::Usage
     struct Shares
     {
         std::vector<Part> Conversations;
+        /// What the agents take, which the limits and the warnings are for.
         std::map<long long, Use> Projects;
         std::optional<Use> Own;
+        /// What runs for a project though Agentur did not start it, and what a
+        /// project takes with that.
+        std::map<long long, Part> Outside;
+        std::map<long long, Use> Whole;
+        /// All else on the PC, with what takes the most.
+        std::optional<Part> Rest;
+
+        /// Each but the programs and the rest, by the name that its trail has.
+        std::map<std::wstring, Use> Each() const;
 
         Json::Value ToJson() const;
         static Shares FromJson(Json::Value const& value);

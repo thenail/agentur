@@ -121,6 +121,19 @@ namespace winrt::Agentur::implementation
 
     bool ChatPanel::HasText() { return std::wstring_view(Composer().Text()).find_first_not_of(L" \t\r\n") != std::wstring_view::npos; }
 
+    void ChatPanel::ShowOffer()
+    {
+        auto words = m_offer.empty() ? Strings::Get(L"ComposerBox/PlaceholderText") : m_offer;
+        if (Composer().PlaceholderText() != words)
+        {
+            Composer().PlaceholderText(words);
+            Automation::AutomationProperties::SetHelpText(Composer(), m_offer.empty() ? L"" : Strings::Format(L"SuggestedTip", { m_offer }));
+        }
+        // Only the suggestion, not what is written.
+        auto style = !m_offer.empty() && Composer().Text().empty() ? Windows::UI::Text::FontStyle::Italic : Windows::UI::Text::FontStyle::Normal;
+        if (Composer().FontStyle() != style) Composer().FontStyle(style);
+    }
+
     void ChatPanel::KeepDraft()
     {
         if (!m_services || !m_begun) return;
@@ -714,6 +727,8 @@ namespace winrt::Agentur::implementation
             if (!m_id.empty() || !m_services) return;
             m_state.clear();
             m_filled.clear();
+            m_offer.clear();
+            ShowOffer();
             GreetingText().Text(Strings::Get(L"Greeting"));
             ModelButton().Visibility(Visibility::Collapsed);
             ModeButton().Visibility(Visibility::Collapsed);
@@ -749,6 +764,8 @@ namespace winrt::Agentur::implementation
         auto project = Core::Chat::FileName(folder);
         GreetingText().Text(folder.empty() ? Strings::Get(L"Greeting") : Strings::Format(L"GreetingIn", { project.empty() ? folder : project }));
 
+        m_offer = ReadOnly() ? std::wstring() : TextOf(*status, L"suggested");
+        ShowOffer();
         auto before = std::exchange(m_state, TextOf(*status, L"state"));
         Arrange();
         if (before == L"working" && m_state == L"idle")
@@ -1162,6 +1179,7 @@ namespace winrt::Agentur::implementation
     void ChatPanel::OnTextChanged(IInspectable const&, TextChangedEventArgs const&) 
     {
         UpdateButton();
+        ShowOffer();
         ShowSuggestions();
         // The agent can start meanwhile.
         if (!m_id.empty() && m_typedIn != m_id && HasText() && Composer().Text() != m_put && !ReadOnly())
@@ -1205,6 +1223,14 @@ namespace winrt::Agentur::implementation
                 e.Handled(true);
                 return;
             }
+        }
+        if ((key == VirtualKey::Tab || key == VirtualKey::Right) && !shift && !control && !m_offer.empty() && Composer().Text().empty())
+        {
+            // To be read, and changed or sent.
+            e.Handled(true);
+            Composer().Text(m_offer);
+            Composer().SelectionStart(static_cast<int>(m_offer.size()));
+            return;
         }
         if (key == VirtualKey::Tab && shift && !control && ModeButton().Visibility() == Visibility::Visible)
         {

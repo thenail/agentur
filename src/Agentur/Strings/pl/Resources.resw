@@ -84,6 +84,9 @@
   <data name="ModelAndEffort" xml:space="preserve">
     <value>Model i wysiłek: {0}</value>
   </data>
+  <data name="SuggestedTip" xml:space="preserve">
+    <value>Sugestia: {0}. Naciśnij Tab, aby jej użyć.</value>
+  </data>
   <data name="SendTip" xml:space="preserve">
     <value>Wyślij (Enter)</value>
   </data>
@@ -660,6 +663,15 @@
   <data name="MenuDown" xml:space="preserve">
     <value>Przenieś w dół</value>
   </data>
+  <data name="MenuFavorite" xml:space="preserve">
+    <value>Dodaj do ulubionych</value>
+  </data>
+  <data name="MenuNoFavorite" xml:space="preserve">
+    <value>Usuń z ulubionych</value>
+  </data>
+  <data name="FavoritesHere" xml:space="preserve">
+    <value>Upuść tutaj, aby dodać do ulubionych</value>
+  </data>
   <data name="RenameTitle" xml:space="preserve">
     <value>Zmień nazwę rozmowy</value>
   </data>
@@ -895,10 +907,28 @@
     <value>Zakończone procesy</value>
   </data>
   <data name="UseNothing.Text" xml:space="preserve">
-    <value>Żaden agent nie jest uruchomiony.</value>
+    <value>W folderach Twoich projektów nic nie działa.</value>
   </data>
   <data name="UseNote.Text" xml:space="preserve">
-    <value>Nie wliczono: programów, które już działały i tylko wykonują pracę dla agenta, takich jak Docker lub WSL, oraz rozmów otwartych w terminalu lub edytorze.</value>
+    <value>Program jest liczony do projektu, w którego folderze działa, nawet jeśli nie uruchomił go Agentur. To, co służy wielu projektom, np. edytor, Docker lub WSL, jest w pozycji Wszystko inne.</value>
+  </data>
+  <data name="UseOutside" xml:space="preserve">
+    <value>Poza Agentur</value>
+  </data>
+  <data name="UseOwn" xml:space="preserve">
+    <value>Aplikacja Agentur</value>
+  </data>
+  <data name="UseRest" xml:space="preserve">
+    <value>Wszystko inne</value>
+  </data>
+  <data name="UseOthers" xml:space="preserve">
+    <value>Inne procesy: {0}</value>
+  </data>
+  <data name="UseMinute" xml:space="preserve">
+    <value>Ostatnie 60 sekund</value>
+  </data>
+  <data name="UseAgo" xml:space="preserve">
+    <value>{0} s temu: {1}</value>
   </data>
   <data name="UseStop" xml:space="preserve">
     <value>Zatrzymaj agenta: {0}</value>
@@ -1407,6 +1437,12 @@
   <data name="TasksNothing" xml:space="preserve">
     <value>Brak zadań</value>
   </data>
+  <data name="TasksUpdate" xml:space="preserve">
+    <value>Zleć agentowi aktualizację zadań</value>
+  </data>
+  <data name="TasksMessageUpdate" xml:space="preserve">
+    <value>Zaktualizuj zadania tego projektu. Są to pliki w formacie Backlog.md w folderze backlog; utwórz go, jeśli nie istnieje. Porównaj je z kodem, dokumentami i ostatnimi zmianami: oznacz to, co zrobione, popraw to, co już się nie zgadza, i dodaj to, co zostało do zrobienia, pod kamieniem milowym, jeśli któryś pasuje. Nie zmieniaj niczego poza zadaniami i na koniec krótko podsumuj, co zmieniłeś.</value>
+  </data>
   <data name="OutputCut" xml:space="preserve">
     <value>Kolejne {0} było za długie, by je zachować</value>
   </data>
@@ -1682,5 +1718,56 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Przejrzyj dokumenty i notatki tego projektu i dodaj do mojej listy zadań to, co zostało do zrobienia, oraz wszystko, co ma datę. Pomiń to, co już zrobione, i to, co projekt prowadzi jako własne zadania. Nie zmieniaj niczego innego.</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>Konto</value>
+  </data>
+  <data name="AccountEmail" xml:space="preserve">
+    <value>E-mail</value>
+  </data>
+  <data name="AccountOrganization" xml:space="preserve">
+    <value>Organizacja</value>
+  </data>
+  <data name="AccountPlan" xml:space="preserve">
+    <value>Plan</value>
+  </data>
+  <data name="PlanLimits" xml:space="preserve">
+    <value>Limity</value>
+  </data>
+  <data name="PlanManage" xml:space="preserve">
+    <value>Zarządzaj użyciem na {0}</value>
+  </data>
+  <data name="SpentTitle" xml:space="preserve">
+    <value>Co zużywa Twoje limity</value>
+  </data>
+  <data name="SpentDay" xml:space="preserve">
+    <value>24 godziny</value>
+  </data>
+  <data name="SpentAbout" xml:space="preserve">
+    <value>Według {0}. W przybliżeniu, tylko dla tego komputera; udziały się nakładają.</value>
+  </data>
+  <data name="SpentNothing" xml:space="preserve">
+    <value>Nic się nie wyróżnia.</value>
+  </data>
+  <data name="SpentFix" xml:space="preserve">
+    <value>Rozpocznij rozmowę, aby to poprawić</value>
+  </data>
+  <data name="SpentFixTip" xml:space="preserve">
+    <value>Wstawia prośbę do pola wiadomości. Nic nie zostanie wysłane, dopóki tego nie wyślesz.</value>
+  </data>
+  <data name="SpentExtras" xml:space="preserve">
+    <value>Skille, podagenci, wtyczki i serwery MCP</value>
+  </data>
+  <data name="SpentAsking" xml:space="preserve">
+    <value>{0} przegląda Twoje rozmowy. Może to potrwać minutę.</value>
+  </data>
+  <data name="SpentUnknown" xml:space="preserve">
+    <value>{0} nie podał danych. Otwórz tę stronę ponownie, aby spróbować jeszcze raz.</value>
+  </data>
+  <data name="PlansUse" xml:space="preserve">
+    <value>Użycie planów</value>
+  </data>
+  <data name="PlansTitle.Text" xml:space="preserve">
+    <value>Użycie planów</value>
   </data>
 </root>

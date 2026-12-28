@@ -79,7 +79,8 @@ namespace Agentur
         void Scan(bool folders);
         void SeeRunning();
         std::vector<Core::Agents::Mark> const& MarksOf(Core::Agents::Agent const& agent);
-        void IndexNext();
+        /// Whether there was anything new in it to read.
+        bool IndexNext();
         void CountNext();
 
         Events m_events;
@@ -102,7 +103,9 @@ namespace Agentur
     class Worker
     {
     public:
-        Worker();
+        /// priority: what the user waits for goes before what other programs
+        /// do in the background.
+        explicit Worker(int priority = THREAD_PRIORITY_NORMAL);
         ~Worker();
         void Post(std::function<void()> work);
 

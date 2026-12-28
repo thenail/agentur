@@ -30,7 +30,8 @@ namespace Agentur::Core::Store
     {
         long long Id{ 0 };
         std::wstring Folder;
-        /// Where the user put it, from 1; 0 when they have not.
+        /// Among the favorites, from 1; -1 for one that the user has added,
+        /// and 0 for others.
         int Position{ 0 };
         bool Closed{ false }; // its conversations are folded away on the left
         /// Not on the left side: the user has not added it, or has hidden it.

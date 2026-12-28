@@ -84,6 +84,9 @@
   <data name="ModelAndEffort" xml:space="preserve">
     <value>Malli ja panostus: {0}</value>
   </data>
+  <data name="SuggestedTip" xml:space="preserve">
+    <value>Ehdotus: {0}. Käytä sitä painamalla sarkainta.</value>
+  </data>
   <data name="SendTip" xml:space="preserve">
     <value>Lähetä (Enter)</value>
   </data>
@@ -660,6 +663,15 @@
   <data name="MenuDown" xml:space="preserve">
     <value>Siirrä alas</value>
   </data>
+  <data name="MenuFavorite" xml:space="preserve">
+    <value>Lisää suosikkeihin</value>
+  </data>
+  <data name="MenuNoFavorite" xml:space="preserve">
+    <value>Poista suosikeista</value>
+  </data>
+  <data name="FavoritesHere" xml:space="preserve">
+    <value>Pudota tähän suosikiksi</value>
+  </data>
   <data name="RenameTitle" xml:space="preserve">
     <value>Nimeä keskustelu uudelleen</value>
   </data>
@@ -895,10 +907,28 @@
     <value>Päättyneet prosessit</value>
   </data>
   <data name="UseNothing.Text" xml:space="preserve">
-    <value>Yhtään agenttia ei ole käynnissä.</value>
+    <value>Projektiesi kansioissa ei ole mitään käynnissä.</value>
   </data>
   <data name="UseNote.Text" xml:space="preserve">
-    <value>Ei lasketa mukaan: ohjelmat, jotka olivat jo käynnissä ja tekevät vain työtä agentille, kuten Docker tai WSL, sekä päätteessä tai editorissa avoinna olevat keskustelut.</value>
+    <value>Ohjelma lasketaan siihen projektiin, jonka kansiossa se toimii, vaikka Agentur ei olisi käynnistänyt sitä. Useita projekteja palvelevat ohjelmat, kuten editori, Docker tai WSL, ovat kohdassa Kaikki muu.</value>
+  </data>
+  <data name="UseOutside" xml:space="preserve">
+    <value>Agenturin ulkopuolella</value>
+  </data>
+  <data name="UseOwn" xml:space="preserve">
+    <value>Agentur-sovellus</value>
+  </data>
+  <data name="UseRest" xml:space="preserve">
+    <value>Kaikki muu</value>
+  </data>
+  <data name="UseOthers" xml:space="preserve">
+    <value>Muita prosesseja: {0}</value>
+  </data>
+  <data name="UseMinute" xml:space="preserve">
+    <value>Viimeiset 60 sekuntia</value>
+  </data>
+  <data name="UseAgo" xml:space="preserve">
+    <value>{0} s sitten: {1}</value>
   </data>
   <data name="UseStop" xml:space="preserve">
     <value>Pysäytä agentti: {0}</value>
@@ -1407,6 +1437,12 @@
   <data name="TasksNothing" xml:space="preserve">
     <value>Ei tehtäviä</value>
   </data>
+  <data name="TasksUpdate" xml:space="preserve">
+    <value>Anna agentin päivittää tehtävät</value>
+  </data>
+  <data name="TasksMessageUpdate" xml:space="preserve">
+    <value>Saata tämän projektin tehtävät ajan tasalle. Ne ovat Backlog.md-muotoisia tiedostoja kansiossa backlog; luo se, jos sitä ei ole. Vertaa niitä koodiin, asiakirjoihin ja viimeisimpiin muutoksiin: merkitse valmiit, korjaa se, mikä ei enää pidä paikkaansa, ja lisää se, mitä on vielä tekemättä, sopivan virstanpylvään alle, jos sellainen on. Älä muuta mitään muuta kuin tehtäviä, ja kerro lopuksi lyhyesti, mitä muutit.</value>
+  </data>
   <data name="OutputCut" xml:space="preserve">
     <value>{0} lisää oli liian pitkä säilytettäväksi</value>
   </data>
@@ -1682,5 +1718,56 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Käy läpi tämän projektin asiakirjat ja muistiinpanot ja lisää tehtävälistaani se, mitä on vielä tekemättä, ja kaikki, millä on päivämäärä. Jätä pois jo tehdyt asiat ja ne, jotka projekti pitää omina tehtävinään. Älä muuta mitään muuta.</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>Tili</value>
+  </data>
+  <data name="AccountEmail" xml:space="preserve">
+    <value>Sähköposti</value>
+  </data>
+  <data name="AccountOrganization" xml:space="preserve">
+    <value>Organisaatio</value>
+  </data>
+  <data name="AccountPlan" xml:space="preserve">
+    <value>Tilaus</value>
+  </data>
+  <data name="PlanLimits" xml:space="preserve">
+    <value>Rajat</value>
+  </data>
+  <data name="PlanManage" xml:space="preserve">
+    <value>Hallitse käyttöä: {0}</value>
+  </data>
+  <data name="SpentTitle" xml:space="preserve">
+    <value>Mikä kuluttaa rajojasi</value>
+  </data>
+  <data name="SpentDay" xml:space="preserve">
+    <value>24 tuntia</value>
+  </data>
+  <data name="SpentAbout" xml:space="preserve">
+    <value>Lähde: {0}. Arvio, vain tästä tietokoneesta, ja osuudet menevät päällekkäin.</value>
+  </data>
+  <data name="SpentNothing" xml:space="preserve">
+    <value>Mikään ei erotu.</value>
+  </data>
+  <data name="SpentFix" xml:space="preserve">
+    <value>Aloita keskustelu asian korjaamiseksi</value>
+  </data>
+  <data name="SpentFixTip" xml:space="preserve">
+    <value>Lisää pyynnön viestikenttään. Mitään ei lähetetä ennen kuin lähetät sen.</value>
+  </data>
+  <data name="SpentExtras" xml:space="preserve">
+    <value>Skillit, aliagentit, lisäosat ja MCP-palvelimet</value>
+  </data>
+  <data name="SpentAsking" xml:space="preserve">
+    <value>{0} lukee keskustelujasi. Tämä voi kestää minuutin.</value>
+  </data>
+  <data name="SpentUnknown" xml:space="preserve">
+    <value>{0} ei kertonut. Avaa sivu uudelleen yrittääksesi uudestaan.</value>
+  </data>
+  <data name="PlansUse" xml:space="preserve">
+    <value>Tilausten käyttö</value>
+  </data>
+  <data name="PlansTitle.Text" xml:space="preserve">
+    <value>Tilausten käyttö</value>
   </data>
 </root>

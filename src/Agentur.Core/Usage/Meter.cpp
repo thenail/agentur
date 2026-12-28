@@ -2,6 +2,7 @@
 #include "Usage/Meter.h"
 #include <algorithm>
 #include <cmath>
+#include <set>
 
 namespace Agentur::Core::Usage
 {
@@ -11,6 +12,8 @@ namespace Agentur::Core::Usage
     {
         constexpr double Giga = 1024.0 * 1024 * 1024;
         constexpr double MemoryPart = 0.25, CpuPart = 50;
+        /// Of the rest of the PC, so many by CPU and so many by memory.
+        constexpr size_t Listed = 6;
 
         double Number(Value const& object, wchar_t const* name, double otherwise = 0)
         {
@@ -66,6 +69,51 @@ namespace Agentur::Core::Usage
         }
         Use Read(Value const& from) { return { Number(from, L"cpu", -1), Number(from, L"memory"), Number(from, L"reserved"), Number(from, L"gpu", -1) }; }
 
+        Value WritePart(Part const& part)
+        {
+            auto value = Value::MakeObject();
+            value.Set(L"id", part.Id);
+            value.Set(L"project", static_cast<double>(part.Project));
+            Write(value, part.Takes);
+            auto programs = Value::MakeArray();
+            for (auto const& program : part.Programs)
+            {
+                auto one = Value::MakeObject();
+                one.Set(L"name", program.Name);
+                one.Set(L"count", program.Count);
+                Write(one, program.Takes);
+                programs.Append(one);
+            }
+            value.Set(L"programs", programs);
+            return value;
+        }
+        Part ReadPart(Value const& value)
+        {
+            Part part{ Json::TextOf(value, L"id"), static_cast<long long>(Number(value, L"project")), Read(value) };
+            if (auto programs = value.Find(L"programs"))
+                for (auto const& one : programs->Items()) part.Programs.push_back({ Json::TextOf(one, L"name"), static_cast<int>(Number(one, L"count")), Read(one) });
+            return part;
+        }
+        Value WriteEach(std::map<long long, Use> const& projects)
+        {
+            auto all = Value::MakeArray();
+            for (auto const& [id, use] : projects)
+            {
+                auto each = Value::MakeObject();
+                each.Set(L"id", static_cast<double>(id));
+                Write(each, use);
+                all.Append(each);
+            }
+            return all;
+        }
+        std::map<long long, Use> ReadEach(Value const* all)
+        {
+            std::map<long long, Use> projects;
+            if (all)
+                for (auto const& each : all->Items()) projects[static_cast<long long>(Number(each, L"id"))] = Read(each);
+            return projects;
+        }
+
         std::wstring Written(double value, int decimals)
         {
             auto plain = std::to_wstring(static_cast<long long>(std::round(value * (decimals ? 10 : 1))));
@@ -81,13 +129,27 @@ namespace Agentur::Core::Usage
     {
         Shares shares;
         double all = before ? (now.At - before->At) * now.Processors : 0;
-        std::map<long long, Sum> projects;
+        // What each had taken, wherever it was counted then.
+        std::map<std::pair<unsigned long, long long>, double> had;
+        bool wide = false;
+        if (before)
+            for (auto const& group : before->Groups)
+            {
+                wide = wide || group.Rest;
+                for (auto const& process : group.Processes) had[{ process.Id, process.Began }] = process.Seconds;
+            }
+
+        std::map<long long, Sum> projects, whole;
+        double counted = 0;
         for (auto const& group : now.Groups)
         {
             Group const* earlier = nullptr;
+            bool outside = group.Id.empty() && group.Project, own = group.Id.empty() && !group.Project && !group.Rest;
             if (before)
                 for (auto const& each : before->Groups)
-                    if (each.Id == group.Id && each.Run == group.Run) earlier = &each;
+                    if (each.Id == group.Id && each.Project == group.Project && each.Run == group.Run && each.Rest == group.Rest) earlier = &each;
+            // These ran before too, though nobody asked what they took.
+            double time = (own && !earlier) || ((outside || group.Rest) && !wide) ? 0 : all;
 
             Sum total;
             std::map<std::wstring, std::pair<int, Sum>> programs;
@@ -96,79 +158,101 @@ namespace Agentur::Core::Usage
                 // One that was not there has started since: all of its time is
                 // from in between.
                 double seconds = process.Seconds;
-                if (earlier)
-                    for (auto const& each : earlier->Processes)
-                        if (each.Id == process.Id && each.Began == process.Began) seconds -= each.Seconds;
+                if (auto then = had.find({ process.Id, process.Began }); then != had.end()) seconds -= then->second;
                 seconds = (std::max)(seconds, 0.0);
                 total.Add(process, seconds);
                 auto& program = programs[process.Program];
                 ++program.first;
                 program.second.Add(process, seconds);
             }
-            double ended = 0;
-            if (group.Seconds >= 0)
+            double ended = 0, altogether = -1;
+            if (group.Rest && wide && now.Busy >= 0 && before->Busy >= 0) altogether = now.Busy - before->Busy - counted;
+            else if (group.Seconds >= 0) altogether = (std::max)(group.Seconds - (earlier ? earlier->Seconds : 0), 0.0);
+            // What the PC took is read at another moment than the programs.
+            if (group.Rest) altogether = (std::max)(altogether, total.Seconds);
+            if (altogether >= 0)
             {
-                auto whole = (std::max)(group.Seconds - (earlier ? earlier->Seconds : 0), 0.0);
-                ended = (std::max)(whole - total.Seconds, 0.0);
-                total.Seconds = whole;
+                ended = (std::max)(altogether - total.Seconds, 0.0);
+                total.Seconds = altogether;
             }
-            if (group.Id.empty())
+            counted += total.Seconds;
+            if (own)
             {
-                // It ran before too, though nobody asked what it took.
-                shares.Own = total.Done(earlier ? all : 0, now.Gpu);
+                shares.Own = total.Done(time, now.Gpu);
                 continue;
             }
 
-            Part part{ group.Id, group.Project, total.Done(all, now.Gpu) };
-            for (auto const& [name, program] : programs) part.Programs.push_back({ name, program.first, program.second.Done(all, now.Gpu) });
+            Part part{ group.Id, group.Project, total.Done(time, now.Gpu) };
+            std::set<std::wstring> listed;
+            if (group.Rest)
+                for (bool memory : { false, true })
+                {
+                    std::vector<std::pair<double, std::wstring>> most;
+                    for (auto const& [name, program] : programs) most.emplace_back(memory ? program.second.Takes.Memory : program.second.Seconds, name);
+                    std::sort(most.rbegin(), most.rend());
+                    for (size_t i = 0; i < most.size() && i < Listed; ++i) listed.insert(most[i].second);
+                }
+            std::pair<int, Sum> others;
+            for (auto const& [name, program] : programs)
+            {
+                if (!group.Rest || listed.contains(name))
+                {
+                    part.Programs.push_back({ name, program.first, program.second.Done(time, now.Gpu) });
+                    continue;
+                }
+                others.first += program.first;
+                others.second.Add(program.second);
+            }
             std::stable_sort(part.Programs.begin(), part.Programs.end(), [](auto const& a, auto const& b) { return a.Takes.Memory > b.Takes.Memory; });
+            if (others.first) part.Programs.push_back({ L"", others.first, others.second.Done(time, now.Gpu) });
             // Short ones, such as a compiler's, are gone before they are seen.
-            if (all > 0 && ended * 100 / all >= 0.5) part.Programs.push_back({ L"", 0, { ended * 100 / all, 0, 0, -1 } });
+            if (time > 0 && ended * 100 / time >= 0.5) part.Programs.push_back({ L"", 0, { ended * 100 / time, 0, 0, -1 } });
+            if (group.Rest)
+            {
+                shares.Rest = std::move(part);
+                continue;
+            }
+            whole[group.Project].Add(total);
+            if (outside)
+            {
+                shares.Outside[group.Project] = std::move(part);
+                continue;
+            }
             shares.Conversations.push_back(std::move(part));
             projects[group.Project].Add(total);
         }
         for (auto const& [id, sum] : projects) shares.Projects[id] = sum.Done(all, now.Gpu);
+        for (auto const& [id, sum] : whole) shares.Whole[id] = sum.Done(shares.Outside.contains(id) && !wide ? 0 : all, now.Gpu);
         return shares;
+    }
+
+    std::map<std::wstring, Use> Shares::Each() const
+    {
+        std::map<std::wstring, Use> each;
+        for (auto const& [id, use] : Whole) each[L"project:" + std::to_wstring(id)] = use;
+        for (auto const& [id, part] : Outside) each[L"outside:" + std::to_wstring(id)] = part.Takes;
+        for (auto const& part : Conversations) each[L"conversation:" + part.Id] = part.Takes;
+        if (Own) each[L"own"] = *Own;
+        return each;
     }
 
     Value Shares::ToJson() const
     {
         auto value = Value::MakeObject();
-        auto conversations = Value::MakeArray();
-        for (auto const& part : Conversations)
-        {
-            auto each = Value::MakeObject();
-            each.Set(L"id", part.Id);
-            each.Set(L"project", static_cast<double>(part.Project));
-            Write(each, part.Takes);
-            auto programs = Value::MakeArray();
-            for (auto const& program : part.Programs)
-            {
-                auto one = Value::MakeObject();
-                one.Set(L"name", program.Name);
-                one.Set(L"count", program.Count);
-                Write(one, program.Takes);
-                programs.Append(one);
-            }
-            each.Set(L"programs", programs);
-            conversations.Append(each);
-        }
+        auto conversations = Value::MakeArray(), outside = Value::MakeArray();
+        for (auto const& part : Conversations) conversations.Append(WritePart(part));
+        for (auto const& [id, part] : Outside) outside.Append(WritePart(part));
         value.Set(L"conversations", conversations);
-        auto projects = Value::MakeArray();
-        for (auto const& [id, use] : Projects)
-        {
-            auto each = Value::MakeObject();
-            each.Set(L"id", static_cast<double>(id));
-            Write(each, use);
-            projects.Append(each);
-        }
-        value.Set(L"projects", projects);
+        value.Set(L"outside", outside);
+        value.Set(L"projects", WriteEach(Projects));
+        value.Set(L"whole", WriteEach(Whole));
         if (Own)
         {
             auto own = Value::MakeObject();
             Write(own, *Own);
             value.Set(L"own", own);
         }
+        if (Rest) value.Set(L"rest", WritePart(*Rest));
         return value;
     }
 
@@ -176,16 +260,17 @@ namespace Agentur::Core::Usage
     {
         Shares shares;
         if (auto conversations = value.Find(L"conversations"))
-            for (auto const& each : conversations->Items())
+            for (auto const& each : conversations->Items()) shares.Conversations.push_back(ReadPart(each));
+        if (auto outside = value.Find(L"outside"))
+            for (auto const& each : outside->Items())
             {
-                Part part{ Json::TextOf(each, L"id"), static_cast<long long>(Number(each, L"project")), Read(each) };
-                if (auto programs = each.Find(L"programs"))
-                    for (auto const& one : programs->Items()) part.Programs.push_back({ Json::TextOf(one, L"name"), static_cast<int>(Number(one, L"count")), Read(one) });
-                shares.Conversations.push_back(std::move(part));
+                auto part = ReadPart(each);
+                shares.Outside[part.Project] = std::move(part);
             }
-        if (auto projects = value.Find(L"projects"))
-            for (auto const& each : projects->Items()) shares.Projects[static_cast<long long>(Number(each, L"id"))] = Read(each);
+        shares.Projects = ReadEach(value.Find(L"projects"));
+        shares.Whole = ReadEach(value.Find(L"whole"));
         if (auto own = value.Find(L"own")) shares.Own = Read(*own);
+        if (auto rest = value.Find(L"rest")) shares.Rest = ReadPart(*rest);
         return shares;
     }
 

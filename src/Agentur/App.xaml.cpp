@@ -221,6 +221,7 @@ namespace winrt::Agentur::implementation
         else if (type == Link::Type::Edits) m_services.EditsArrived(message);
         else if (type == Link::Type::Permissions) m_services.PermissionsArrived(message);
         else if (type == Link::Type::Tokens) m_services.TokensArrived(message);
+        else if (type == Link::Type::Report) m_services.ReportArrived(message);
         else if (type == Link::Type::HandOver) m_services.HandedOver(message);
         else if (type == Link::Type::Worktree) m_services.WorktreeAnswered(message);
         else if (type == Link::Type::Items) m_services.ItemsArrived(message);

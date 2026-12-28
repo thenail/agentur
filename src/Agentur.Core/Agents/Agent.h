@@ -82,6 +82,13 @@ namespace Agentur::Core::Agents
         std::vector<std::wstring> PlanArguments;
         std::vector<std::string> (*PlanQuestion)(){ nullptr };
         std::optional<std::vector<Usage::Limit>> (*PlanAnswer)(std::string& heard){ nullptr };
+        /// The same for whose plan it is and what the limits went to: adds
+        /// what was heard to it, and is true when that was all. The limits
+        /// come too, when it tells them. Empty for an agent that does not.
+        std::vector<std::string> (*ReportQuestion)(){ nullptr };
+        bool (*ReportAnswer)(std::string& heard, Usage::Report& report, std::vector<Usage::Limit>& limits){ nullptr };
+        /// The page with the user's plan.
+        std::wstring PlanPage;
 
         /// The modes that it has with every model (Session::Modes), so that
         /// one can be chosen before it runs. Empty when only it can tell.

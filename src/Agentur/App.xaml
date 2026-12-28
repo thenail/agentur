@@ -12,6 +12,15 @@
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="DotOrange" Color="#D9622B" />
                     <SolidColorBrush x:Key="DotGreen" Color="#2E9E4F" />
+                    <!-- One for each project in the graphs, as in list.css -->
+                    <SolidColorBrush x:Key="Line1" Color="#257DE0" />
+                    <SolidColorBrush x:Key="Line2" Color="#F47230" />
+                    <SolidColorBrush x:Key="Line3" Color="#00B894" />
+                    <SolidColorBrush x:Key="Line4" Color="#F2A600" />
+                    <SolidColorBrush x:Key="Line5" Color="#EE7FAC" />
+                    <SolidColorBrush x:Key="Line6" Color="#008A17" />
+                    <SolidColorBrush x:Key="Line7" Color="#6A4CE2" />
+                    <SolidColorBrush x:Key="Line8" Color="#EC4647" />
                     <!-- As WinUI has them, but brushes of their own: Look.cpp colours them in Agentur's own themes -->
                     <SolidColorBrush x:Key="SideBackground" Color="Transparent" />
                     <AcrylicBrush x:Key="SideOverBackground" TintColor="#FCFCFC" TintOpacity="0.0" FallbackColor="#F9F9F9" TintLuminosityOpacity="0.85" />
@@ -21,6 +30,14 @@
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="DotOrange" Color="#E07F56" />
                     <SolidColorBrush x:Key="DotGreen" Color="#7CCB7C" />
+                    <SolidColorBrush x:Key="Line1" Color="#338CED" />
+                    <SolidColorBrush x:Key="Line2" Color="#E76624" />
+                    <SolidColorBrush x:Key="Line3" Color="#00A888" />
+                    <SolidColorBrush x:Key="Line4" Color="#D28E05" />
+                    <SolidColorBrush x:Key="Line5" Color="#E24D8B" />
+                    <SolidColorBrush x:Key="Line6" Color="#0AAC23" />
+                    <SolidColorBrush x:Key="Line7" Color="#9887EF" />
+                    <SolidColorBrush x:Key="Line8" Color="#EB6263" />
                     <!-- As WinUI has them, but brushes of their own: Look.cpp colours them in Agentur's own themes -->
                     <SolidColorBrush x:Key="SideBackground" Color="Transparent" />
                     <AcrylicBrush x:Key="SideOverBackground" TintColor="#2C2C2C" TintOpacity="0.15" FallbackColor="#2C2C2C" TintLuminosityOpacity="0.96" />
@@ -30,6 +47,14 @@
                 <ResourceDictionary x:Key="HighContrast">
                     <SolidColorBrush x:Key="DotOrange" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="DotGreen" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="Line1" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="Line2" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="Line3" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="Line4" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="Line5" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="Line6" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="Line7" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="Line8" Color="{ThemeResource SystemColorHighlightColor}" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -160,6 +185,74 @@
             </Style>
             <Style x:Key="PlanFillHigh" TargetType="Border" BasedOn="{StaticResource PlanFill}">
                 <Setter Property="Background" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+            </Style>
+            <!-- The last minute of what is used: a line with its area below -->
+            <Style x:Key="TrailPlot" TargetType="Grid">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="0,0,0,1" />
+            </Style>
+            <!-- What is nobody's in particular: the whole PC, Agentur itself, and projects when the colours are used up -->
+            <Style x:Key="Trail0" TargetType="Shape">
+                <Setter Property="Stroke" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+                <Setter Property="Fill" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+            </Style>
+            <Style x:Key="Trail1" TargetType="Shape">
+                <Setter Property="Stroke" Value="{ThemeResource Line1}" />
+                <Setter Property="Fill" Value="{ThemeResource Line1}" />
+            </Style>
+            <Style x:Key="Trail2" TargetType="Shape">
+                <Setter Property="Stroke" Value="{ThemeResource Line2}" />
+                <Setter Property="Fill" Value="{ThemeResource Line2}" />
+            </Style>
+            <Style x:Key="Trail3" TargetType="Shape">
+                <Setter Property="Stroke" Value="{ThemeResource Line3}" />
+                <Setter Property="Fill" Value="{ThemeResource Line3}" />
+            </Style>
+            <Style x:Key="Trail4" TargetType="Shape">
+                <Setter Property="Stroke" Value="{ThemeResource Line4}" />
+                <Setter Property="Fill" Value="{ThemeResource Line4}" />
+            </Style>
+            <Style x:Key="Trail5" TargetType="Shape">
+                <Setter Property="Stroke" Value="{ThemeResource Line5}" />
+                <Setter Property="Fill" Value="{ThemeResource Line5}" />
+            </Style>
+            <Style x:Key="Trail6" TargetType="Shape">
+                <Setter Property="Stroke" Value="{ThemeResource Line6}" />
+                <Setter Property="Fill" Value="{ThemeResource Line6}" />
+            </Style>
+            <Style x:Key="Trail7" TargetType="Shape">
+                <Setter Property="Stroke" Value="{ThemeResource Line7}" />
+                <Setter Property="Fill" Value="{ThemeResource Line7}" />
+            </Style>
+            <Style x:Key="Trail8" TargetType="Shape">
+                <Setter Property="Stroke" Value="{ThemeResource Line8}" />
+                <Setter Property="Fill" Value="{ThemeResource Line8}" />
+            </Style>
+            <!-- What the projects took at that time, beside the pointer -->
+            <Style x:Key="TrailReadout" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="8,4,8,6" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
+            <Style x:Key="TrailCross" TargetType="Rectangle">
+                <Setter Property="Fill" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="Width" Value="1" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
+            <Style x:Key="PcCard" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="12,8,12,10" />
+            </Style>
+            <Style x:Key="PcNumber" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+                <Setter Property="FontSize" Value="{ThemeResource SubtitleSize}" />
             </Style>
             <!-- With the percentage in it, in the title bar -->
             <Style x:Key="WideRing" TargetType="ProgressRing" BasedOn="{StaticResource Ring}">

@@ -84,6 +84,9 @@
   <data name="ModelAndEffort" xml:space="preserve">
     <value>模型和推理强度：{0}</value>
   </data>
+  <data name="SuggestedTip" xml:space="preserve">
+    <value>建议：{0}。按 Tab 键使用。</value>
+  </data>
   <data name="SendTip" xml:space="preserve">
     <value>发送 (Enter)</value>
   </data>
@@ -660,6 +663,15 @@
   <data name="MenuDown" xml:space="preserve">
     <value>下移</value>
   </data>
+  <data name="MenuFavorite" xml:space="preserve">
+    <value>添加到收藏夹</value>
+  </data>
+  <data name="MenuNoFavorite" xml:space="preserve">
+    <value>从收藏夹中移除</value>
+  </data>
+  <data name="FavoritesHere" xml:space="preserve">
+    <value>拖放到此处以收藏</value>
+  </data>
   <data name="RenameTitle" xml:space="preserve">
     <value>重命名对话</value>
   </data>
@@ -895,10 +907,28 @@
     <value>已结束的进程</value>
   </data>
   <data name="UseNothing.Text" xml:space="preserve">
-    <value>没有正在运行的智能体。</value>
+    <value>您的项目文件夹中没有正在运行的程序。</value>
   </data>
   <data name="UseNote.Text" xml:space="preserve">
-    <value>不计入：原本就在运行、只是为智能体执行工作的程序（例如 Docker 或 WSL），以及在终端或编辑器中打开的对话。</value>
+    <value>程序计入其运行所在文件夹的项目，即使不是由 Agentur 启动的。为多个项目服务的程序（例如编辑器、Docker 或 WSL）归入“其他所有”。</value>
+  </data>
+  <data name="UseOutside" xml:space="preserve">
+    <value>Agentur 之外</value>
+  </data>
+  <data name="UseOwn" xml:space="preserve">
+    <value>Agentur 应用</value>
+  </data>
+  <data name="UseRest" xml:space="preserve">
+    <value>其他所有</value>
+  </data>
+  <data name="UseOthers" xml:space="preserve">
+    <value>其他进程：{0}</value>
+  </data>
+  <data name="UseMinute" xml:space="preserve">
+    <value>最近 60 秒</value>
+  </data>
+  <data name="UseAgo" xml:space="preserve">
+    <value>{0} 秒前：{1}</value>
   </data>
   <data name="UseStop" xml:space="preserve">
     <value>停止 {0} 的智能体</value>
@@ -1407,6 +1437,12 @@
   <data name="TasksNothing" xml:space="preserve">
     <value>没有任务</value>
   </data>
+  <data name="TasksUpdate" xml:space="preserve">
+    <value>让代理更新任务</value>
+  </data>
+  <data name="TasksMessageUpdate" xml:space="preserve">
+    <value>请更新此项目的任务。任务是 backlog 文件夹中采用 Backlog.md 格式的文件；如果没有该文件夹，请创建。请将任务与代码、文档和最近的更改进行对照：标记已完成的，更正不再准确的，并添加尚未完成的事项，如有合适的里程碑，请放在其下。除任务外不要更改任何内容，最后简要总结你所做的更改。</value>
+  </data>
   <data name="OutputCut" xml:space="preserve">
     <value>其余 {0} 过长，未保存</value>
   </data>
@@ -1682,5 +1718,56 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>请查看此项目的文档和笔记，将尚未完成的事项以及所有有日期的事项添加到我的待办列表中。略去已完成的事项，以及项目自身作为任务管理的事项。不要更改其他任何内容。</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>帐户</value>
+  </data>
+  <data name="AccountEmail" xml:space="preserve">
+    <value>电子邮件</value>
+  </data>
+  <data name="AccountOrganization" xml:space="preserve">
+    <value>组织</value>
+  </data>
+  <data name="AccountPlan" xml:space="preserve">
+    <value>套餐</value>
+  </data>
+  <data name="PlanLimits" xml:space="preserve">
+    <value>限额</value>
+  </data>
+  <data name="PlanManage" xml:space="preserve">
+    <value>在 {0} 上管理用量</value>
+  </data>
+  <data name="SpentTitle" xml:space="preserve">
+    <value>哪些内容占用了限额</value>
+  </data>
+  <data name="SpentDay" xml:space="preserve">
+    <value>24 小时</value>
+  </data>
+  <data name="SpentAbout" xml:space="preserve">
+    <value>数据来自 {0}。仅为此电脑的大致数值，各项占比会有重叠。</value>
+  </data>
+  <data name="SpentNothing" xml:space="preserve">
+    <value>没有突出的项目。</value>
+  </data>
+  <data name="SpentFix" xml:space="preserve">
+    <value>开始对话以解决</value>
+  </data>
+  <data name="SpentFixTip" xml:space="preserve">
+    <value>将请求放入消息框。在您发送之前不会发送任何内容。</value>
+  </data>
+  <data name="SpentExtras" xml:space="preserve">
+    <value>技能、子代理、插件和 MCP 服务器</value>
+  </data>
+  <data name="SpentAsking" xml:space="preserve">
+    <value>{0} 正在读取您的对话，可能需要一分钟。</value>
+  </data>
+  <data name="SpentUnknown" xml:space="preserve">
+    <value>{0} 未提供数据。请重新打开此页面以重试。</value>
+  </data>
+  <data name="PlansUse" xml:space="preserve">
+    <value>套餐用量</value>
+  </data>
+  <data name="PlansTitle.Text" xml:space="preserve">
+    <value>套餐用量</value>
   </data>
 </root>

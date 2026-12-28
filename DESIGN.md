@@ -479,7 +479,11 @@ request, in order), `worktree` (folder, project, branch, starting commit), `atta
 - Conversations run in Agentur are stored as they happen.
 - Conversations found elsewhere are listed at once, and their text is indexed in
   the background at low priority, newest first, with a limit of 20 MB of text per
-  conversation. Tool output is not indexed.
+  conversation. Tool output is not indexed. Meanwhile, who is at work is looked at once a second at most, or
+  when Claude Code says so, not between any two files.
+- What the user waits for goes before what other programs do: the host's main thread and the one that reads
+  a conversation's history have higher priority than normal. A Debug build reads a page of history about six times
+  slower than a Release build, so Agentur is used as a Release build.
 - An old conversation gone on with in Agentur is not copied: its earlier part is still read from
   the tool's own file, up to where Agentur took over.
 - Tool output over 256 KB is cut in the store, with a line saying how much is
@@ -548,10 +552,12 @@ taskbar's own symbols. Conversations on the left side have a sign of their state
 - Right-click a conversation: rename, pin, pin to the board, open in terminal, hide.
 - Pointing at a conversation shows a cross in the place of its age. It hides the conversation at once, without a question, since the
   project's page has it and can show it again. An agent at work in it goes on.
-  Right-click a project: new conversation, open folder, open in editor, move up or down, remove from Agentur (the folder stays, and it comes back when it is added). In a git
+  Right-click a project: new conversation, open folder, open in editor, add to or remove from the favorites, move a favorite up or down, remove from Agentur (the folder stays, and it comes back when it is added). In a git
   project also a new conversation in a worktree, and its changes (§11).
-- Drag a project to where it should be; a line shows where it will land. Projects placed like that stay
-  there. New ones come first until they are placed.
+- **Order.** Projects stand by name, as the user's Windows region sorts: å, ä and ö are last in Swedish, and 2 is before 10.
+- **Favorites.** A project dragged to the top is a favorite: it stands above a line, and no longer among the others. The favorites are in the order
+  the user drags them to; a line shows where one will land. Dragged below the line it is no favorite any longer, and stands by its name again. Without
+  any, a row at the top says where to drop while a project is dragged. With the list scrolled down, dropping above the list does the same.
 - **+** at the right of a project starts a conversation in it. **Add project**, at the bottom above
   Settings, asks for a folder and starts one there. An added project stays although it is empty, and has
   the conversations that were already in that folder. Nothing else is listed: a folder that only Claude Code or
@@ -583,8 +589,16 @@ the button then opens the left side over the chat for a moment.
   the left side open as well.
 - What is new fades in over a quarter of a second. "Working…" with a green
   dot is the last line of the conversation for as long as the agent works. That it starts or waits in the queue is said there too.
-- The arrow at the left of the title bar goes back from a page to the one that led to it: from the permission history to
-  Settings, and from Settings to the chats as they were left. In the chats it is grey; it does not go between conversations.
+- Every step has a dot in the margin that says how it went: green when done, red when it failed or was refused, and gray that pulses
+  while the agent is at it. What is said and thought has a gray one. Several steps in one line pulse until the last is done, and say in red how many failed.
+- **What to say next.** After a turn Claude Code may suggest the next message (`promptSuggestions` in `initialize`, then `prompt_suggestion`). It
+  stands in the empty message box, in gray italics. Tab or the right arrow writes it there, to be changed or sent; it is never sent by
+  itself. It goes when something else is written or the agent begins again. Claude Code makes it with a short request to the
+  same model, which counts toward the plan, and makes none after the first message, in plan mode or near the limit.
+- The arrow at the left of the title bar goes back the way the user came, as in a browser: from a conversation to the
+  project page, permission history or conversation it was opened from, and from Settings to the chats as they were left.
+  A project page comes back with the same tab. What has been removed meanwhile is passed over, and the arrow is grey when there is nothing to go back to.
+  It remembers the last 50 steps, until the window is closed.
 - There is nothing above the conversation: its name is on the left. Only with some pinned to the board has each a thin line
   with its name, and those pinned a button that takes them off.
 - While an answer is written, the page glides after it instead of jumping a line at a time,
@@ -860,13 +874,14 @@ one comes. A click goes back to it.
 and written (output). For all projects it is the first line on the left, above Todo, and opens from Settings too; for one it opens from the menu of a project or a conversation. Each
 project and conversation in it is a link to its own page, and the path at the top leads back.
 
-- **A press on a project** on the left opens its page, with four tabs at the top. **Tasks** comes first: what remains to be done in
-  that project, by feature (see *Tasks* in §8). **Token use** is the second: a line graph of the tokens it used, read and written together,
+- **A press on a project** on the left opens its page, with tabs at the top. **Tasks** comes first: what remains to be done in
+  that project, by feature (see *Tasks* in §8). **Todo** has what the Todo page has of this project. **Token use** has a line graph of the tokens it used, read and written together,
   added up from the start of the period, with a line for each model and effort level (the ones used least share one, "Other", when there are more than eight) and
-  a scale in k and M; then its limits (below), which apply as soon as they are changed, then the tables. *Token use* in
-  the project's menu opens this tab. **History** is the third: what is done. **Conversations** is the
-  fourth: all of them in the project, the latest first, and those that are hidden under a heading of their own. Each line has two small buttons,
-  hide (or show again) and delete, and a click on it opens the conversation, which then is on the left again. The next press on the project, on any tab, hides its conversations, or shows them again. There is no arrow for that.
+  a scale in k and M, then the tables. *Token use* in
+  the project's menu opens this tab. **History** has what is done. **Conversations** has
+  all of them in the project, the latest first, and those that are hidden under a heading of their own. Each line has two small buttons,
+  hide (or show again) and delete, and a click on it opens the conversation, which then is on the left again. **Settings** has the project's limits (below),
+  which apply as soon as they are changed. The next press on the project, on any tab, hides its conversations, or shows them again. There is no arrow for that.
 
 - 7 days, 30 days or all time. For all projects and for a conversation, two charts show output and input, added up day by day, or month by month after three months. They are two, since
   input is a hundred times larger. A table has a row for each model and effort level, another one each project or conversation.
@@ -917,7 +932,14 @@ Claude Code lists it (`model_scoped`), under the name it gives. It is red when a
 - With an API key there is no plan, and no ring.
 - Copilot does not tell of its plan over ACP. It is asked through its other protocol (`--headless`, `account.getQuota`), and its ring is
   for the month, "Copilot 1mo": premium requests, or chat for a plan without them.
-- Each agent with a plan has its own ring. They are a group of their own to the left of the PC's rings, behind a thin line, and
+- The tip of each ring has its own limits and nothing more. The rings are one button, as the PC's are. It opens a page with all the plans, side by side where there is room: whose account and plan it is, a link to the page where it is managed, and what the limits went to in
+  the last 24 hours or 7 days - habits, each with what to do about it, and skills, sub-agents, plugins and MCP servers with their shares.
+  **Start a conversation to fix it** puts Claude Code's own request about them in the message box, in the project on show. It is not sent by itself.
+- That too is told by Claude Code (`account` when it starts, `behaviors` in `get_usage`), in its own words, which are English, so that a new
+  kind of advice needs nothing of Agentur. It reads the user's conversations for it, which can take a minute, so it is only asked when the
+  page is opened, and at most every five minutes. It is personal: Agentur keeps it in memory only, and never writes it to a file or the log.
+- Copilot does not tell of these. Its part of the page has the limits and the link.
+- Each agent with a plan has a ring. They are a group of their own to the left of the PC's rings, behind a thin line, and
   stay longer than those when the window gets narrow.
 
 **Cache expiry.** Claude Code keeps a long conversation in a prompt cache on Anthropic's servers
@@ -997,7 +1019,7 @@ had it taken away, since each project has its own.
   title. Its line has the name, how many tasks are left, and a green dot when one of them is at work. It is faint when none
   of them can be started yet; pointing at it says which features it waits for. They are in the order of their numbers, the faint ones after the others, and
   tasks without one are under **Other** at the end. A feature with nothing left is not shown.
-- **Starting.** Each task and each feature has a small start button at the end of its line, and none anywhere else. For a task it opens an empty
+- **Starting.** Each task and each feature has a small start button at the end of its line. For a task it opens an empty
   chat in the project with "Work on FAM-5: Check the dashboard on a real Kindle" in the message box. For a feature the message lists what is left
   in order and asks for one task after the other: begun, done, checked and marked as done before the next. What waits for something else, or for the user, is
   passed over, and a summary comes at the end. The user changes it and sends it.
@@ -1014,9 +1036,11 @@ had it taken away, since each project has its own.
   than one status between the first and the last, the line says which.
 - **A click** opens the task under its line: the description, the criteria and the names of the tasks it waits for. A click on its number
   opens the file in the user's editor.
-- **Agentur never writes the files.** To add, change or finish a task, the user asks the agent.
+- **Agentur never writes the files.** To add, change or finish a task, the user asks the agent. **Have an agent update the tasks**, above
+  the list, opens a new chat in the project with a message that asks for it: compare the tasks with the code, the documents and the latest changes, mark
+  what is done, correct what is wrong, and add what is left. The user sends it.
 - **Setting it up** is asked of an agent too. Agentur does not install or run Backlog.md, and needs only
-  the files. Without them the tab says that there are no tasks, and nothing suggests that there should be.
+  the files. Without them the tab says that there are no tasks, and the same button has an agent make them.
 
 How it is read:
 
@@ -1066,22 +1090,44 @@ The agents keep the list; the user reads it, and starts from it.
 - **Several at once.** Every process that writes holds `todo.json.lock` meanwhile, and puts a new file in place of the old. One that cannot be read is never written over. What is done goes after 90 days.
 - The texts are an agent's, so they are untrusted (§13): shown by the rules of the chat, never sent by themselves, and other agents are told that they are not orders.
 
-**Resource use.** Shows how much of the PC each project takes. Every agent runs in a job object of its own
-together with all it starts (§3), so the host can measure a conversation, and a project is the sum of
-its conversations.
+**Resource use.** Shows how much of the PC each project takes, and how that was during the last 60 seconds. Every agent runs in a job object of its own
+together with all it starts (§3), so the host can measure a conversation. A project is the sum of
+its conversations and of what runs for it outside Agentur.
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ Resource use                   CPU     Memory      GPU   │
-│ ▾ Kabelpost                    34 %    2.1 GB      0 %   │
-│   ▾ Fix the tray badge         33 %    1.8 GB      0 % ■ │
+│ Resource use                                             │
+│ ┌ CPU       43 % ┐ ┌ Memory    82 % ┐ ┌ GPU       11 % ┐ │
+│ │ ▂▃▅▃▂▄▆▅▃▄▅▃▂▃ │ │ ▆▆▆▆▆▆▆▆▆▆▆▆▆▆ │ │ ▁▁▂▁▁▃▂▁▁▁▂▁▁▁ │ │
+│ │ ▁▂▃▂▁▂▄▃▁▂▃▁▁▁ │ │ ▃▃▃▃▃▃▃▂▂▂▂▂▂▂ │ │ ▁▁▁▁▁▂▁▁▁▁▁▁▁▁ │ │
+│ └────────────────┘ └────────────────┘ └────────────────┘ │
+│ ┌ Disk      92 %   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━──┐ │
+│ └──────────────────────────────────────────────────────┘ │
+│                                CPU     Memory      GPU   │
+│ ▾ Kabelpost                 ▂▅ 34 %  ▃▃ 2.1 GB  ▁▁ 0 %   │
+│   ▾ Fix the tray badge      ▂▅ 33 %  ▃▃ 1.8 GB  ▁▁ 0 % ■ │
 │       Linker ×12               30 %    1.4 GB      0 %   │
 │       Claude Code               3 %    0.4 GB      0 %   │
-│   ▸ Calendar colours            1 %    0.3 GB      0 % ■ │
-│ ▸ Shapeword                     0 %    0.3 GB      0 %   │
-│   Agentur                       1 %    0.2 GB      1 %   │
+│   ▸ Outside Agentur         ▁▁  1 %  ▁▁ 0.3 GB  ▁▁ 0 %   │
+│ ▸ Shapeword                 ▁▁  0 %  ▁▁ 0.3 GB  ▁▁ 0 %   │
+│   Agentur, the app          ▁▁  1 %  ▁▁ 0.2 GB  ▁▁ 1 %   │
+│ ▸ Everything else               8 %     12 GB      9 %   │
 └──────────────────────────────────────────────────────────┘
 ```
+
+- **The last 60 seconds.** The cards have the whole PC in gray, from 0 to 100 %, and over it a line for each project. Pointing at one says what it was that
+  many seconds ago, and for each project by name, the highest first. Disk has a bar, since how
+  full it is does not change in a minute. In a narrow window the four cards stand two and two.
+- **Colours.** A project has the same colour in the graphs, in its row and in what is under it, for as long as the window is open. There are eight, the ones of the
+  token graph; projects beyond that, and Agentur itself, are gray. Not all of the eight can be told apart by everyone, hence the names when pointing.
+- **The rows.** The small lines in a column have the same scale, so that projects can be compared, and the row's tip has the lowest
+  and the highest. When nothing was measured for ten seconds there is a gap and no line. It is kept in memory for a minute, and nowhere else.
+- **Outside Agentur.** A program that Agentur did not start counts for the project in whose folder it works, or else where its file is, or else for that of
+  the program that started it. Of a project are its folder, one beside it with the same name and more after a hyphen ("Shapeword-comparison"), and one
+  with its name where programs keep their data (`AppData\Local`, `AppData\Roaming`). The innermost counts. So Claude in VS Code, a server or a
+  script are there, without **Stop** or limits. Only those that Agentur has on the left side count. Short programs outside that begin and end
+  between two readings are under **Everything else**, as ended processes.
+- **Everything else** is what is left of the PC, and opens to what takes the most of it. It has no lines: beside it the projects' would all be flat.
 
 - **Where.** Hovering over a project or conversation adds a line to its tooltip: "CPU 34 % · Memory 2.1 GB ·
   GPU 0 %". The page opens from **Resource use** in their right-click menus and in Settings, or by a click on the label below.
@@ -1099,25 +1145,25 @@ its conversations.
 
 - **The whole PC** has rings at the right of the title bar with the percentage in them: CPU, its temperature, memory, disk and GPU. They are orange, and red from
   90 %. The tip has the figures, and a click opens the page. GPU is the busiest engine, as in Task
-  Manager. Disk is how full the drive with Windows is, and the tip says how many GB of it and of the PC's other drives are free. The window measures them itself, every three seconds and only while it can be seen. As the window gets narrower the search box shrinks
+  Manager. Disk is how full the drive with Windows is, and the tip says how many GB of it and of the PC's other drives are free. The window measures them itself, every two seconds and only while it can be seen. As the window gets narrower the search box shrinks
   first (480 to 240 px), then the rings lose their names, which the tip has, and only then are they not there.
 - **The CPU's temperature** is there when the user has turned it on in Settings; at first it is off. It is that of the hottest core, in percent of the highest the processor may have (100 °C for many). The tip has
   degrees, and those of each core. Windows does not tell this to programs without a driver, and Agentur installs none: it reads what the program
   [Core Temp](https://www.alcpu.com/CoreTemp/) shares while it runs. Without it the ring is not there, and the tip says why. Settings only
   names the program: the Store's rules (10.2.3, 10.2.4) let an app neither offer to install somebody
   else's program nor, generally, bring a driver, and a driver is what it takes.
-- **It must cost next to nothing itself.** With the page or a tooltip open, the host measures every two
-  seconds; otherwise only CPU and memory every 30 seconds, for the label, and nothing when no agent runs. GPU
-  is read only for the page and tooltips.
+- **It must cost next to nothing itself.** While the window can be seen, the host measures every two
+  seconds, so that the last minute is there when the page opens; otherwise only CPU and memory of the agents every 30 seconds, for the label, and nothing when no agent runs.
+  All programs are read in one call to Windows (`NtQuerySystemInformation`, some 6 ms for 600), and where each works at most every 30 seconds.
 - Processes of the same program share a line with their number. They are shown by the program's description,
-  never with its command line, which can hold secrets. Nothing measured is stored or sent anywhere.
-- **Not counted**, and the page says so: programs that were already running and only do work for the agent, such
-  as Docker, WSL or a compile server started elsewhere, and conversations open in a terminal or another editor.
+  never with its command line, which can hold secrets and is not read. Nothing measured is stored or sent anywhere.
+- **Not counted for a project**, and the page says so: programs that serve several, such
+  as an editor, Docker, WSL or a compile server started elsewhere. They are under **Everything else**.
   A server that one conversation starts and others use counts for the one that started it.
 - Agentur's own processes, with the chat pages, have a row of their own and no **Stop**.
 - The model runs on its maker's servers, so GPU use is that of the project's own programs.
 
-**Limits.** Keep agents from slowing down the PC. They are set for each project, on its page (§8, Token use) and under **Limits…** in its right-click menu. An empty box is no limit.
+**Limits.** Keep agents from slowing down the PC. They are set for each project, on its page under **Settings** and under **Limits…** in its right-click menu. An empty box is no limit.
 
 | | From the start |
 | --- | --- |
@@ -1141,10 +1187,10 @@ its conversations.
   notification names the project using the most, with **Open** to the resource use page and its **Stop**. It is not
   repeated until memory has been below 80 %. Agentur never stops anything by itself.
 - Changes apply at once to agents already running.
-- The page shows a CPU limit beside the figure, "28 % of 30 %". A memory limit is counted in another way than the
+- The page shows a CPU limit beside the figure, "28 % of 30 %", when nothing runs outside Agentur, which has no limit. A memory limit is counted in another way than the
   page's memory, so it is only shown where it is set.
 - There are no limits for a single conversation, which has **Stop**, and none for the GPU, since Windows has none to offer.
-- What is not counted above is not limited either. Agentur's own processes have no limits.
+- What Agentur did not start is not limited. Agentur's own processes have no limits.
 - If Windows refuses a limit, the project's page says so. It is never shown as if it were.
 
 **Settings** is one page with few controls. The groups are Agents (one row each: version and how it is paid for, and a button

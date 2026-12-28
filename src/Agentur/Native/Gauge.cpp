@@ -4,7 +4,8 @@
 #include <Pdh.h>
 #include <PdhMsg.h>
 #include <Psapi.h>
-#include <TlHelp32.h>
+#include <winternl.h>
+#pragma comment(lib, "ntdll.lib")
 #pragma comment(lib, "pdh.lib")
 #pragma comment(lib, "version.lib")
 
@@ -15,6 +16,41 @@ namespace Agentur::Native
     namespace
     {
         long long Number(FILETIME const& time) { return (static_cast<long long>(time.dwHighDateTime) << 32) | time.dwLowDateTime; }
+
+        /// One entry of the list of all processes. winternl.h has most of it
+        /// as reserved.
+        struct Entry
+        {
+            ULONG Next, Threads;
+            LARGE_INTEGER PrivateMemory;
+            ULONG Faults, MostThreads;
+            ULONGLONG Cycles;
+            LARGE_INTEGER Began, User, Kernel;
+            UNICODE_STRING File;
+            LONG Priority;
+            HANDLE Id, Parent;
+        };
+        static_assert(offsetof(Entry, File) == offsetof(SYSTEM_PROCESS_INFORMATION, ImageName) && offsetof(Entry, Id) == offsetof(SYSTEM_PROCESS_INFORMATION, UniqueProcessId));
+
+        /// How long a program is taken to work in the same folder.
+        constexpr double Settled = 30;
+
+        /// The folder that a program works in; empty when Windows does not say.
+        std::wstring FolderOf(HANDLE process)
+        {
+            PROCESS_BASIC_INFORMATION about{};
+            if (NtQueryInformationProcess(process, ProcessBasicInformation, &about, sizeof(about), nullptr) < 0 || !about.PebBaseAddress) return {};
+            auto read = [&](void const* from, void* to, size_t size) { SIZE_T done = 0; return ReadProcessMemory(process, from, to, size, &done) && done == size; };
+            // The same in every 64-bit Windows: the folder is where the
+            // parameters say their "CurrentDirectory" is.
+            constexpr size_t CurrentDirectory = 0x38;
+            BYTE const* parameters = nullptr;
+            UNICODE_STRING folder{};
+            if (!read(reinterpret_cast<BYTE const*>(about.PebBaseAddress) + offsetof(PEB, ProcessParameters), &parameters, sizeof(parameters)) || !parameters) return {};
+            if (!read(parameters + CurrentDirectory, &folder, sizeof(folder)) || !folder.Length || !folder.Buffer) return {};
+            std::wstring text(folder.Length / sizeof(wchar_t), L'\0');
+            return read(folder.Buffer, text.data(), text.size() * sizeof(wchar_t)) ? text : std::wstring();
+        }
 
         /// As the program calls itself: "Claude Code" for claude.exe.
         std::wstring Description(std::wstring const& path)
@@ -93,39 +129,73 @@ namespace Agentur::Native
         return process;
     }
 
-    std::vector<DWORD> Gauge::Own(Job const& agents)
+    std::vector<Gauge::Listed> Gauge::All()
     {
-        std::multimap<DWORD, DWORD> children;
-        auto all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if (all == INVALID_HANDLE_VALUE) return { GetCurrentProcessId() };
-        PROCESSENTRY32W entry{ sizeof(entry) };
-        for (auto more = Process32FirstW(all, &entry); more; more = Process32NextW(all, &entry)) children.emplace(entry.th32ParentProcessID, entry.th32ProcessID);
-        CloseHandle(all);
-
-        // 0 for an agent's.
-        auto began = [&](DWORD id)
+        std::vector<BYTE> memory(1 << 20);
+        ULONG needed = 0;
+        NTSTATUS status = 0;
+        // It may have grown by the next time.
+        for (int tries = 0; tries < 5 && (status = NtQuerySystemInformation(SystemProcessInformation, memory.data(), static_cast<ULONG>(memory.size()), &needed)) < 0; ++tries)
+            memory.resize((std::max)(memory.size(), static_cast<size_t>(needed)) + (1 << 18));
+        std::vector<Listed> all;
+        if (status < 0) return all;
+        for (auto at = memory.data();;)
         {
-            FILETIME begun{}, none{};
-            if (auto handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id))
+            auto const& entry = *reinterpret_cast<Entry const*>(at);
+            // Not the one that stands for idle time.
+            if (entry.Id)
             {
-                if (!agents.Has(handle)) GetProcessTimes(handle, &begun, &none, &none, &none);
-                CloseHandle(handle);
+                Listed one;
+                one.Is.Id = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(entry.Id));
+                one.Is.Began = entry.Began.QuadPart;
+                one.Is.Seconds = static_cast<double>(entry.User.QuadPart + entry.Kernel.QuadPart) / 1e7;
+                one.Is.Memory = static_cast<double>(entry.PrivateMemory.QuadPart);
+                one.Is.Reserved = static_cast<double>(reinterpret_cast<SYSTEM_PROCESS_INFORMATION const*>(at)->PrivatePageCount);
+                one.Parent = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(entry.Parent));
+                if (entry.File.Buffer) one.File.assign(entry.File.Buffer, entry.File.Length / sizeof(wchar_t));
+                all.push_back(std::move(one));
             }
-            return Number(begun);
-        };
-        std::vector<DWORD> own{ GetCurrentProcessId() };
-        for (size_t at = 0; at < own.size() && own.size() < 200; ++at)
+            if (!entry.Next) return all;
+            at += entry.Next;
+        }
+    }
+
+    std::set<DWORD> Gauge::Own(std::vector<Listed> const& all, std::set<DWORD> const& agents)
+    {
+        std::multimap<DWORD, Listed const*> children;
+        std::vector<std::pair<DWORD, long long>> found;
+        for (auto const& each : all)
         {
-            auto parent = own[at];
-            auto since = began(parent);
+            children.emplace(each.Parent, &each);
+            if (each.Is.Id == GetCurrentProcessId()) found.emplace_back(each.Is.Id, each.Is.Began);
+        }
+        std::set<DWORD> own{ GetCurrentProcessId() };
+        for (size_t at = 0; at < found.size(); ++at)
+        {
+            auto [parent, since] = found[at];
             for (auto [child, end] = children.equal_range(parent); child != end; ++child)
             {
-                auto id = child->second;
+                auto const& is = child->second->Is;
                 // Older than its parent: that of another with the same number.
-                if (id && id != parent && since && began(id) >= since) own.push_back(id);
+                if (is.Began >= since && !agents.contains(is.Id) && own.insert(is.Id).second) found.emplace_back(is.Id, is.Began);
             }
         }
         return own;
+    }
+
+    Gauge::Place const& Gauge::PlaceOf(Listed const& program, double now)
+    {
+        auto& place = m_places[program.Is.Id];
+        if (place.Began == program.Is.Began && now - place.At < Settled) return place;
+        // Its file stays the same.
+        if (place.Began != program.Is.Began) place = { program.Is.Began, now, ProgramOf(program.Is.Id), {} };
+        place.At = now;
+        if (auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, program.Is.Id))
+        {
+            place.Folder = FolderOf(process);
+            CloseHandle(process);
+        }
+        return place;
     }
 
     bool Gauge::ReadGpu(std::map<DWORD, std::map<std::wstring, double>>& engines)
@@ -157,7 +227,7 @@ namespace Agentur::Native
         return count > 0;
     }
 
-    Reading Gauge::Read(std::vector<Agent> const& agents, Job const& within, bool all)
+    Reading Gauge::Read(std::vector<Agent> const& agents, Job const& within, bool all, Folders const& folders)
     {
         Reading reading;
         reading.Processors = static_cast<int>((std::max)(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS), 1ul));
@@ -179,29 +249,64 @@ namespace Agentur::Native
         QueryPerformanceFrequency(&second);
         reading.At = static_cast<double>(now.QuadPart) / static_cast<double>(second.QuadPart);
 
-        auto add = [&](Group& group, std::vector<DWORD> const& ids)
+        auto listed = all ? All() : std::vector<Listed>();
+        FILETIME idle{}, kernel{}, user{};
+        // The kernel's has the idle time in it.
+        if (all && GetSystemTimes(&idle, &kernel, &user)) reading.Busy = static_cast<double>(Number(kernel) + Number(user) - Number(idle)) / 1e7;
+
+        auto add = [&](Group& group, Process process)
         {
-            for (auto id : ids)
-                if (auto process = ReadProcess(id))
-                {
-                    if (auto found = engines.find(id); found != engines.end()) process->Engines = found->second;
-                    group.Processes.push_back(std::move(*process));
-                }
+            if (auto found = engines.find(process.Id); found != engines.end()) process.Engines = found->second;
+            group.Processes.push_back(std::move(process));
         };
+        // After the list, so that one that has just started is not taken for
+        // something else.
+        std::set<DWORD> taken;
+        if (all)
+            for (auto id : within.Processes()) taken.insert(id);
         for (auto const& agent : agents)
         {
             Group group{ agent.Conversation, agent.Project, agent.Run };
-            add(group, agent.In->Processes());
+            for (auto id : agent.In->Processes())
+            {
+                taken.insert(id);
+                if (auto process = ReadProcess(id)) add(group, std::move(*process));
+            }
             // After its processes, so that these never have used more.
             group.Seconds = agent.In->Seconds();
             reading.Groups.push_back(std::move(group));
         }
-        if (all)
+        if (!all) return reading;
+
+        auto owned = Own(listed, taken);
+        Group own, rest;
+        rest.Rest = true;
+        std::erase_if(listed, [&](auto const& each) { return taken.contains(each.Is.Id); });
+        std::vector<Runs> runs;
+        for (auto& each : listed)
         {
-            Group own;
-            add(own, Own(within));
-            reading.Groups.push_back(std::move(own));
+            auto const& place = PlaceOf(each, reading.At);
+            each.Is.Program = place.Path.empty() ? each.File.substr(0, each.File.rfind(L'.')) : NameOf(place.Path);
+            runs.push_back({ each.Is.Id, each.Parent, each.Is.Began, place.Folder, place.Path });
         }
+        auto owners = Owners(runs, folders);
+        std::map<long long, Group> outside;
+        for (size_t i = 0; i < listed.size(); ++i)
+        {
+            auto& each = listed[i];
+            if (owned.contains(each.Is.Id)) add(own, std::move(each.Is));
+            else if (!owners[i]) add(rest, std::move(each.Is));
+            else
+            {
+                auto& group = outside[owners[i]];
+                group.Project = owners[i];
+                add(group, std::move(each.Is));
+            }
+        }
+        std::erase_if(m_places, [&](auto const& each) { return each.second.At < reading.At - 2 * Settled; });
+        reading.Groups.push_back(std::move(own));
+        for (auto& [project, group] : outside) reading.Groups.push_back(std::move(group));
+        reading.Groups.push_back(std::move(rest));
         return reading;
     }
 }

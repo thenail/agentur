@@ -84,6 +84,9 @@
   <data name="ModelAndEffort" xml:space="preserve">
     <value>Model ve çaba: {0}</value>
   </data>
+  <data name="SuggestedTip" xml:space="preserve">
+    <value>Öneri: {0}. Kullanmak için Sekme tuşuna bas.</value>
+  </data>
   <data name="SendTip" xml:space="preserve">
     <value>Gönder (Enter)</value>
   </data>
@@ -660,6 +663,15 @@
   <data name="MenuDown" xml:space="preserve">
     <value>Aşağı taşı</value>
   </data>
+  <data name="MenuFavorite" xml:space="preserve">
+    <value>Sık kullanılanlara ekle</value>
+  </data>
+  <data name="MenuNoFavorite" xml:space="preserve">
+    <value>Sık kullanılanlardan kaldır</value>
+  </data>
+  <data name="FavoritesHere" xml:space="preserve">
+    <value>Sık kullanılanlar için buraya bırakın</value>
+  </data>
   <data name="RenameTitle" xml:space="preserve">
     <value>Konuşmayı yeniden adlandır</value>
   </data>
@@ -895,10 +907,28 @@
     <value>Sona eren işlemler</value>
   </data>
   <data name="UseNothing.Text" xml:space="preserve">
-    <value>Çalışan aracı yok.</value>
+    <value>Projelerinizin klasörlerinde çalışan bir şey yok.</value>
   </data>
   <data name="UseNote.Text" xml:space="preserve">
-    <value>Sayılmayanlar: Docker veya WSL gibi zaten çalışan ve yalnızca bir aracı için iş yapan programlar ile bir terminalde veya düzenleyicide açık olan konuşmalar.</value>
+    <value>Bir program, Agentur başlatmamış olsa bile klasöründe çalıştığı projeye sayılır. Düzenleyici, Docker veya WSL gibi birden çok projeye hizmet edenler Diğer her şey altındadır.</value>
+  </data>
+  <data name="UseOutside" xml:space="preserve">
+    <value>Agentur dışında</value>
+  </data>
+  <data name="UseOwn" xml:space="preserve">
+    <value>Agentur uygulaması</value>
+  </data>
+  <data name="UseRest" xml:space="preserve">
+    <value>Diğer her şey</value>
+  </data>
+  <data name="UseOthers" xml:space="preserve">
+    <value>Diğer işlemler: {0}</value>
+  </data>
+  <data name="UseMinute" xml:space="preserve">
+    <value>Son 60 saniye</value>
+  </data>
+  <data name="UseAgo" xml:space="preserve">
+    <value>{0} sn önce: {1}</value>
   </data>
   <data name="UseStop" xml:space="preserve">
     <value>Aracıyı durdur: {0}</value>
@@ -1407,6 +1437,12 @@
   <data name="TasksNothing" xml:space="preserve">
     <value>Görev yok</value>
   </data>
+  <data name="TasksUpdate" xml:space="preserve">
+    <value>Görevleri bir ajana güncellet</value>
+  </data>
+  <data name="TasksMessageUpdate" xml:space="preserve">
+    <value>Bu projenin görevlerini güncelle. Görevler backlog klasöründe, Backlog.md biçiminde dosyalardır; klasör yoksa oluştur. Bunları kodla, belgelerle ve son değişikliklerle karşılaştır: biteni işaretle, artık doğru olmayanı düzelt ve yapılması gerekenleri, uygun bir kilometre taşı varsa onun altına ekle. Görevler dışında hiçbir şeyi değiştirme ve sonunda neyi değiştirdiğini kısaca özetle.</value>
+  </data>
   <data name="OutputCut" xml:space="preserve">
     <value>{0} daha vardı, saklanamayacak kadar uzun</value>
   </data>
@@ -1682,5 +1718,56 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Bu projenin belgelerini ve notlarını gözden geçir; yapılması gerekenleri ve tarihi olan her şeyi yapılacaklar listeme ekle. Zaten yapılmış olanları ve projenin kendi görevleri olarak tuttuklarını dışarıda bırak. Başka hiçbir şeyi değiştirme.</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>Hesap</value>
+  </data>
+  <data name="AccountEmail" xml:space="preserve">
+    <value>E-posta</value>
+  </data>
+  <data name="AccountOrganization" xml:space="preserve">
+    <value>Kuruluş</value>
+  </data>
+  <data name="AccountPlan" xml:space="preserve">
+    <value>Plan</value>
+  </data>
+  <data name="PlanLimits" xml:space="preserve">
+    <value>Sınırlar</value>
+  </data>
+  <data name="PlanManage" xml:space="preserve">
+    <value>Kullanımı {0} üzerinde yönet</value>
+  </data>
+  <data name="SpentTitle" xml:space="preserve">
+    <value>Sınırlarınızı ne kullanıyor</value>
+  </data>
+  <data name="SpentDay" xml:space="preserve">
+    <value>24 saat</value>
+  </data>
+  <data name="SpentAbout" xml:space="preserve">
+    <value>{0} verilerine göre. Yaklaşıktır, yalnızca bu bilgisayar içindir ve paylar çakışır.</value>
+  </data>
+  <data name="SpentNothing" xml:space="preserve">
+    <value>Öne çıkan bir şey yok.</value>
+  </data>
+  <data name="SpentFix" xml:space="preserve">
+    <value>Düzeltmek için bir konuşma başlat</value>
+  </data>
+  <data name="SpentFixTip" xml:space="preserve">
+    <value>İsteği ileti kutusuna koyar. Siz gönderene kadar hiçbir şey gönderilmez.</value>
+  </data>
+  <data name="SpentExtras" xml:space="preserve">
+    <value>Beceriler, alt ajanlar, eklentiler ve MCP sunucuları</value>
+  </data>
+  <data name="SpentAsking" xml:space="preserve">
+    <value>{0} konuşmalarınızı okuyor. Bu bir dakika sürebilir.</value>
+  </data>
+  <data name="SpentUnknown" xml:space="preserve">
+    <value>{0} bilgi vermedi. Yeniden denemek için bu sayfayı tekrar açın.</value>
+  </data>
+  <data name="PlansUse" xml:space="preserve">
+    <value>Plan kullanımı</value>
+  </data>
+  <data name="PlansTitle.Text" xml:space="preserve">
+    <value>Plan kullanımı</value>
   </data>
 </root>
