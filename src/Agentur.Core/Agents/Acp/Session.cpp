@@ -717,13 +717,10 @@ namespace Agentur::Core::Agents::Acp
         }
         else if (type == L"plan")
         {
-            Item item;
-            item.Id = L"todo";
-            item.Kind = Kind::Todo;
-            item.Input = Value::MakeArray();
+            auto list = Value::MakeArray();
             if (auto entries = update.Find(L"entries"))
-                for (auto const& entry : entries->Items()) item.Input.Append(entry);
-            Add(std::move(item));
+                for (auto const& entry : entries->Items()) list.Append(entry);
+            KeepTodo(std::move(list), {});
         }
         else if (type == L"config_option_update") TakeOptions(update);
         else if (type == L"session_info_update")

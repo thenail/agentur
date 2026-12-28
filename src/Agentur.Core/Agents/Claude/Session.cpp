@@ -888,7 +888,7 @@ namespace Agentur::Core::Agents::Claude
     {
         auto name = TextOf(block, L"name");
         auto input = block.Find(L"input");
-        if (name == L"TodoWrite" || name == L"TaskUpdate") UpdateTodo(name, input ? *input : Value{}, {});
+        if (name == L"TodoWrite" || name == L"TaskUpdate") UpdateTodo(name, TextOf(block, L"id"), input ? *input : Value{}, {});
         Item item;
         item.Id = TextOf(block, L"id");
         if (auto existing = Find(item.Id)) item = *existing;
@@ -978,13 +978,14 @@ namespace Agentur::Core::Agents::Claude
         if (item->Name == L"TaskCreate" && result && state == State::Done)
         {
             auto input = item->Input;
-            UpdateTodo(L"TaskCreate", input, *result);
+            auto call = item->Id;
+            UpdateTodo(L"TaskCreate", call, input, *result);
         }
     }
 
-    void Session::UpdateTodo(std::wstring const& tool, Value const& input, Value const& output)
+    void Session::UpdateTodo(std::wstring const& tool, std::wstring const& call, Value const& input, Value const& output)
     {
-        auto existing = Find(L"todo");
+        auto existing = Find(Chat::TodoNow);
         auto list = existing ? existing->Input : Value::MakeArray();
 
         if (tool == L"TodoWrite")
@@ -1006,10 +1007,12 @@ namespace Agentur::Core::Agents::Claude
         else
         {
             auto changed = Value::MakeArray();
+            bool known = false;
             for (auto task : list.Items())
             {
                 if (TextOf(task, L"id") == TextOf(input, L"taskId"))
                 {
+                    known = true;
                     auto status = TextOf(input, L"status");
                     if (status == L"deleted") continue;
                     if (!status.empty()) task.Set(L"status", status);
@@ -1018,14 +1021,11 @@ namespace Agentur::Core::Agents::Claude
                 }
                 changed.Append(task);
             }
+            // Made earlier in the file than what has been read of it.
+            if (!known) return;
             list = changed;
         }
-
-        Item item;
-        item.Id = L"todo";
-        item.Kind = Kind::Todo;
-        item.Input = std::move(list);
-        Add(std::move(item));
+        KeepTodo(std::move(list), call);
     }
 
     void Session::OnSystem(Value const& message)

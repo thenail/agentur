@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Ui/MainModel.h"
 #include "Agents/Agent.h"
+#include "Central.h"
 #include "Times.h"
 #include <algorithm>
 #include <limits>
@@ -74,12 +75,26 @@ namespace Agentur::Core::Ui
         }
     }
 
+    static wchar_t const* WordFor(Sign sign)
+    {
+        switch (sign)
+        {
+        case Sign::Waiting: return L"StateWaiting";
+        case Sign::Working: return L"StateWorking";
+        case Sign::Queued: return L"StateQueued";
+        case Sign::Failed: return L"StateFailed";
+        case Sign::Unread: return L"SpokenUnread";
+        case Sign::Background: return L"StateBackground";
+        default: return nullptr;
+        }
+    }
+
     std::vector<MainModel::Sorted> MainModel::Sort(double now) const
     {
         std::vector<Sorted> all;
         for (auto const& project : m_projects)
         {
-            if (project.Hidden) continue;
+            if (project.Hidden || Central::Is(project.Folder)) continue;
             Sorted sorted{ &project };
             if (m_conversations)
                 for (auto const& each : *m_conversations)
@@ -156,6 +171,65 @@ namespace Agentur::Core::Ui
             line.Id = L"favorites";
             rows.push_back(line);
         };
+        // What is unread or needs the user, wherever it is: first those that
+        // wait, and then the latest.
+        std::vector<std::pair<Value const*, std::wstring>> unread;
+        if (m_conversations)
+            for (auto const& each : *m_conversations)
+            {
+                if (IsSet(each, L"hidden") || TextOf(each, L"title").empty()) continue;
+                auto sign = SignOf(each);
+                bool isNew = IsSet(each, L"unread") && sign != Sign::Working && sign != Sign::Queued;
+                if (sign != Sign::Waiting && !isNew && (m_held.empty() || TextOf(each, L"id") != m_held)) continue;
+                auto project = std::find_if(m_projects.begin(), m_projects.end(), [&](auto const& p) { return p.Id == static_cast<long long>(Number(each, L"project")); });
+                if (project == m_projects.end() || project->Hidden) continue;
+                auto name = Central::NameOf(project->Folder, say);
+                unread.emplace_back(&each, name.empty() ? project->Folder : name);
+            }
+        if (!unread.empty())
+        {
+            std::stable_sort(unread.begin(), unread.end(), [](auto const& a, auto const& b)
+            {
+                bool x = StateOf(*a.first) == Showing::Waiting, y = StateOf(*b.first) == Showing::Waiting;
+                return x != y ? x : Number(*a.first, L"used") > Number(*b.first, L"used");
+            });
+            Row heading;
+            heading.Is = Row::Kind::Heading;
+            heading.Id = L"unread";
+            heading.Title = heading.Spoken = say(L"Unread", {});
+            heading.Unread = true;
+            rows.push_back(heading);
+            auto more = m_more.find(0);
+            int most = First + (more == m_more.end() ? 0 : more->second), shown = 0, left = 0;
+            for (auto const& [each, name] : unread)
+            {
+                if (shown >= most && StateOf(*each) != Showing::Waiting && TextOf(*each, L"id") != m_held)
+                {
+                    ++left;
+                    continue;
+                }
+                auto row = make(*each, 0, false);
+                row.Unread = true;
+                row.From = name;
+                row.Spoken += L", " + name;
+                rows.push_back(row);
+                ++shown;
+            }
+            if (left)
+            {
+                Row rest;
+                rest.Is = Row::Kind::More;
+                rest.Id = L"unread";
+                rest.Unread = true;
+                rest.Title = rest.Spoken = say(L"MoreConversations", { std::to_wstring(left) });
+                rows.push_back(rest);
+            }
+            Row line;
+            line.Is = Row::Kind::Line;
+            line.Id = L"unread";
+            line.Unread = true;
+            rows.push_back(line);
+        }
         if (m_dragging && (sorted.empty() || sorted.front().Project->Position <= 0))
         {
             Row place;
@@ -208,12 +282,7 @@ namespace Agentur::Core::Ui
                 {
                     for (auto each : project.Conversations) row.Shows = (std::min)(row.Shows, SignOf(*each));
                     // How many need the user is said below.
-                    if (auto word = row.Shows == Sign::Working      ? L"StateWorking"
-                                    : row.Shows == Sign::Queued     ? L"StateQueued"
-                                    : row.Shows == Sign::Failed     ? L"StateFailed"
-                                    : row.Shows == Sign::Unread     ? L"SpokenUnread"
-                                    : row.Shows == Sign::Background ? L"StateBackground"
-                                                                    : nullptr) row.Spoken += L", " + say(word, {});
+                    if (auto word = row.Shows == Sign::Waiting ? nullptr : WordFor(row.Shows)) row.Spoken += L", " + say(word, {});
                 }
                 if (row.Waiting) row.Spoken += L", " + say(row.Waiting == 1 ? L"NeedOne" : L"NeedMany", { std::to_wstring(row.Waiting) });
                 rows.push_back(row);
@@ -247,6 +316,36 @@ namespace Agentur::Core::Ui
             divide();
         }
         return rows;
+    }
+
+    std::vector<Value const*> MainModel::ForAll() const
+    {
+        std::vector<Value const*> all;
+        auto project = std::find_if(m_projects.begin(), m_projects.end(), [](auto const& each) { return Central::Is(each.Folder); });
+        if (project == m_projects.end() || !m_conversations) return all;
+        for (auto const& each : *m_conversations)
+            if (static_cast<long long>(Number(each, L"project")) == project->Id && !IsSet(each, L"hidden") && !TextOf(each, L"title").empty()) all.push_back(&each);
+        return all;
+    }
+
+    Row MainModel::AllProjects(Chat::Say const& say) const
+    {
+        Row row;
+        row.Is = Row::Kind::Project;
+        row.Tip = Central::Folder();
+        for (auto const& each : m_projects)
+            if (Central::Is(each.Folder)) row.Id = std::to_wstring(each.Id);
+        row.Title = row.Spoken = say(L"AllProjects", {});
+        for (auto each : ForAll()) row.Shows = (std::min)(row.Shows, SignOf(*each));
+        if (auto word = WordFor(row.Shows)) row.Spoken += L", " + say(word, {});
+        return row;
+    }
+
+    std::wstring MainModel::LatestForAll() const
+    {
+        auto all = ForAll();
+        auto latest = std::max_element(all.begin(), all.end(), [](auto a, auto b) { return Number(*a, L"used") < Number(*b, L"used"); });
+        return latest == all.end() ? std::wstring() : TextOf(**latest, L"id");
     }
 
     Json::Value MainModel::List(long long project, double now, Chat::Say const& say) const

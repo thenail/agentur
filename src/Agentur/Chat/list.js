@@ -68,7 +68,7 @@ function linesOf(group) {
 
 // ------------------------------------------------------- the token page
 
-/** A line for each model and effort, over time. */
+/** A line for each model and effort, over time, and filled below it. */
 function graphOf(chart) {
   const { points, lines, scale, most } = chart, count = points.length
   const x = (i) => (i + .5) / count * 100
@@ -78,8 +78,17 @@ function graphOf(chart) {
     return made
   }
   const svg = el('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' })
-  // The one used most is on top.
-  for (let n = lines.length; n-- > 0;) svg.append(el('polyline', { class: 'c' + lines[n].colour, points: points.map((p, i) => `${x(i)},${100 - p.values[n] / most * 100}`).join(' ') }))
+  const over = lines.map((line, n) => {
+    const way = points.map((p, i) => [x(i), 100 - p.values[n] / most * 100])
+    // A single day is no line yet: it goes all the way across.
+    return way.length > 1 ? way : [[0, way[0][1]], [100, way[0][1]]]
+  })
+  const put = (name, n, way) => svg.append(el(name, { class: 'c' + lines[n].colour, points: way.map((at) => at.join()).join(' ') }))
+  // The highest is filled first, so that the lower ones are seen in it; of
+  // the lines, the one used most is on top.
+  const last = points.at(-1).values
+  for (const n of lines.map((_, n) => n).sort((a, b) => last[b] - last[a])) put('polygon', n, [[over[n][0][0], 100], ...over[n], [over[n].at(-1)[0], 100]])
+  for (let n = lines.length; n-- > 0;) put('polyline', n, over[n])
   const key = (line) => make('i', { class: 'key c' + line.colour })
   const tip = make('div', { class: 'readout', hidden: true })
   const columns = points.map((point, i) => {
@@ -137,35 +146,6 @@ function limitsOf(limits) {
     limits.full && make('label', { class: 'tick' }, make('input', { type: 'checkbox', checked: limits.fullOn, 'data-key': 'limit full ', onchange: (e) => post('button', { key: 'limit full ' + (e.target.checked ? 1 : 0) }) }), make('span', {}, limits.full)))]
 }
 
-function chartOf(chart) {
-  const most = Math.max(...chart.bars.map((b) => b.value), 1)
-  const tip = make('div', { class: 'tip', hidden: true })
-  const bars = chart.bars.map((bar, i) => {
-    const column = make('span', { class: 'bar', tabIndex: i === chart.bars.length - 1 ? 0 : -1, role: 'img', 'aria-label': `${bar.label}: ${bar.text}` }, make('i'))
-    column.firstChild.style.height = bar.value ? `max(2px, ${(bar.value / most) * 100}%)` : '0'
-    const show = () => {
-      tip.replaceChildren(make('b', {}, bar.text), make('span', {}, bar.label))
-      tip.hidden = false
-      const at = column.offsetLeft + column.offsetWidth / 2, half = tip.offsetWidth / 2
-      tip.style.left = `${Math.min(Math.max(at, half), column.parentNode.offsetWidth - half)}px`
-    }
-    column.onmouseenter = column.onfocus = show
-    column.onmouseleave = column.onblur = () => { tip.hidden = true }
-    column.onkeydown = (e) => {
-      const to = e.key === 'ArrowLeft' ? column.previousElementSibling : e.key === 'ArrowRight' ? column.nextElementSibling : null
-      if (!to?.classList.contains('bar')) return
-      e.preventDefault()
-      column.tabIndex = -1
-      to.tabIndex = 0
-      to.focus()
-    }
-    return column
-  })
-  return make('section', { class: 'chart' }, make('div', { class: 'name' }, chart.name), make('div', { class: 'total' }, chart.total),
-    make('div', { class: 'plot', role: 'group', 'aria-label': chart.name }, ...bars, tip),
-    make('div', { class: 'ends', 'aria-hidden': 'true' }, make('span', {}, chart.bars[0].label), chart.bars.length > 1 && make('span', {}, chart.bars.at(-1).label)))
-}
-
 function tableOf(table) {
   const cell = (tag, text, i, key) => make(tag, { class: i < table.words ? '' : 'number' }, key && i === 0 ? make('a', { tabIndex: 0, 'data-key': key, onclick: () => post('under', { key }) }, text) : text)
   return [make('h2', {}, table.name), make('div', { class: 'table' }, make('table', { class: 'figures' },
@@ -195,7 +175,7 @@ function tokenLines() {
     step.key ? make('a', { tabIndex: 0, 'data-key': step.key, onclick: () => post('under', { key: step.key }) }, step.text) : make('span', { class: 'here' }, step.text)]).filter(Boolean)))
   if (view.action) lines.push(make('div', { class: 'periods' }, make('button', { class: 'button', 'data-key': view.action.key, onclick: () => post('button', { key: view.action.key }) }, view.action.text)))
   if (view.choices) lines.push(make('div', { class: 'periods' }, ...view.choices.map((c) => make('button', { class: 'button', 'aria-pressed': String(!!c.on), 'data-key': 'choice ' + c.key, onclick: () => post('button', { key: c.key }) }, c.text))))
-  if (view.charts) lines.push(make('div', { class: 'charts' }, ...view.charts.map((c) => c.lines ? graphOf(c) : chartOf(c))))
+  if (view.charts) lines.push(make('div', { class: 'charts' }, ...view.charts.map(graphOf)))
   if (view.limits) lines.push(...limitsOf(view.limits))
   return lines.concat((view.tables ?? []).flatMap(tableOf))
 }

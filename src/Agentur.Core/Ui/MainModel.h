@@ -42,12 +42,18 @@ namespace Agentur::Core::Ui
 
     struct Row
     {
-        /// Line: below the favorites. Place: where the first is dropped.
-        enum class Kind { Project, Conversation, More, MoreProjects, Line, Place };
+        /// Line: below the favorites, or what is unread. Place: where the
+        /// first favorite is dropped. Heading: over what is unread.
+        enum class Kind { Project, Conversation, More, MoreProjects, Line, Place, Heading };
         Kind Is{ Kind::Conversation };
         /// The conversation's id; the project's number for the others.
         std::wstring Id;
-        /// The project it is under; 0 for a project itself, or when flat.
+        /// Among what is unread, above the projects. A conversation there is
+        /// also in its project.
+        bool Unread{ false };
+        /// There: which project it is in.
+        std::wstring From;
+        /// The project it is under; 0 for a project itself, or what is unread.
         long long Under{ 0 };
         std::wstring Title;
         /// What is going on, in words; when it was used for one that is idle.
@@ -96,7 +102,15 @@ namespace Agentur::Core::Ui
         void SetFiles(std::map<long long, int> files) { m_files = std::move(files); }
 
         /// Shown whatever else is: it is in the chat.
-        void Select(std::wstring id) { m_selected = std::move(id); }
+        void Select(std::wstring id)
+        {
+            m_selected = std::move(id);
+            if (m_held != m_selected) m_held.clear();
+        }
+        /// Opened from what is unread: it stays there until another is on
+        /// show, and is not gone from under the pointer.
+        void Hold(std::wstring id) { m_held = std::move(id); }
+        std::wstring const& Held() const { return m_held; }
         void ShowMore(long long project) { m_more[project] += More; }
         void ToggleOldProjects() { m_old = !m_old; }
         /// A project is being dragged: there has to be somewhere to drop it.
@@ -104,6 +118,12 @@ namespace Agentur::Core::Ui
 
         /// The same when the left side is collapsed: then each is an icon.
         std::vector<Row> Rows(double now, Chat::Say const& say, std::wstring const& language) const;
+
+        /// "All projects" (Central.h), which is not in the list but above it:
+        /// what matters most among its conversations, as for a closed project.
+        Row AllProjects(Chat::Say const& say) const;
+        /// Its latest conversation; empty when there is none.
+        std::wstring LatestForAll() const;
 
         /// All of a project's, for the page Chat\list.js: those on the left
         /// side, the latest first, and then those that are hidden. Each can
@@ -154,13 +174,14 @@ namespace Agentur::Core::Ui
         };
         std::vector<Sorted> Sort(double now) const;
         std::vector<long long> Favorites() const;
+        std::vector<Json::Value const*> ForAll() const;
 
         std::vector<Json::Value> const* m_conversations{};
         std::vector<Project> m_projects;
         std::map<long long, int> m_more;
         std::map<long long, std::wstring> m_takes;
         std::map<long long, int> m_files;
-        std::wstring m_selected;
+        std::wstring m_selected, m_held;
         bool m_old{ false }, m_dragging{ false };
     };
 }

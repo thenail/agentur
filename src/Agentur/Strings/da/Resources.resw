@@ -478,7 +478,7 @@
     <value>Stoppet i baggrunden</value>
   </data>
   <data name="TodoCount" xml:space="preserve">
-    <value>{0} af {1} færdige</value>
+    <value>Opgaveliste: {0} af {1} færdige</value>
   </data>
   <data name="PageAllow" xml:space="preserve">
     <value>Tillad én gang</value>
@@ -524,6 +524,9 @@
   </data>
   <data name="PageNewest" xml:space="preserve">
     <value>Nye beskeder</value>
+  </data>
+  <data name="PageLatest" xml:space="preserve">
+    <value>Seneste beskeder</value>
   </data>
   <data name="PageCopy" xml:space="preserve">
     <value>Kopiér</value>
@@ -1572,7 +1575,7 @@
   <data name="TokenUse" xml:space="preserve">
     <value>Tokenforbrug</value>
   </data>
-  <data name="TokensAll" xml:space="preserve">
+  <data name="AllProjects" xml:space="preserve">
     <value>Alle projekter</value>
   </data>
   <data name="TokensInput" xml:space="preserve">
@@ -1781,5 +1784,20 @@
   </data>
   <data name="PlansTitle.Text" xml:space="preserve">
     <value>Abonnementsforbrug</value>
+  </data>
+  <data name="AllProjectsFull" xml:space="preserve">
+    <value>Samtaler for alle projekter</value>
+  </data>
+  <data name="AllProjectsTip" xml:space="preserve">
+    <value>Til det, der gælder flere af dine projekter eller dem alle</value>
+  </data>
+  <data name="HeatStart" xml:space="preserve">
+    <value>Start Core Temp</value>
+  </data>
+  <data name="Unread" xml:space="preserve">
+    <value>Ulæste</value>
+  </data>
+  <data name="MarkRead" xml:space="preserve">
+    <value>Markér som læst</value>
   </data>
 </root>

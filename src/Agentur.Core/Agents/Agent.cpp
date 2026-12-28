@@ -48,7 +48,15 @@ namespace Agentur::Core::Agents
               },
               L"https://claude.ai/settings/usage",
               { L"default", L"acceptEdits", L"plan", L"bypassPermissions" },
-              [](std::wstring const& settings) { return std::vector<std::wstring>{ L"--mcp-config", settings, L"--allowedTools", std::wstring(L"mcp__") + Todo::ServerName }; } },
+              [](std::wstring const& settings) { return std::vector<std::wstring>{ L"--mcp-config", settings, L"--allowedTools", std::wstring(L"mcp__") + Todo::ServerName }; },
+              [](std::vector<std::wstring> const& folders, std::wstring const& about)
+              {
+                  std::vector<std::wstring> arguments;
+                  if (!folders.empty()) arguments.push_back(L"--add-dir");
+                  arguments.insert(arguments.end(), folders.begin(), folders.end());
+                  arguments.insert(arguments.end(), { L"--append-system-prompt", about });
+                  return arguments;
+              } },
             { L"copilot", { L"GitHub Copilot", L"Copilot CLI" }, L"Copilot",
               L"copilot.exe", { LR"(%LOCALAPPDATA%\Microsoft\WinGet\Links)" }, L"GitHub.Copilot", { L"login" }, {}, nullptr, {}, false, false,
               [](Session::Sender send) { return std::make_unique<Acp::Session>(std::move(send)); },
@@ -57,6 +65,12 @@ namespace Agentur::Core::Agents
               [](std::wstring const& session) { return std::vector<std::wstring>{ L"--resume=" + session }; },
               Acp::PlanArguments(), Acp::PlanQuestion, Acp::PlanAnswer, nullptr, nullptr, L"https://github.com/settings/copilot", {},
               [](std::wstring const& settings) { return std::vector<std::wstring>{ L"--additional-mcp-config", settings, std::wstring(L"--allow-tool=") + Todo::ServerName }; },
+              [](std::vector<std::wstring> const& folders, std::wstring const&)
+              {
+                  std::vector<std::wstring> arguments;
+                  for (auto const& each : folders) arguments.insert(arguments.end(), { L"--add-dir", each });
+                  return arguments;
+              },
               L"COPILOT_CUSTOM_INSTRUCTIONS_DIRS" },
         };
         return all;

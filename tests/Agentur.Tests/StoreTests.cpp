@@ -392,15 +392,14 @@ TEST(Store_TokensByModelAndEffort)
     TokenPage page{ all, { { std::to_wstring(project.Id), L"Demo" } }, L"Projects", L"project:", 7, false };
     auto say = Recording::English().Say;
     auto view = TokenView(page, noon, say, L"en-US");
-    CHECK_EQ(view.Find(L"charts")->Items()[0].Find(L"bars")->Items().size(), size_t{ 7 });
-    CHECK_EQ(view.Find(L"charts")->Items()[0].Find(L"bars")->Items()[6].Find(L"value")->AsNumber().value_or(0), 20.0);
+    CHECK_EQ(view.Find(L"charts")->Items().size(), size_t{ 1 });
+    CHECK_EQ(view.Find(L"charts")->Items()[0].Find(L"points")->Items().size(), size_t{ 7 });
     CHECK_EQ(view.Find(L"tables")->Items().size(), size_t{ 2 });
     auto cells = view.Find(L"tables")->Items()[0].Find(L"rows")->Items()[0].Find(L"cells")->Items();
     CHECK_EQ(cells[0].AsString().value_or(L""), std::wstring(L"Opus 5.6"));
     CHECK_EQ(cells[1].AsString().value_or(L""), std::wstring(L"High"));
     CHECK_EQ(cells[4].AsString().value_or(L""), std::wstring(L"19"));
-    // A project has a line for each model and effort, of all it used.
-    page.Line = true;
+    // A line for each model and effort, of all that was read and written.
     page.All.push_back(all[0]);
     page.All.back().Effort = L"max";
     page.All.back().Input = 41'000'000;
@@ -422,14 +421,9 @@ TEST(Store_TokensByModelAndEffort)
     auto days = added[0].Find(L"points")->Items();
     CHECK_EQ(days[3].Find(L"values")->Items()[0].AsNumber().value_or(-1), 0.0);
     for (auto day : { 4, 5, 6 }) CHECK_EQ(days[day].Find(L"texts")->Items()[0].AsString().value_or(L""), std::wstring(L"41M"));
-    page.Line = false;
-    added = TokenView(page, noon, say, L"en-US").Find(L"charts")->Items();
-    days = added[0].Find(L"bars")->Items();
-    CHECK_EQ(days[5].Find(L"value")->AsNumber().value_or(0), 19.0);
-    CHECK_EQ(days[6].Find(L"value")->AsNumber().value_or(0), 39.0);
     page.All.pop_back();
     // Longer ago than is asked for; and all of it by month after three.
     CHECK(TokenView(page, noon + 40 * 86400000.0, say, L"en-US").Find(L"nothing"));
     page.Days = 0;
-    CHECK_EQ(TokenView(page, noon + 120 * 86400000.0, say, L"en-US").Find(L"charts")->Items()[0].Find(L"bars")->Items().size(), size_t{ 5 });
+    CHECK_EQ(TokenView(page, noon + 120 * 86400000.0, say, L"en-US").Find(L"charts")->Items()[0].Find(L"points")->Items().size(), size_t{ 5 });
 }

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Ui/UsageRows.h"
+#include "Central.h"
 #include <algorithm>
 
 namespace Agentur::Core::Ui
@@ -41,7 +42,7 @@ namespace Agentur::Core::Ui
         for (auto const& [id, use] : shares.Whole)
         {
             auto project = std::find_if(projects.begin(), projects.end(), [&](auto const& each) { return each.Id == id; });
-            named.emplace_back(project == projects.end() ? std::wstring() : Chat::FileName(project->Folder), id);
+            named.emplace_back(project == projects.end() ? std::wstring() : Central::NameOf(project->Folder, say, true), id);
             if (project != projects.end()) limits[id] = project->CpuLimit;
         }
         std::stable_sort(named.begin(), named.end(), [&](auto const& a, auto const& b) { return before(a.first, b.first); });

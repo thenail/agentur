@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Strings.h"
+#include "Central.h"
 #include "Chat/Describe.h"
 #include "CommandLine.h"
 #include "Trace.h"
@@ -98,6 +99,11 @@ namespace Agentur::Strings
             else out += text[at];
         }
         return out;
+    }
+
+    std::wstring Project(std::wstring const& folder, bool full)
+    {
+        return Core::Central::NameOf(folder, [](wchar_t const* key, std::initializer_list<std::wstring_view> values) { return Format(key, values); }, full);
     }
 
     std::wstring Effort(std::wstring const& level)

@@ -478,7 +478,7 @@
     <value>バックグラウンドで停止</value>
   </data>
   <data name="TodoCount" xml:space="preserve">
-    <value>{0}/{1} 完了</value>
+    <value>タスク一覧: {0}/{1} 完了</value>
   </data>
   <data name="PageAllow" xml:space="preserve">
     <value>今回のみ許可</value>
@@ -524,6 +524,9 @@
   </data>
   <data name="PageNewest" xml:space="preserve">
     <value>新しいメッセージ</value>
+  </data>
+  <data name="PageLatest" xml:space="preserve">
+    <value>最新のメッセージ</value>
   </data>
   <data name="PageCopy" xml:space="preserve">
     <value>コピー</value>
@@ -1572,7 +1575,7 @@
   <data name="TokenUse" xml:space="preserve">
     <value>トークン使用量</value>
   </data>
-  <data name="TokensAll" xml:space="preserve">
+  <data name="AllProjects" xml:space="preserve">
     <value>すべてのプロジェクト</value>
   </data>
   <data name="TokensInput" xml:space="preserve">
@@ -1781,5 +1784,20 @@
   </data>
   <data name="PlansTitle.Text" xml:space="preserve">
     <value>プランの使用量</value>
+  </data>
+  <data name="AllProjectsFull" xml:space="preserve">
+    <value>すべてのプロジェクト向けの会話</value>
+  </data>
+  <data name="AllProjectsTip" xml:space="preserve">
+    <value>複数またはすべてのプロジェクトに関わることに使います</value>
+  </data>
+  <data name="HeatStart" xml:space="preserve">
+    <value>Core Temp を起動</value>
+  </data>
+  <data name="Unread" xml:space="preserve">
+    <value>未読</value>
+  </data>
+  <data name="MarkRead" xml:space="preserve">
+    <value>既読にする</value>
   </data>
 </root>

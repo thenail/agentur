@@ -47,7 +47,7 @@ namespace winrt::Agentur::implementation
     {
         constexpr wchar_t const* PageTexts[]{
             L"PageAllow", L"PageDeny", L"PageDenyWhy", L"PageSend", L"PageBack", L"PageNext", L"PageOther", L"PageApprove",
-            L"PageApproveEdits", L"PageKeep", L"PageKeepWhat", L"PageDecline", L"PageStop", L"PageShowAll", L"Close", L"PageNewest", L"PageIn", L"PageOut",
+            L"PageApproveEdits", L"PageKeep", L"PageKeepWhat", L"PageDecline", L"PageStop", L"PageShowAll", L"Close", L"PageNewest", L"PageLatest", L"PageIn", L"PageOut",
             L"PageStep", L"PageConversation", L"PageOpenLink", L"PageDone", L"PageRequired", L"PageChoose", L"PageRange", L"PageLeast", L"PageMost", L"PageCopy", L"PageRetry" };
 
     }
@@ -142,7 +142,8 @@ namespace winrt::Agentur::implementation
         if (m_services->Drafts[key] == written) return;
         m_services->Drafts[key] = written;
         auto message = Link::Make(Link::Type::Draft);
-        message.Set(L"text", written.Text);
+        // Only the user's own words are for the next time the window opens.
+        message.Set(L"text", key.empty() ? Core::Chat::OwnWords(written.Text, m_services->Put) : written.Text);
         message.Set(L"files", ::Agentur::Core::Agents::Message::ToJson(written.Files));
         message.Set(L"id", key);
         m_services->Send(message);
@@ -581,7 +582,7 @@ namespace winrt::Agentur::implementation
             told.Set(L"steps", progress.Steps);
             // Only while they grow; then they are in the total.
             auto tokens = status ? status->Find(L"writing") : nullptr;
-            if (auto written = tokens ? tokens->AsNumber().value_or(0) : 0; written >= 1) told.Set(L"tokens", Core::Chat::TokensText(written, Words().Say));
+            if (auto written = tokens ? tokens->AsNumber().value_or(0) : 0; written >= 1) told.Set(L"tokens", Core::Chat::TokensRounded(written, Words().Say));
             told.Set(L"since", since);
         }
         if (auto item = Retry(); !item.empty()) told.Set(L"retry", item);
@@ -761,7 +762,7 @@ namespace winrt::Agentur::implementation
             Automation::AutomationProperties::SetName(TokensButton(), Strings::Get(L"TokenUse") + L", " + written);
         }
         // C:\ itself has no name.
-        auto project = Core::Chat::FileName(folder);
+        auto project = Strings::Project(folder);
         GreetingText().Text(folder.empty() ? Strings::Get(L"Greeting") : Strings::Format(L"GreetingIn", { project.empty() ? folder : project }));
 
         m_offer = ReadOnly() ? std::wstring() : TextOf(*status, L"suggested");

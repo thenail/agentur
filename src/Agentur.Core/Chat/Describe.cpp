@@ -1048,8 +1048,9 @@ namespace Agentur::Core::Chat
                 row.Set(L"state", state == L"completed" ? L"done" : state == L"in_progress" ? L"running" : L"waiting");
                 rows.Append(row);
             }
-            auto count = say(L"TodoCount", { std::to_wstring(done), std::to_wstring(all) });
-            view.Set(L"line", doing.empty() ? count : count + L" \x00B7 " + doing);
+            view.Set(L"line", say(L"TodoCount", { std::to_wstring(done), std::to_wstring(all) }));
+            if (!doing.empty()) view.Set(L"about", doing);
+            view.Set(L"state", all && done == all ? L"done" : L"");
             view.Set(L"tasks", rows);
             break;
         }

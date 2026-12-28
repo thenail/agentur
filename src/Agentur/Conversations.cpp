@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Conversations.h"
+#include "Central.h"
 #include "Ui/MainModel.h"
 #include "Agents/Turns.h"
 #include "Chat/Describe.h"
@@ -123,7 +124,7 @@ namespace Agentur
         m_resources->RunsOut = [this](long long project)
         {
             for (auto const& each : m_projects)
-                if (each.Id == project && MemoryRunsOut) MemoryRunsOut(project, Core::Chat::FileName(each.Folder));
+                if (each.Id == project && MemoryRunsOut) MemoryRunsOut(project, Strings::Project(each.Folder));
         };
         m_flush = m_dispatcher.CreateTimer();
         m_flush.Interval(Gather);
@@ -155,6 +156,18 @@ namespace Agentur
         Safely([&]
         {
             m_projects = m_store->Projects();
+            // "All projects" is always there.
+            if (Core::Central::Make())
+            {
+                auto central = m_store->ProjectFor(Core::Central::Folder());
+                if (central.Hidden || !central.Position)
+                {
+                    central.Hidden = false;
+                    central.Position = Core::Ui::Project::Kept;
+                    m_store->Put(central);
+                    m_projects = m_store->Projects();
+                }
+            }
             m_rooms = m_store->Rooms();
             m_chosenModels = m_settings.Models;
             for (auto const& agent : Agents::All())
@@ -387,7 +400,7 @@ namespace Agentur
         Items known;
         if (conversation.Reader)
             for (auto const& item : conversation.Reader->Items())
-                if (item.Kind == Kind::Todo && !item.Removed) known = { item };
+                if (item.Id == Core::Chat::TodoNow) known = { item };
         if (!std::exchange(is.Ran, true) && !is.File.empty())
         {
             is.History = is.File;
@@ -399,8 +412,8 @@ namespace Agentur
             if (!known.empty()) m_store->PutItem(is.Id, known[0]);
             // What the agent tells again must not come twice.
             else if (!conversation.Who().HasFiles) known = m_store->ItemsBefore(is.Id, 0, PageOf).Items;
-            if (std::any_of(known.begin(), known.end(), [](auto const& item) { return item.Kind == Kind::Todo; })) return;
-            if (auto todo = m_store->Item(is.Id, L"todo")) known.push_back(*todo);
+            if (std::any_of(known.begin(), known.end(), [](auto const& item) { return item.Id == Core::Chat::TodoNow; })) return;
+            if (auto todo = m_store->Item(is.Id, Core::Chat::TodoNow)) known.push_back(*todo);
         });
 
         if (!conversation.Who().HasFiles) Settle(known, State::Stopped);
@@ -443,18 +456,33 @@ namespace Agentur
         for (auto const& each : m_projects)
             if (each.Id == conversation.Is.Project) project = each.Folder;
         auto self = Native::Shell::ExecutablePath();
+        bool central = Core::Central::Is(project);
         auto todo = self.substr(0, self.find_last_of(L'\\') + 1) + L"agentur-todo.exe";
-        if (auto with = conversation.Who().WithTodo; with && GetFileAttributesW(todo.c_str()) != INVALID_FILE_ATTRIBUTES)
+        std::wstring rules;
+        if (auto join = conversation.Who().WithProjects; join && central)
+        {
+            std::vector<std::wstring> folders;
+            for (auto const& each : m_projects)
+                if (!each.Hidden && !Core::Central::Is(each.Folder) && !m_gone.contains(each.Folder) && m_settings.Trusts(each.Folder)) folders.push_back(each.Folder);
+            auto about = Core::Central::About(folders);
+            for (auto& each : join(folders, about)) launch.Arguments.push_back(std::move(each));
+            rules = Core::AppSettings::DefaultDirectory() + L"\\agent-rules-projects";
+            if (conversation.Who().RulesVariable.empty() || !Core::Central::WriteRules(rules, about)) rules.clear();
+        }
+        // Each project has its own list, and here there is none.
+        else if (auto with = conversation.Who().WithTodo; with && GetFileAttributesW(todo.c_str()) != INVALID_FILE_ATTRIBUTES)
         {
             for (auto& each : with(Core::Todo::ServerSettings(todo, project))) launch.Arguments.push_back(std::move(each));
-            auto rules = Core::AppSettings::DefaultDirectory() + L"\\agent-rules";
-            if (auto const& name = conversation.Who().RulesVariable; !name.empty() && Core::Todo::WriteRules(rules))
-            {
-                // Beside the user's own.
-                std::wstring own(32767, L'\0');
-                own.resize(GetEnvironmentVariableW(name.c_str(), own.data(), static_cast<DWORD>(own.size())));
-                launch.Environment.emplace_back(name, own.empty() ? rules : own + L"," + rules);
-            }
+            rules = Core::AppSettings::DefaultDirectory() + L"\\agent-rules";
+            if (conversation.Who().RulesVariable.empty() || !Core::Todo::WriteRules(rules)) rules.clear();
+        }
+        if (!rules.empty())
+        {
+            // Beside the user's own.
+            auto const& name = conversation.Who().RulesVariable;
+            std::wstring own(32767, L'\0');
+            own.resize(GetEnvironmentVariableW(name.c_str(), own.data(), static_cast<DWORD>(own.size())));
+            launch.Environment.emplace_back(name, own.empty() ? rules : own + L"," + rules);
         }
         if (m_recording.empty()) options.Arguments = std::move(launch.Arguments);
         else options.Arguments = { m_recording };
@@ -714,7 +742,7 @@ namespace Agentur
         }
 
         bool ours = false;
-        for (auto known : { Link::Type::Say, Typing, SendWaiting, TakeBack, Stop, Answer, StopTask, SetModel, SetEffort, SetMode, Older, Newer, Steps, Rename, Pin, Hide, Link::Type::Delete, Link::Type::Copy, Terminal, EndAgent, SetPhone, Edits, Link::Type::HandOver, CheckWorktree, RemoveWorktree })
+        for (auto known : { Link::Type::Say, Typing, SendWaiting, TakeBack, Stop, Answer, StopTask, SetModel, SetEffort, SetMode, Older, Newer, Steps, Rename, Pin, Link::Type::Read, Hide, Link::Type::Delete, Link::Type::Copy, Terminal, EndAgent, SetPhone, Edits, Link::Type::HandOver, CheckWorktree, RemoveWorktree })
             ours = ours || type == known;
         if (!ours) return false;
 
@@ -772,6 +800,12 @@ namespace Agentur
             if (conversation.Busy() || is.SessionId.empty() || ToolOf(conversation).Path.empty()) return true;
             EndProcess(conversation);
             Native::Editor::InTerminal(ToolOf(conversation).Path, conversation.Who().InTerminal(is.SessionId), is.Folder);
+        }
+        else if (type == Link::Type::Read)
+        {
+            is.Unread = false;
+            Keep(conversation);
+            Tell(conversation);
         }
         else if (type == Rename || type == Pin || type == Hide)
         {
@@ -1205,9 +1239,8 @@ namespace Agentur
                                   std::initializer_list<std::pair<wchar_t const*, std::wstring>> more)
     {
         auto list = Value::MakeArray();
-        // The task list is as it is now, wherever one looks.
         for (auto const& item : items)
-            if (!how || (!item.Removed && (item.Kind != Kind::Todo || (conversation.AtEnd && wcscmp(how, L"reset") == 0)))) list.Append(item.ToJson());
+            if (item.Id != Core::Chat::TodoNow && (!how || !item.Removed)) list.Append(item.ToJson());
         auto message = Link::Make(Link::Type::Items);
         message.Set(L"id", conversation.Is.Id);
         message.Set(L"items", list);
@@ -1247,8 +1280,6 @@ namespace Agentur
             if (!page.Items.empty() || is.HistoryTo == 0)
             {
                 if (!conversation.Process && !conversation.Elsewhere) Settle(page.Items, State::Stopped);
-                if (std::none_of(page.Items.begin(), page.Items.end(), [](auto const& item) { return item.Kind == Kind::Todo; }))
-                    if (auto todo = m_store->Item(is.Id, L"todo")) page.Items.push_back(*todo);
                 SendItems(conversation, L"reset", page.Items, { { L"before", page.Before ? L"s:" + std::to_wstring(page.From) : BeforeStored(conversation) } });
                 return;
             }
@@ -1420,7 +1451,7 @@ namespace Agentur
             if (!query.Project.empty())
             {
                 auto project = std::find_if(m_projects.begin(), m_projects.end(), [&](auto const& p) { return p.Id == each.Is.Project; });
-                if (project == m_projects.end() || !Holds(Core::Chat::FileName(project->Folder), query.Project)) return false;
+                if (project == m_projects.end() || !Holds(Strings::Project(project->Folder), query.Project)) return false;
             }
             return true;
         };
@@ -1839,8 +1870,8 @@ namespace Agentur
     std::wstring Conversations::ProjectName(Record const& record) const
     {
         for (auto const& each : m_projects)
-            if (each.Id == record.Project) return Core::Chat::FileName(each.Folder);
-        return Core::Chat::FileName(record.Folder);
+            if (each.Id == record.Project) return Strings::Project(each.Folder);
+        return Strings::Project(record.Folder);
     }
 
     std::vector<Core::Ui::Entry> Conversations::Entries() const

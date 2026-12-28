@@ -1,5 +1,7 @@
 #include "pch.h"
 #include "MainWindow.xaml.h"
+#include "Central.h"
+#include "Chat/Words.h"
 #include "Native/Editor.h"
 #include "Link.h"
 #include "Rings.h"
@@ -291,10 +293,10 @@ namespace winrt::Agentur::implementation
                     if (period.Habits.empty()) parts.Children().Append(Text(Strings::Get(L"SpentNothing"), L"CaptionTextBlockStyle"));
                     if (!period.Fix.empty())
                     {
-                        Button fix;
+                        DropDownButton fix;
                         fix.Content(box_value(Strings::Get(L"SpentFix")));
                         ToolTipService::SetToolTip(fix, box_value(Strings::Get(L"SpentFixTip")));
-                        fix.Click([this, id, text = period.Fix](auto&&, auto&&) { FixUsage(id, text); });
+                        fix.Flyout(Projects([this, id, text = period.Fix](std::wstring const& folder) { FixUsage(id, text, folder); }));
                         parts.Children().Append(fix);
                     }
                     if (period.Extras.empty()) return;
@@ -329,20 +331,42 @@ namespace winrt::Agentur::implementation
         }
     }
 
-    void MainWindow::FixUsage(std::wstring const& agent, std::wstring const& text)
+    void MainWindow::FixUsage(std::wstring const& agent, std::wstring const& text, std::wstring const& folder) { BeginInAsync(folder, false, text, agent); }
+
+    MenuFlyout MainWindow::Projects(std::function<void(std::wstring const& folder)> chosen)
     {
-        // In the project on show, or else the one that was used last.
-        std::wstring folder;
-        auto status = Status(Panel()->Id());
-        auto project = status ? status->Find(L"project") : nullptr;
-        for (auto const& each : m_services->Projects)
-            if (project && project->AsNumber() == static_cast<double>(each.Id)) folder = each.Folder;
-        if (folder.empty())
-            for (auto conversation = m_services->Conversations.rbegin(); conversation != m_services->Conversations.rend() && folder.empty(); ++conversation)
-                if (auto of = conversation->Find(L"project"))
-                    for (auto const& each : m_services->Projects)
-                        if (!each.Hidden && of->AsNumber() == static_cast<double>(each.Id)) folder = each.Folder;
-        BeginInAsync(folder, false, text, agent);
+        MenuFlyout menu;
+        // When it opens: there may be others by then.
+        menu.Opening([this, chosen](IInspectable const& sender, auto&&)
+        {
+            auto items = sender.as<MenuFlyout>().Items();
+            items.Clear();
+            auto add = [&](std::wstring const& folder)
+            {
+                MenuFlyoutItem item;
+                item.Text(::Agentur::Core::Chat::Visible(Strings::Project(folder)));
+                item.Click([chosen, folder](auto&&, auto&&) { chosen(folder); });
+                items.Append(item);
+            };
+            add(::Agentur::Core::Central::Folder());
+            std::vector<std::pair<double, std::wstring>> folders;
+            for (auto const& each : m_services->Projects)
+            {
+                if (each.Hidden || each.Gone || ::Agentur::Core::Central::Is(each.Folder)) continue;
+                double used = 0;
+                for (auto const& conversation : m_services->Conversations)
+                {
+                    auto project = conversation.Find(L"project"), when = conversation.Find(L"used");
+                    if (project && when && project->AsNumber() == static_cast<double>(each.Id) && !TextOf(conversation, L"title").empty()) used = (std::max)(used, when->AsNumber().value_or(0));
+                }
+                folders.emplace_back(used, each.Folder);
+            }
+            if (folders.empty()) return;
+            items.Append(MenuFlyoutSeparator());
+            std::stable_sort(folders.begin(), folders.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
+            for (auto const& [used, folder] : folders) add(folder);
+        });
+        return menu;
     }
 
     void MainWindow::ProbePlan(std::wstring const& what)
@@ -354,7 +378,7 @@ namespace winrt::Agentur::implementation
         if (what.ends_with(L",fix"))
         {
             ::Agentur::Trace::Log(L"probe: plan fix");
-            return FixUsage(id, its.Report.Day.Fix);
+            return FixUsage(id, its.Report.Day.Fix, ::Agentur::Core::Central::Folder());
         }
         if (m_page != Shown::Plans) ShowPlansPage();
         if (its.Week = what.ends_with(L",week"); its.Week) FillPlan(id);

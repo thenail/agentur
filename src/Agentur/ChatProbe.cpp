@@ -260,7 +260,7 @@ namespace Agentur
                 {
                     // over:<title>, the pointer on that conversation on the left.
                     for (auto const& each : m_services.Conversations)
-                        if (Core::Json::TextOf(each, L"title") == step) m_window.PointAt(Core::Json::TextOf(each, L"id"), true);
+                        if (Core::Json::TextOf(each, L"title") == step) for (auto place : { L"", L":unread" }) m_window.PointAt(L"1:" + Core::Json::TextOf(each, L"id") + place, true);
                     m_wait = 2;
                 }
                 else if (is(L"tool:"))
@@ -384,7 +384,7 @@ namespace Agentur
                 }
                 else if (is(L"new:"))
                 {
-                    m_window.NewConversation();
+                    m_window.NewHere();
                     m_wait = 2 * _wtoi(step.c_str());
                 }
                 else if (is(L"folder:"))

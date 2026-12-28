@@ -73,6 +73,28 @@ namespace Agentur::Core::Agents
         return m_items.back();
     }
 
+    void Session::KeepTodo(Value list, std::wstring const& by)
+    {
+        std::wstring shown;
+        for (auto item = m_items.rbegin(); item != m_items.rend() && shown.empty(); ++item)
+        {
+            if (item->Kind == Kind::User && item->Parent.empty() && !item->Removed) break;
+            if (item->Kind == Kind::Todo && item->Id != Chat::TodoNow) shown = item->Id;
+        }
+        // The same each time it is read from the agent's file.
+        if (shown.empty() && !list.Items().empty()) shown = by.empty() ? NewId(L"todo:") : L"todo:" + by;
+        for (auto const& id : { std::wstring(Chat::TodoNow), shown })
+        {
+            if (id.empty()) continue;
+            Item item;
+            item.Id = id;
+            item.Kind = Kind::Todo;
+            item.Input = list;
+            if (auto known = Find(id)) item.Started = known->Started;
+            Add(std::move(item));
+        }
+    }
+
     void Session::AddSaid(Message const& message)
     {
         Item item;

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Settings.h"
+#include "Central.h"
 
 #include <ShlObj.h>
 #include <appmodel.h>
@@ -231,6 +232,7 @@ namespace Agentur::Core
             while (!text.empty() && text.back() == L'\\') text.pop_back();
             return text + L"\\";
         };
+        if (Central::Is(folder)) return true;
         auto asked = whole(folder);
         // Only a plain, full path: "C:\\Trusted\\..\\Other" is not in Trusted.
         if (asked.size() < 3 || asked.find(L"\\..\\") != std::wstring::npos || (asked[1] != L':' && !asked.starts_with(L"\\\\"))) return false;

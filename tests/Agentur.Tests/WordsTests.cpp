@@ -47,6 +47,20 @@ TEST(Words_DataAfterWordsIsWrittenOutToo)
     CHECK_EQ(std::wstring(LR"([{"t":"text","text":"if (a) { b }"}])"), Agentur::Core::Json::WriteCompact(WriteOut(Agentur::Core::Json::Value(L"if (a) { b }"), say)));
 }
 
+TEST(Words_WhatTheUserWroteThemselves)
+{
+    using Agentur::Core::Chat::OwnWords;
+    std::wstring put = L"Fix what was flagged.\n1. This\n2. That\n";
+    CHECK_EQ(OwnWords(put, put), std::wstring());
+    // As the box gives it back.
+    CHECK_EQ(OwnWords(L"Fix what was flagged.\r1. This\r2. That\r", put), std::wstring());
+    CHECK_EQ(OwnWords(L"Mine\rtoo\r\rFix what was flagged.\r1. This\r2. That", put), std::wstring(L"Mine\ntoo"));
+    // Changed, or more said: all of it is the user's now.
+    for (std::wstring text : { L"Fix what was flagged.\r1. This", L"Fix what was flagged.\r1. This\r2. That\r3. And more", L"Please Fix what was flagged.\r1. This\r2. That", L"Something else\r", L"" })
+        CHECK_EQ(OwnWords(text, put), text);
+    CHECK_EQ(OwnWords(L"Mine", L""), std::wstring(L"Mine"));
+}
+
 TEST(Words_TokensRounded)
 {
     // The decimal sign is the PC's.

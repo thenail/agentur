@@ -478,7 +478,7 @@
     <value>Se detuvo en segundo plano</value>
   </data>
   <data name="TodoCount" xml:space="preserve">
-    <value>{0} de {1} completadas</value>
+    <value>Lista de tareas: {0} de {1} completadas</value>
   </data>
   <data name="PageAllow" xml:space="preserve">
     <value>Permitir una vez</value>
@@ -524,6 +524,9 @@
   </data>
   <data name="PageNewest" xml:space="preserve">
     <value>Mensajes nuevos</value>
+  </data>
+  <data name="PageLatest" xml:space="preserve">
+    <value>Últimos mensajes</value>
   </data>
   <data name="PageCopy" xml:space="preserve">
     <value>Copiar</value>
@@ -1572,7 +1575,7 @@
   <data name="TokenUse" xml:space="preserve">
     <value>Uso de tokens</value>
   </data>
-  <data name="TokensAll" xml:space="preserve">
+  <data name="AllProjects" xml:space="preserve">
     <value>Todos los proyectos</value>
   </data>
   <data name="TokensInput" xml:space="preserve">
@@ -1781,5 +1784,20 @@
   </data>
   <data name="PlansTitle.Text" xml:space="preserve">
     <value>Uso de los planes</value>
+  </data>
+  <data name="AllProjectsFull" xml:space="preserve">
+    <value>Conversaciones para todos los proyectos</value>
+  </data>
+  <data name="AllProjectsTip" xml:space="preserve">
+    <value>Para lo que afecta a varios de tus proyectos o a todos</value>
+  </data>
+  <data name="HeatStart" xml:space="preserve">
+    <value>Iniciar Core Temp</value>
+  </data>
+  <data name="Unread" xml:space="preserve">
+    <value>Sin leer</value>
+  </data>
+  <data name="MarkRead" xml:space="preserve">
+    <value>Marcar como leída</value>
   </data>
 </root>

@@ -40,6 +40,7 @@ namespace Agentur::Link
         inline constexpr wchar_t Steps[] = L"steps";
         inline constexpr wchar_t Rename[] = L"rename";                   // { id, title }
         inline constexpr wchar_t Pin[] = L"pin";                         // { id, on }
+        inline constexpr wchar_t Read[] = L"read";                       // { id }
         inline constexpr wchar_t Hide[] = L"hide";                       // { id, on }
         inline constexpr wchar_t Delete[] = L"delete";                   // { id }: what Agentur keeps of it
         inline constexpr wchar_t Copy[] = L"copy";                       // { id } - goes on in a copy of it

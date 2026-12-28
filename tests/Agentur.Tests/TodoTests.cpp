@@ -1,4 +1,5 @@
 #include "Test.h"
+#include "Central.h"
 #include "Recording.h"
 #include "Agents/Agent.h"
 #include "Todo/TodoServer.h"
@@ -226,6 +227,25 @@ TEST(Todo_TheRulesAreWrittenForAnAgentThatReadsThemFromAFolder)
     std::ofstream(path) << "old";
     CHECK(Todo::WriteRules(folder.wstring()) && fs::file_size(path) == size);
     CHECK(Todo::WriteRules(folder.wstring()) && fs::file_size(path) == size);
+}
+
+TEST(Central_EachAgentIsToldOfTheProjects)
+{
+    std::vector<std::wstring> folders{ L"C:\\Dev\\Park", L"C:\\Dev\\Blue bus" };
+    auto about = Agentur::Core::Central::About(folders);
+    for (auto const& each : folders) CHECK(about.find(L"- " + each + L"\n") != std::wstring::npos);
+    for (auto const& agent : Agents::All())
+    {
+        auto arguments = agent.WithProjects(folders, about);
+        for (auto const& each : folders) CHECK(std::find(arguments.begin(), arguments.end(), each) != arguments.end());
+        // As it starts, or from a folder.
+        CHECK((std::find(arguments.begin(), arguments.end(), about) != arguments.end()) == agent.RulesVariable.empty());
+        auto none = agent.WithProjects({}, about);
+        CHECK(std::find(none.begin(), none.end(), L"--add-dir") == none.end());
+    }
+    Place place;
+    CHECK(Agentur::Core::Central::WriteRules(place.Folder.wstring(), about));
+    CHECK(fs::exists(place.Folder / L".github" / L"instructions" / L"projects.instructions.md"));
 }
 
 TEST(Todo_EachAgentIsGivenTheTools)

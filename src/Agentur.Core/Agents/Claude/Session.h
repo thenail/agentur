@@ -87,7 +87,7 @@ namespace Agentur::Core::Agents::Claude
         void OnRemote(Json::Value const& outer);
         void OnBridge(Json::Value const& message);
         void OnResponse(Json::Value const& message);
-        void UpdateTodo(std::wstring const& tool, Json::Value const& input, Json::Value const& output);
+        void UpdateTodo(std::wstring const& tool, std::wstring const& call, Json::Value const& input, Json::Value const& output);
         void Unknown(std::wstring const& type, Json::Value const& message);
         void ReplayUser(Json::Value const& record);
         void ReplayTaskEnd(std::wstring_view text);

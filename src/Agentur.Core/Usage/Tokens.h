@@ -61,8 +61,6 @@ namespace Agentur::Core::Usage
         int Days{ 30 };
         /// Files are still being read.
         bool Counting{ false };
-        /// Lines of all that was used, one for each model and effort, instead of bars.
-        bool Line{ false };
     };
 
     /// As the page Chat\list.js has it: { choices, charts, tables, nothing?, note }.

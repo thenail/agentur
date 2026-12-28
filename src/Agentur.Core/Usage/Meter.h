@@ -76,6 +76,7 @@ namespace Agentur::Core::Usage
         std::wstring Id;
         long long Project{ 0 };
         Use Takes;
+        /// What takes the most CPU first; the others and the ended are last.
         std::vector<Program> Programs;
     };
 

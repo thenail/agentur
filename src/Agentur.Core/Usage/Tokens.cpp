@@ -244,7 +244,6 @@ namespace Agentur::Core::Usage
         bool months = today - first > days(92);
 
         Sum sum;
-        std::map<Date, Sum> byDay;
         std::map<std::pair<std::wstring, std::wstring>, Sum> byModel;
         std::map<std::wstring, Sum> byOf;
         for (auto const& each : page.All)
@@ -252,9 +251,7 @@ namespace Agentur::Core::Usage
             auto day = Read(each.Day);
             // A clock that has been wrong: what was tomorrow is today.
             if (!day.ok() || sys_days(day) < first) continue;
-            if (sys_days(day) > today) day = today;
             sum.Add(each);
-            byDay[months ? day.year() / day.month() / 1 : day].Add(each);
             byModel[{ ModelName(each.Model), each.Effort }].Add(each);
             byOf[each.Of].Add(each);
         }
@@ -265,30 +262,7 @@ namespace Agentur::Core::Usage
         }
 
         auto charts = Value::MakeArray();
-        if (page.Line) charts.Append(Graph(page, sys_days(first), today, months, say, language));
-        else for (bool output : { true, false })
-        {
-            auto used = [&](Sum const& of) { return output ? of.Output : of.Input; };
-            auto name = say(output ? L"TokensOutput" : L"TokensInput", {});
-            auto bars = Value::MakeArray();
-            double sofar = 0;
-            for (Date at = months ? Date(first).year() / Date(first).month() / 1 : Date(first); sys_days(at) <= today;
-                 at = months ? Date(at + std::chrono::months(1)) : Date(sys_days(at) + days(1)))
-            {
-                auto had = byDay.find(at);
-                if (had != byDay.end()) sofar += used(had->second);
-                auto bar = Value::MakeObject();
-                bar.Set(L"label", Written(at, months, language));
-                bar.Set(L"value", sofar);
-                bar.Set(L"text", Chat::TokensText(sofar, say));
-                bars.Append(bar);
-            }
-            auto chart = Value::MakeObject();
-            chart.Set(L"name", say(L"TokensAdded", { name }));
-            chart.Set(L"total", Chat::TokensRounded(used(sum), say));
-            chart.Set(L"bars", bars);
-            charts.Append(chart);
-        }
+        charts.Append(Graph(page, sys_days(first), today, months, say, language));
         view.Set(L"charts", charts);
 
         auto tables = Value::MakeArray();

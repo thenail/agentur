@@ -223,8 +223,11 @@ TEST(Session_LostWorkIsNamed)
 TEST(Session_TaskListIsOneItem)
 {
     auto played = Play(L"tasks");
+    // As it is now, and where the turn shows it.
     auto lists = played->All(Kind::Todo);
-    CHECK_EQ(size_t(1), lists.size());
+    CHECK_EQ(size_t(2), lists.size());
+    CHECK(lists[0].Id == Chat::TodoNow && lists[1].Id.starts_with(L"todo:"));
+    CHECK_EQ(size_t(3), lists[1].Input.Items().size());
     CHECK_EQ(size_t(3), lists[0].Input.Items().size());
     CHECK_EQ(std::wstring(L"Read the notes"), TextOf(lists[0].Input.Items()[0], L"content"));
     CHECK(played->All(Kind::Activity).empty());
@@ -239,8 +242,27 @@ TEST(Session_TaskListOfTheOtherKind)
     played->Say(R"({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]},"tool_use_result":{"task":{"id":"7","subject":"One"}}})");
     played->Say(R"({"type":"assistant","message":{"id":"m","content":[{"type":"tool_use","id":"t2","name":"TaskUpdate","input":{"taskId":"7","status":"completed"}}]}})");
     auto lists = played->All(Kind::Todo);
-    CHECK_EQ(size_t(1), lists.size());
+    CHECK_EQ(size_t(2), lists.size());
     CHECK_EQ(std::wstring(L"completed"), TextOf(lists[0].Input.Items()[0], L"status"));
+    CHECK_EQ(std::wstring(L"todo:t1"), lists[1].Id);
+    auto view = Chat::Describe(lists[1], Recording::English());
+    CHECK_EQ(std::wstring(L"Task list: 1 of 1 done"), TextOf(view, L"line"));
+    CHECK_EQ(std::wstring(L"done"), TextOf(view, L"state"));
+
+    // The next turn goes on with it on a line of its own, and the one before stays as it was.
+    played->Of->Say(L"And two");
+    played->Say(R"({"type":"assistant","message":{"id":"n","content":[{"type":"tool_use","id":"t3","name":"TaskUpdate","input":{"taskId":"7","status":"in_progress","activeForm":"Doing one"}}]}})");
+    lists = played->All(Kind::Todo);
+    CHECK_EQ(size_t(3), lists.size());
+    CHECK_EQ(std::wstring(L"in_progress"), TextOf(lists[0].Input.Items()[0], L"status"));
+    CHECK_EQ(std::wstring(L"completed"), TextOf(lists[1].Input.Items()[0], L"status"));
+    CHECK_EQ(std::wstring(L"todo:t3"), lists[2].Id);
+    view = Chat::Describe(lists[2], Recording::English());
+    CHECK_EQ(std::wstring(L"Task list: 0 of 1 done"), TextOf(view, L"line"));
+    CHECK_EQ(std::wstring(L"Doing one"), TextOf(view, L"about"));
+    // Of one that is not known nothing can be told.
+    played->Say(R"({"type":"assistant","message":{"id":"n","content":[{"type":"tool_use","id":"t4","name":"TaskUpdate","input":{"taskId":"99","status":"completed"}}]}})");
+    CHECK_EQ(std::wstring(L"in_progress"), TextOf(played->All(Kind::Todo)[2].Input.Items()[0], L"status"));
 }
 
 TEST(Session_SaysNothingBeforeItIsReady)

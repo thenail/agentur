@@ -203,7 +203,13 @@ namespace Agentur::Core::Usage
                 others.first += program.first;
                 others.second.Add(program.second);
             }
-            std::stable_sort(part.Programs.begin(), part.Programs.end(), [](auto const& a, auto const& b) { return a.Takes.Memory > b.Takes.Memory; });
+            // By the percentage as it is shown, so that those with the same do
+            // not change places at each reading.
+            std::stable_sort(part.Programs.begin(), part.Programs.end(), [](auto const& a, auto const& b)
+            {
+                auto one = std::round(a.Takes.Cpu), other = std::round(b.Takes.Cpu);
+                return one != other ? one > other : a.Takes.Memory > b.Takes.Memory;
+            });
             if (others.first) part.Programs.push_back({ L"", others.first, others.second.Done(time, now.Gpu) });
             // Short ones, such as a compiler's, are gone before they are seen.
             if (time > 0 && ended * 100 / time >= 0.5) part.Programs.push_back({ L"", 0, { ended * 100 / time, 0, 0, -1 } });

@@ -74,7 +74,7 @@ namespace winrt::Agentur::implementation
     fire_and_forget MainWindow::MeasureAsync()
     {
         // The graphics card may take longer to read than the time between.
-        if ((Meters().Visibility() == Visibility::Collapsed && m_page != Shown::Use) || std::exchange(m_measuring, true)) co_return;
+        if ((Meters().Visibility() == Visibility::Collapsed && m_page != Shown::Use && m_page != Shown::Settings) || std::exchange(m_measuring, true)) co_return;
         auto strong = get_strong();
         auto pc = m_pc;
         bool wanted = m_services && m_services->Settings.ShowHeat;
@@ -108,8 +108,15 @@ namespace winrt::Agentur::implementation
         }
         bool had = HeatMeter().Visibility() == Visibility::Visible;
         show(HeatMeter(), HeatRing(), HeatNumber(), now.Heat ? now.Heat->Percent() : -1, heat);
-        if (had != now.Heat.has_value())
-            PlaceMeters();
+        if (wanted && !now.Heat)
+        {
+            // The user asked for it, so its place is there, and the tip says what is missing.
+            HeatMeter().Visibility(Visibility::Visible);
+            HeatRing().Value(0);
+            HeatNumber().Text(L"\x2013");
+        }
+        if (had != wanted) PlaceMeters();
+        HeatStart().Visibility(now.HeatProgram.empty() ? Visibility::Collapsed : Visibility::Visible);
         show(MemoryMeter(), MemoryRing(), MemoryNumber(), now.Memory, Say(L"UseMemory", { Usage::Percent(now.Memory) + L" \x00B7 " + Usage::Bytes(now.MemoryUsed) }));
         std::wstring drives;
         for (auto const& drive : now.Drives)
@@ -124,6 +131,17 @@ namespace winrt::Agentur::implementation
         Automation::AutomationProperties::SetName(Meters(), Strings::Get(L"ResourceUse"));
         Automation::AutomationProperties::SetHelpText(Meters(), all);
     }
+
+    fire_and_forget MainWindow::StartHeatAsync()
+    {
+        auto program = m_pcNow.HeatProgram;
+        if (program.empty()) co_return;
+        // Windows asks the user first, and that can take its time.
+        co_await resume_background();
+        ::Agentur::Native::StartHeat(program);
+    }
+
+    void MainWindow::OnHeatStart(IInspectable const&, RoutedEventArgs const&) { StartHeatAsync(); }
 
     void MainWindow::OnUse()
     {
@@ -499,7 +517,7 @@ namespace winrt::Agentur::implementation
         ContentDialog dialog;
         dialog.XamlRoot(Root().XamlRoot());
         dialog.RequestedTheme(Root().ActualTheme());
-        dialog.Title(box_value(Strings::Format(L"LimitsTitle", { ::Agentur::Core::Chat::FileName(project.Folder) })));
+        dialog.Title(box_value(Strings::Format(L"LimitsTitle", { Strings::Project(project.Folder) })));
         dialog.Content(all);
         dialog.PrimaryButtonText(Strings::Get(L"LimitsSave"));
         dialog.CloseButtonText(Strings::Get(L"Cancel"));

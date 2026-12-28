@@ -28,6 +28,8 @@ namespace Agentur
         std::vector<Core::Ui::Project> Projects;
         /// Written and not sent, by conversation; "" is the empty chat's.
         std::map<std::wstring, Core::Agents::Message> Drafts;
+        /// What the app put in the empty chat's box last, for the user to send.
+        std::wstring Put;
         /// The agents' commands, by conversation.
         std::map<std::wstring, std::vector<Core::Chat::Command>> Commands;
 

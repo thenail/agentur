@@ -478,7 +478,7 @@
     <value>백그라운드에서 중지됨</value>
   </data>
   <data name="TodoCount" xml:space="preserve">
-    <value>{0}/{1} 완료</value>
+    <value>작업 목록: {0}/{1} 완료</value>
   </data>
   <data name="PageAllow" xml:space="preserve">
     <value>한 번 허용</value>
@@ -524,6 +524,9 @@
   </data>
   <data name="PageNewest" xml:space="preserve">
     <value>새 메시지</value>
+  </data>
+  <data name="PageLatest" xml:space="preserve">
+    <value>최신 메시지</value>
   </data>
   <data name="PageCopy" xml:space="preserve">
     <value>복사</value>
@@ -1572,7 +1575,7 @@
   <data name="TokenUse" xml:space="preserve">
     <value>토큰 사용량</value>
   </data>
-  <data name="TokensAll" xml:space="preserve">
+  <data name="AllProjects" xml:space="preserve">
     <value>모든 프로젝트</value>
   </data>
   <data name="TokensInput" xml:space="preserve">
@@ -1781,5 +1784,20 @@
   </data>
   <data name="PlansTitle.Text" xml:space="preserve">
     <value>요금제 사용량</value>
+  </data>
+  <data name="AllProjectsFull" xml:space="preserve">
+    <value>모든 프로젝트를 위한 대화</value>
+  </data>
+  <data name="AllProjectsTip" xml:space="preserve">
+    <value>여러 프로젝트 또는 모든 프로젝트와 관련된 일에 사용합니다</value>
+  </data>
+  <data name="HeatStart" xml:space="preserve">
+    <value>Core Temp 시작</value>
+  </data>
+  <data name="Unread" xml:space="preserve">
+    <value>읽지 않음</value>
+  </data>
+  <data name="MarkRead" xml:space="preserve">
+    <value>읽음으로 표시</value>
   </data>
 </root>

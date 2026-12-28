@@ -280,7 +280,7 @@ namespace Agentur
         }
         else if (id.empty())
             for (auto const& each : m_projects)
-                if (of.contains(std::to_wstring(each.Id))) names.Set(std::to_wstring(each.Id), Core::Chat::Visible(Core::Chat::FileName(each.Folder)));
+                if (of.contains(std::to_wstring(each.Id))) names.Set(std::to_wstring(each.Id), Core::Chat::Visible(Strings::Project(each.Folder, true)));
         answer.Set(L"names", names);
         m_send(answer);
     }

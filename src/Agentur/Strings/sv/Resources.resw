@@ -478,7 +478,7 @@
     <value>Stoppades i bakgrunden</value>
   </data>
   <data name="TodoCount" xml:space="preserve">
-    <value>{0} av {1} klara</value>
+    <value>Uppgiftslista: {0} av {1} klara</value>
   </data>
   <data name="PageAllow" xml:space="preserve">
     <value>Tillåt en gång</value>
@@ -524,6 +524,9 @@
   </data>
   <data name="PageNewest" xml:space="preserve">
     <value>Nya meddelanden</value>
+  </data>
+  <data name="PageLatest" xml:space="preserve">
+    <value>Senaste meddelandena</value>
   </data>
   <data name="PageCopy" xml:space="preserve">
     <value>Kopiera</value>
@@ -1572,7 +1575,7 @@
   <data name="TokenUse" xml:space="preserve">
     <value>Tokenanvändning</value>
   </data>
-  <data name="TokensAll" xml:space="preserve">
+  <data name="AllProjects" xml:space="preserve">
     <value>Alla projekt</value>
   </data>
   <data name="TokensInput" xml:space="preserve">
@@ -1781,5 +1784,20 @@
   </data>
   <data name="PlansTitle.Text" xml:space="preserve">
     <value>Abonnemangsanvändning</value>
+  </data>
+  <data name="AllProjectsFull" xml:space="preserve">
+    <value>Konversationer för alla projekt</value>
+  </data>
+  <data name="AllProjectsTip" xml:space="preserve">
+    <value>För sådant som gäller flera av dina projekt, eller alla</value>
+  </data>
+  <data name="HeatStart" xml:space="preserve">
+    <value>Starta Core Temp</value>
+  </data>
+  <data name="Unread" xml:space="preserve">
+    <value>Olästa</value>
+  </data>
+  <data name="MarkRead" xml:space="preserve">
+    <value>Markera som läst</value>
   </data>
 </root>

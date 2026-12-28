@@ -230,6 +230,24 @@
                             <InfoBadge x:Name="NavTodoCount" Grid.Column="2" Margin="0,0,14,0" VerticalAlignment="Center" Visibility="Collapsed" />
                         </Grid>
                     </ToggleButton>
+                    <Grid>
+                        <ToggleButton x:Name="NavAll" Style="{StaticResource SubtleToggleButton}" Width="Auto" Height="Auto" MinHeight="36" Margin="4,2,4,2" BorderThickness="0"
+                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="OnNavAll" ContextRequested="OnNavAllMenu">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Viewbox x:Name="NavAllIcon" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <TextBlock x:Name="NavAllText" Grid.Column="1" Margin="4,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                <Border x:Name="NavAllSign" Grid.Column="2" Margin="0,0,48,0" VerticalAlignment="Center" />
+                            </Grid>
+                        </ToggleButton>
+                        <Button x:Name="NavAllNew" Style="{StaticResource SubtleButton}" Width="28" Height="28" Margin="0,0,18,0" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnNavAllNew">
+                            <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        </Button>
+                    </Grid>
                     <!-- Comes and goes with the one under the list, which Windows shows when the list is longer than
                          its place. It keeps its room, or the list would grow and shrink with it. -->
                     <NavigationViewItemSeparator x:Name="NavLine" Opacity="0" />
@@ -320,6 +338,7 @@
                         <ToggleSwitch x:Name="AwakeSwitch" x:Uid="AwakeSwitch" Margin="0" Toggled="OnSwitched" />
                         <ToggleSwitch x:Name="HeatSwitch" x:Uid="HeatSwitch" Margin="0,12,0,0" Toggled="OnSwitched" />
                         <TextBlock x:Uid="HeatText" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                        <Button x:Name="HeatStart" Visibility="Collapsed" Margin="0,8,0,0" Click="OnHeatStart" />
                         <HyperlinkButton x:Uid="UseLink" Margin="-11,8,0,0" Click="OnShowUse" />
                         <TextBlock x:Uid="AboutHeader" Style="{StaticResource GroupHeader}" />
                         <TextBlock x:Name="VersionText" Style="{StaticResource SecondaryText}" />

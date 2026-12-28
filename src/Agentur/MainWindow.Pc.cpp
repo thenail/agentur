@@ -22,11 +22,16 @@ namespace winrt::Agentur::implementation
         /// From this on the three graphs stand beside each other with the disk
         /// below; otherwise the cards stand two and two.
         constexpr double Three = 860;
+        /// The same for four, with the temperature.
+        constexpr double Four = 980;
+        /// The cards, in m_pcCards and m_pcTrails.
+        enum : int { Cpu, Memory, Disk, Gpu, Heat, Cards };
         /// At the sides of the page, and the widest that it is.
         constexpr double Sides = 72, Most = 1200;
         constexpr int Colours = 8;
 
         Style Look(wchar_t const* name) { return Application::Current().Resources().Lookup(box_value(name)).as<Style>(); }
+        std::wstring Degrees(double value) { return std::to_wstring(std::lround(value)) + L" \x00B0" L"C"; }
         double Clock() { return static_cast<double>(GetTickCount64()) / 1000; }
         std::wstring Say(wchar_t const* key, std::initializer_list<std::wstring_view> values) { return Strings::Format(key, values); }
         ColumnDefinition Share(double part)
@@ -139,15 +144,17 @@ namespace winrt::Agentur::implementation
     {
         m_pcNow = now;
         m_pcAt = Clock();
-        m_pcTrails[0].Add(m_pcAt, now.Cpu);
-        m_pcTrails[1].Add(m_pcAt, now.Memory);
-        m_pcTrails[3].Add(m_pcAt, now.Gpu);
+        m_pcTrails[Cpu].Add(m_pcAt, now.Cpu);
+        m_pcTrails[Memory].Add(m_pcAt, now.Memory);
+        m_pcTrails[Gpu].Add(m_pcAt, now.Gpu);
+        m_pcTrails[Heat].Add(m_pcAt, now.Heat ? now.Heat->Hottest : -1);
+        if (now.Heat) m_heatTop = now.Heat->Most;
         if (m_page == Shown::Use) DrawPc();
     }
 
     void MainWindow::DrawPc()
     {
-        for (int i = 0; i < 4 && !m_pcCards[i].Whole; ++i)
+        for (int i = 0; i < Cards && !m_pcCards[i].Whole; ++i)
         {
             auto& card = m_pcCards[i];
             card.Whole = Border();
@@ -159,7 +166,7 @@ namespace winrt::Agentur::implementation
             number.Width(GridLength{ 0, GridUnitType::Auto });
             head.ColumnDefinitions().Append(number);
             TextBlock name;
-            name.Text(i == 0 ? L"CPU" : i == 1 ? hstring(Strings::Get(L"UseMemoryHeader/Text")) : i == 2 ? hstring(Strings::Get(L"MeterDisk")) : L"GPU");
+            name.Text(i == Cpu ? L"CPU" : i == Memory ? hstring(Strings::Get(L"UseMemoryHeader/Text")) : i == Disk ? hstring(Strings::Get(L"MeterDisk")) : i == Gpu ? L"GPU" : hstring(Strings::Get(L"MeterHeat")));
             name.Style(Look(L"SecondaryText"));
             name.VerticalAlignment(VerticalAlignment::Center);
             card.Number = TextBlock();
@@ -168,7 +175,7 @@ namespace winrt::Agentur::implementation
             head.Children().Append(name);
             head.Children().Append(card.Number);
             inside.Children().Append(head);
-            if (i == 2)
+            if (i == Disk)
             {
                 // How full it is does not change within a minute.
                 Grid bar;
@@ -225,23 +232,48 @@ namespace winrt::Agentur::implementation
             card.Caption.Style(Look(L"SecondaryCaption"));
             card.Caption.Margin(Thickness{ 0, 6, 0, 0 });
             card.Caption.TextTrimming(TextTrimming::CharacterEllipsis);
-            inside.Children().Append(card.Caption);
+            if (i == Heat)
+            {
+                card.Caption.TextWrapping(TextWrapping::Wrap);
+                // What the temperature takes, when it is not there.
+                Grid below;
+                below.ColumnSpacing(12);
+                below.ColumnDefinitions().Append(Share(1));
+                below.ColumnDefinitions().Append(ColumnDefinition());
+                below.ColumnDefinitions().GetAt(1).Width(GridLength{ 0, GridUnitType::Auto });
+                m_heatStart = HyperlinkButton();
+                m_heatStart.Content(box_value(Strings::Get(L"HeatStart")));
+                m_heatStart.Padding(Thickness{ 0, 0, 0, 0 });
+                m_heatStart.Margin(Thickness{ 0, 6, 0, 0 });
+                m_heatStart.FontSize(12);
+                m_heatStart.Visibility(Visibility::Collapsed);
+                ToolTipService::SetToolTip(m_heatStart, box_value(Strings::Get(L"HeatNeeds")));
+                m_heatStart.Click([this](auto&&, auto&&) { StartHeatAsync(); });
+                Grid::SetColumn(m_heatStart, 1);
+                below.Children().Append(card.Caption);
+                below.Children().Append(m_heatStart);
+                inside.Children().Append(below);
+            }
+            else inside.Children().Append(card.Caption);
             card.Whole.Child(inside);
             UseCards().Children().Append(card.Whole);
         }
         PlaceUse();
 
+        m_heatStart.Visibility(m_pcNow.HeatProgram.empty() ? Visibility::Collapsed : Visibility::Visible);
         auto minute = Strings::Get(L"UseMinute");
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < Cards; ++i)
         {
+            if (i == Heat && !m_useHeat) continue;
             auto& card = m_pcCards[i];
             auto const& now = m_pcNow;
-            double value = i == 0 ? now.Cpu : i == 1 ? now.Memory : i == 2 ? (now.Drives.empty() ? -1 : now.Drives.front().Percent) : now.Gpu;
-            card.Number.Text(Usage::Percent(value));
+            double value = i == Cpu ? now.Cpu : i == Memory ? now.Memory : i == Disk ? (now.Drives.empty() ? -1 : now.Drives.front().Percent) : now.Gpu;
+            card.Number.Text(i != Heat ? Usage::Percent(value) : now.Heat ? Degrees(now.Heat->Hottest) : L"\x2013");
             std::wstring caption = minute;
-            if (i == 0 && now.Heat) caption = std::to_wstring(std::lround(now.Heat->Hottest)) + L" \x00B0" L"C";
-            if (i == 1 && now.Memory > 0) caption = Say(L"UseOf", { Usage::Bytes(now.MemoryUsed), Usage::Bytes(now.MemoryUsed * 100 / now.Memory) });
-            if (i == 2)
+            // Not installed, or it does not tell. Otherwise there is a button that starts it.
+            if (i == Heat && !now.Heat && now.HeatProgram.empty()) caption = Strings::Get(L"HeatNeeds");
+            if (i == Memory && now.Memory > 0) caption = Say(L"UseOf", { Usage::Bytes(now.MemoryUsed), Usage::Bytes(now.MemoryUsed * 100 / now.Memory) });
+            if (i == Disk)
             {
                 caption.clear();
                 std::wstring all;
@@ -261,12 +293,13 @@ namespace winrt::Agentur::implementation
                 auto width = card.Plot.Whole.ActualWidth();
                 // The projects are measured by themselves, a moment before or after.
                 auto at = (std::max)(m_pcAt, m_sharesAt);
-                DrawTrail(card.Plot, m_pcTrails[i], at, width, 100, 0);
-                size_t which = i == 0 ? 0 : i == 1 ? 1 : 2;
-                double top = i != 1 ? 100 : now.Memory > 0 ? now.MemoryUsed * 100 / now.Memory : 0;
+                DrawTrail(card.Plot, m_pcTrails[i], at, width, i == Heat ? m_heatTop : 100, 0);
+                size_t which = i == Cpu ? 0 : i == Memory ? 1 : 2;
+                double top = i != Memory ? 100 : now.Memory > 0 ? now.MemoryUsed * 100 / now.Memory : 0;
                 for (auto const& [name, trails] : m_trails)
                 {
-                    if (!name.starts_with(L"project:")) continue;
+                    // Nobody can tell which project the heat is from.
+                    if (i == Heat || !name.starts_with(L"project:")) continue;
                     auto known = card.Lines.find(name);
                     if (known == card.Lines.end())
                     {
@@ -291,8 +324,8 @@ namespace winrt::Agentur::implementation
                 if (there)
                 {
                     card.Cross.Margin(Thickness{ (std::max)(width * (1 - there->first / Usage::Trail::Length) - 1, 0.0), 0, 0, 0 });
-                    caption = Say(L"UseAgo", { std::to_wstring(std::lround(there->first)), Usage::Percent(there->second) });
-                    DrawReadout(i, there->first, width * (1 - there->first / Usage::Trail::Length), width, at);
+                    caption = Say(L"UseAgo", { std::to_wstring(std::lround(there->first)), i == Heat ? Degrees(there->second) : Usage::Percent(there->second) });
+                    if (i != Heat) DrawReadout(i, there->first, width * (1 - there->first / Usage::Trail::Length), width, at);
                 }
                 else card.Readout.Visibility(Visibility::Collapsed);
             }
@@ -329,7 +362,7 @@ namespace winrt::Agentur::implementation
             if (trails == m_trails.end()) continue;
             // Not what it was at another time.
             if (auto was = trails->second[which].Near(now, ago); was && std::abs(was->first - ago) < 5)
-                lines.push_back({ was->second, ::Agentur::Core::Chat::FileName(project.Folder), name });
+                lines.push_back({ was->second, Strings::Project(project.Folder, true), name });
         }
         // The highest line first.
         std::stable_sort(lines.begin(), lines.end(), [](auto const& a, auto const& b) { return a.Value > b.Value; });
@@ -386,29 +419,36 @@ namespace winrt::Agentur::implementation
         auto page = UsePage().ActualWidth(), inside = (std::min)(page - Sides, Most);
         m_useWide = page >= Wide;
         m_useMore = std::clamp((inside - Three) / 3, 0.0, 90.0);
-        uint32_t across = inside >= Three ? 3 : 2;
+        bool heat = m_services && m_services->Settings.ShowHeat;
+        uint32_t across = heat ? (inside >= Four ? 4 : 2) : inside >= Three ? 3 : 2;
         auto cards = UseCards();
-        if (!m_pcCards[3].Whole || m_useAcross == across) return;
+        if (!m_pcCards[Heat].Whole || (m_useAcross == across && m_useHeat == heat)) return;
         m_useAcross = across;
+        m_useHeat = heat;
         cards.ColumnDefinitions().Clear();
         cards.RowDefinitions().Clear();
         cards.ColumnSpacing(Gap);
         cards.RowSpacing(Gap);
         for (uint32_t i = 0; i < across; ++i) cards.ColumnDefinitions().Append(Share(1));
-        for (uint32_t i = 0; i < 2; ++i)
+        for (uint32_t i = 0; i < (heat && across == 2 ? 3u : 2u); ++i)
         {
             RowDefinition row;
             row.Height(GridLength{ 0, GridUnitType::Auto });
             cards.RowDefinitions().Append(row);
         }
-        // CPU, memory, disk and GPU; or the disk by itself below the graphs.
-        std::array<std::pair<int, int>, 4> two{ { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 } } }, three{ { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 0, 2 } } };
-        for (uint32_t i = 0; i < 4; ++i)
+        // The graphs in the order of the rings, and the disk by itself below
+        // them; without the temperature, two and two have no room left over.
+        std::vector<int> order{ Cpu, Memory, Gpu };
+        if (heat) order.insert(order.begin() + 1, Heat);
+        bool below = heat || across == 3;
+        order.insert(below ? order.end() : order.begin() + 2, Disk);
+        m_pcCards[Heat].Whole.Visibility(heat ? Visibility::Visible : Visibility::Collapsed);
+        for (size_t i = 0; i < order.size(); ++i)
         {
-            auto [row, column] = (across == 3 ? three : two)[i];
-            Grid::SetRow(m_pcCards[i].Whole, row);
-            Grid::SetColumn(m_pcCards[i].Whole, column);
-            Grid::SetColumnSpan(m_pcCards[i].Whole, across == 3 && i == 2 ? 3 : 1);
+            auto const& card = m_pcCards[order[i]].Whole;
+            Grid::SetRow(card, static_cast<int>(i / across));
+            Grid::SetColumn(card, static_cast<int>(i % across));
+            Grid::SetColumnSpan(card, below && order[i] == Disk ? across : 1);
         }
     }
 }

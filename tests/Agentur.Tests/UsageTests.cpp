@@ -52,11 +52,12 @@ TEST(Usage_CountsWhatHasEnded)
     CHECK(Near(50, part.Takes.Cpu));
     CHECK(Near(500 * Mega, part.Takes.Memory));
     CHECK_EQ(size_t(3), part.Programs.size());
-    CHECK_EQ(std::wstring(L"Claude Code"), part.Programs[0].Name);
-    CHECK(Near(10, part.Programs[0].Takes.Cpu));
+    // The most CPU first, though it has less memory.
+    CHECK_EQ(std::wstring(L"Claude Code"), part.Programs[1].Name);
+    CHECK(Near(10, part.Programs[1].Takes.Cpu));
     // Those that were not there before have all their time from since.
-    CHECK_EQ(2, part.Programs[1].Count);
-    CHECK(Near(20, part.Programs[1].Takes.Cpu));
+    CHECK_EQ(2, part.Programs[0].Count);
+    CHECK(Near(20, part.Programs[0].Takes.Cpu));
     CHECK(part.Programs[2].Name.empty() && Near(20, part.Programs[2].Takes.Cpu));
     CHECK_EQ(-1.0, part.Takes.Gpu);
 
@@ -255,8 +256,17 @@ TEST(Usage_OutsideAndTheRest)
     now = reading(110, 1000, {}, many);
     shares = Usage::Between(&before, now);
     CHECK_EQ(size_t(13), shares.Rest->Programs.size());
-    CHECK_EQ(std::wstring(L"P0"), shares.Rest->Programs[0].Name);
+    CHECK_EQ(std::wstring(L"P29"), shares.Rest->Programs[0].Name);
+    CHECK_EQ(std::wstring(L"P0"), shares.Rest->Programs[11].Name);
+    // Together they have more than any, and are still last.
     CHECK_EQ(18, shares.Rest->Programs[12].Count);
+
+    // Two that show the same percentage keep their places, by memory.
+    now = reading(110, 1000, {}, { One(5, L"A", 1.2, Mega), One(6, L"B", 0.9, 2 * Mega), One(7, L"C", 3, 0) });
+    shares = Usage::Between(&before, now);
+    std::wstring names;
+    for (auto const& program : shares.Rest->Programs) names += program.Name;
+    CHECK_EQ(std::wstring(L"CBA"), names);
 }
 
 TEST(Usage_RowsOfWhatRunsOutside)

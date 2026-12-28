@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "MainWindow.xaml.h"
+#include "Central.h"
 #include "Rings.h"
 #if __has_include("MainWindow.g.cpp")
 #include "MainWindow.g.cpp"
@@ -43,6 +44,7 @@ namespace winrt::Agentur::implementation
         if (auto theme = ::Agentur::CommandLine::Value(L"--theme"))
             AppWindow().TitleBar().PreferredTheme(_wcsicmp(theme->c_str(), L"dark") == 0 ? TitleBarTheme::Dark : TitleBarTheme::Light);
         SetTitleBar(AppTitleBar());
+        AppTitleBar().LayoutUpdated([this](auto&&, auto&&) { HoldBar(); });
         for (auto const& ring : { CpuRing(), HeatRing(), MemoryRing(), DiskRing(), GpuRing() }) ::Agentur::Rings::Heed(ring);
 
         // The window owns its icon; Windows frees a shared one itself.
@@ -67,6 +69,11 @@ namespace winrt::Agentur::implementation
         NavTokensIcon().Child(::Agentur::Icons::Get(L"tokens"));
         Automation::AutomationProperties::SetName(NavTokens(), Strings::Get(L"TokenUse"));
         Nav().Loaded([this, heard = false](auto&&, auto&&) mutable { if (!std::exchange(heard, true)) HearLine(); });
+        NavAllText().Text(Strings::Get(L"AllProjects"));
+        NavAllIcon().Child(::Agentur::Icons::Get(L"chat"));
+        auto inAll = Strings::Format(L"NewIn", { Strings::Get(L"AllProjects") });
+        ToolTipService::SetToolTip(NavAllNew(), box_value(inAll));
+        Automation::AutomationProperties::SetName(NavAllNew(), inAll);
         NavTodoText().Text(Strings::Get(L"TodoPage"));
         NavTodoIcon().Child(::Agentur::Icons::Get(L"todo"));
         Automation::AutomationProperties::SetName(NavTodo(), Strings::Get(L"TodoPage"));
@@ -74,6 +81,40 @@ namespace winrt::Agentur::implementation
         NavAdd().Icon(::Agentur::Icons::Get(L"addproject"));
         PermissionLink().Content(box_value(Strings::Get(L"PermissionHistory")));
         TokensLink().Content(box_value(Strings::Get(L"TokenUse")));
+    }
+
+    void MainWindow::HoldBar()
+    {
+        auto root = AppTitleBar().XamlRoot();
+        if (!root || !AppWindow()) return;
+        std::vector<Windows::Graphics::RectInt32> taken;
+        auto take = [&, scale = root.RasterizationScale()](FrameworkElement const& each)
+        {
+            if (each.Visibility() == Visibility::Collapsed || each.ActualWidth() <= 0 || each.ActualHeight() <= 0) return;
+            auto at = each.TransformToVisual(nullptr).TransformBounds({ 0, 0, static_cast<float>(each.ActualWidth()), static_cast<float>(each.ActualHeight()) });
+            auto pixels = [&](float value) { return static_cast<int32_t>(std::lround(value * scale)); };
+            taken.push_back({ pixels(at.X), pixels(at.Y), pixels(at.Width), pixels(at.Height) });
+        };
+        auto buttons = [&](auto const& self, DependencyObject const& in) -> void
+        {
+            for (int i = 0; i < Media::VisualTreeHelper::GetChildrenCount(in); ++i)
+            {
+                auto child = Media::VisualTreeHelper::GetChild(in, i);
+                // The box has buttons of its own, and is taken whole.
+                if (child == SearchArea()) take(SearchArea());
+                else if (auto button = child.try_as<Button>())
+                {
+                    if (button.IsEnabled()) take(button);
+                }
+                else if (auto element = child.try_as<UIElement>(); !element || element.Visibility() == Visibility::Visible) self(self, child);
+            }
+        };
+        buttons(buttons, AppTitleBar());
+
+        // Asked each time, since the control writes its own there too.
+        auto bar = Microsoft::UI::Input::InputNonClientPointerSource::GetForWindowId(AppWindow().Id());
+        auto had = bar.GetRegionRects(Microsoft::UI::Input::NonClientRegionKind::Passthrough);
+        if (!std::equal(had.begin(), had.end(), taken.begin(), taken.end())) bar.SetRegionRects(Microsoft::UI::Input::NonClientRegionKind::Passthrough, taken);
     }
 
     void MainWindow::OnPaneToggle(TitleBar const&, IInspectable const&)
@@ -337,7 +378,7 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::DoKey(std::wstring const& key)
     {
-        if (key == L"N") NewConversation(Here());
+        if (key == L"N") NewHere();
         else if (key == L"F")
         {
             if (SearchArea().Visibility() == Visibility::Collapsed) OnPaneToggle(nullptr, nullptr);
@@ -359,6 +400,7 @@ namespace winrt::Agentur::implementation
             for (size_t i = in ? *in + 1 : 0; i < m_panels.size() && m_page == Shown::Chat; ++i)
                 if (m_panels[i].as<UIElement>().Visibility() == Visibility::Visible) return m_panels[i]->FocusComposer();
             if (m_page == Shown::Todo) return (void)NavTodo().Focus(FocusState::Keyboard);
+            if (NavAll().IsChecked().Value()) return (void)NavAll().Focus(FocusState::Keyboard);
             if (NavTokens().IsChecked().Value()) return (void)NavTokens().Focus(FocusState::Keyboard);
             auto item = Nav().SelectedItem().try_as<NavigationViewItem>();
             (item ? item : Nav().IsPaneOpen() ? NavAdd() : m_newItem).Focus(FocusState::Keyboard);
@@ -463,6 +505,13 @@ namespace winrt::Agentur::implementation
             auto element = other->second.Line ? other->second.Line.as<FrameworkElement>() : other->second.Item.as<FrameworkElement>();
             if (!element.IsLoaded()) continue;
             auto [top, bottom] = place(element);
+            // What is unread stays above them all.
+            if (each.Unread)
+            {
+                first = last = (std::max)(first, bottom);
+                end = first + 36;
+                continue;
+            }
             if (each.Is == RowKind::Place || each.Is == RowKind::Line) end = bottom;
             above = above && each.Is != RowKind::Line && each.Is != RowKind::Place && (each.Is != RowKind::Project || each.Favorite);
             if (above && each.Is == RowKind::Project) blocks.push_back({ std::stoll(each.Id), top, top });
@@ -728,6 +777,7 @@ namespace winrt::Agentur::implementation
 
         auto queue = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
         HeatLabel().Text(Strings::Get(L"MeterHeat"));
+        HeatStart().Content(box_value(Strings::Get(L"HeatStart")));
         MemoryLabel().Text(Strings::Get(L"MeterMemory"));
         DiskLabel().Text(Strings::Get(L"MeterDisk"));
         m_pcRounds = queue.CreateTimer();
@@ -884,16 +934,24 @@ namespace winrt::Agentur::implementation
         std::vector<NavigationViewItemBase> wanted;
         std::set<std::wstring> keys;
         PlaceTodo(compact);
+        DrawAll(compact);
         for (auto const& row : rows)
         {
+            // There is no room for it beside the icons, and the line is enough.
+            if (row.Is == RowKind::Heading && compact) continue;
             auto key = KeyOf(row);
             keys.insert(key);
             auto& drawn = m_drawn[key];
-            if (row.Is == RowKind::Line)
+            if (row.Is == RowKind::Line || row.Is == RowKind::Heading)
             {
                 if (!drawn.Line)
                 {
-                    drawn.Line = NavigationViewItemSeparator();
+                    if (row.Is == RowKind::Line) drawn.Line = NavigationViewItemSeparator();
+                    else
+                    {
+                        drawn.Line = NavigationViewItemHeader();
+                        drawn.Line.Content(box_value(row.Title));
+                    }
                     drawn.Line.Tag(box_value(key));
                 }
                 wanted.push_back(drawn.Line);
@@ -908,7 +966,7 @@ namespace winrt::Agentur::implementation
                     drawn.Item.ContextRequested([this](UIElement const& sender, Input::ContextRequestedEventArgs const& e) { OpenMenu(sender.as<NavigationViewItem>(), e); });
                 if (row.Is == RowKind::Conversation)
                 {
-                    auto over = [this, id = row.Id](bool on) { return box_value(Input::PointerEventHandler([this, id, on](auto&&, auto&&) { PointAt(id, on); })); };
+                    auto over = [this, key](bool on) { return box_value(Input::PointerEventHandler([this, key, on](auto&&, auto&&) { PointAt(key, on); })); };
                     drawn.Item.AddHandler(UIElement::PointerEnteredEvent(), over(true), true);
                     for (auto const& gone : { UIElement::PointerExitedEvent(), UIElement::PointerCanceledEvent(), UIElement::PointerCaptureLostEvent() }) drawn.Item.AddHandler(gone, over(false), true);
                 }
@@ -940,8 +998,14 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::Select()
     {
+        MarkAll();
         if (m_page != Shown::Chat) return;
-        auto drawn = m_drawn.find(std::to_wstring(static_cast<int>(RowKind::Conversation)) + L":" + Panel()->Id());
+        Row wanted;
+        wanted.Id = Panel()->Id();
+        auto drawn = m_drawn.find(KeyOf(wanted));
+        // Where the user chose it, or the only place that it has.
+        wanted.Unread = true;
+        if (auto unread = m_drawn.find(KeyOf(wanted)); unread != m_drawn.end() && (drawn == m_drawn.end() || m_model.Held() == wanted.Id)) drawn = unread;
         // With nothing selected, the bar stays by the one before.
         auto item = drawn != m_drawn.end() ? drawn->second.Item : Panel()->Id().empty() || Panel()->Id() == m_empty ? (Nav().IsPaneOpen() ? nullptr : m_newItem) : nullptr;
         m_syncing = true;
@@ -977,7 +1041,15 @@ namespace winrt::Agentur::implementation
             auto title = text(row.Title, nullptr);
             title.VerticalAlignment(VerticalAlignment::Center);
             if (row.Bold || row.State == Ui::Showing::Waiting) title.FontWeight(Windows::UI::Text::FontWeights::SemiBold());
-            line.Children().Append(title);
+            if (row.Unread && !compact)
+            {
+                StackPanel both;
+                both.Margin(Thickness{ 0, 4, 0, 6 });
+                both.Children().Append(title);
+                both.Children().Append(text(row.From, L"RowSecond"));
+                line.Children().Append(both);
+            }
+            else line.Children().Append(title);
 
             StackPanel end;
             end.Orientation(Orientation::Horizontal);
@@ -1003,7 +1075,8 @@ namespace winrt::Agentur::implementation
             when.VerticalAlignment(VerticalAlignment::Center);
             drawn.When = when;
             drawn.Cross = nullptr;
-            if (compact) end.Children().Append(when);
+            // Among the unread it says that it is read. What waits for an answer stays until it has one.
+            if (compact || (row.Unread && !row.Bold)) end.Children().Append(when);
             else
             {
                 Button cross;
@@ -1015,12 +1088,13 @@ namespace winrt::Agentur::implementation
                 cross.HorizontalAlignment(HorizontalAlignment::Right);
                 cross.IsTabStop(false);
                 FontIcon sign;
-                sign.Glyph(L"\xE711");
+                sign.Glyph(row.Unread ? L"\xE73E" : L"\xE711");
                 sign.FontSize(10);
                 cross.Content(sign);
-                ToolTipService::SetToolTip(cross, box_value(Strings::Get(L"MenuHide")));
-                Automation::AutomationProperties::SetName(cross, Strings::Get(L"MenuHide") + L", " + row.Title);
-                cross.Click([this, id = row.Id](auto&&, auto&&) { Hide(id); });
+                auto what = Strings::Get(row.Unread ? L"MarkRead" : L"MenuHide");
+                ToolTipService::SetToolTip(cross, box_value(what));
+                Automation::AutomationProperties::SetName(cross, what + L", " + row.Title);
+                cross.Click([this, id = row.Id, unread = row.Unread](auto&&, auto&&) { unread ? Ask(Link::Type::Read, { { L"id", id } }) : Hide(id); });
                 // Or the conversation would open too.
                 cross.Tapped([](auto&&, Input::TappedRoutedEventArgs const& e) { e.Handled(true); });
                 drawn.Cross = cross;
@@ -1095,7 +1169,7 @@ namespace winrt::Agentur::implementation
                     auto name = Strings::Format(L"NewIn", { row.Title });
                     ToolTipService::SetToolTip(plus, box_value(name));
                     Automation::AutomationProperties::SetName(plus, name);
-                    plus.Click([this, folder = row.Tip](auto&&, auto&&) { m_wantsNew = true; BeginInAsync(folder); });
+                    plus.Click([this, folder = row.Tip](auto&&, auto&&) { BeginNew(folder); });
                     // Or the row would open or close too.
                     plus.Tapped([](auto&&, Input::TappedRoutedEventArgs const& e) { e.Handled(true); });
                     end.Children().Append(plus);
@@ -1155,9 +1229,9 @@ namespace winrt::Agentur::implementation
         if (row.Is == RowKind::MoreProjects || row.Is == RowKind::More) ToolTipService::SetToolTip(item, compact ? box_value(row.Title) : nullptr);
     }
 
-    void MainWindow::PointAt(std::wstring const& id, bool on)
+    void MainWindow::PointAt(std::wstring const& key, bool on)
     {
-        auto found = m_drawn.find(std::to_wstring(static_cast<int>(RowKind::Conversation)) + L":" + id);
+        auto found = m_drawn.find(key);
         if (found == m_drawn.end() || std::exchange(found->second.Over, on) == on || !found->second.Cross) return;
         found->second.When.Opacity(on ? 0 : 1);
         found->second.Cross.Visibility(on ? Visibility::Visible : Visibility::Collapsed);
@@ -1189,6 +1263,7 @@ namespace winrt::Agentur::implementation
         {
             bool idle = row.State == Ui::Showing::Idle || row.State == Ui::Showing::Failed;
             add(L"MenuRename", [this, row] { RenameAsync(row.Id, row.Title); });
+            if (row.Bold) add(L"MarkRead", [this, row] { Ask(Link::Type::Read, { { L"id", row.Id } }); });
             add(row.Pinned ? L"MenuUnpin" : L"MenuPin", [this, row] { Ask(Link::Type::Pin, { { L"id", row.Id }, { L"on", !row.Pinned } }); });
             if (auto there = PanelOf(row.Id); there && *there + 1 < m_panels.size()) add(L"BoardOff", [this, row] { if (auto now = PanelOf(row.Id)) ClosePanel(*now); });
             else add(L"MenuBoard", [this, row] { PinToBoard(row.Id); }, m_panels.size() < Ui::Arrangement::Most);
@@ -1247,7 +1322,7 @@ namespace winrt::Agentur::implementation
         {
             auto id = std::stoll(row.Id);
             auto folder = row.Tip;
-            add(L"NewConversation", [this, folder] { m_wantsNew = true; BeginInAsync(folder); }, !row.Gone);
+            add(L"NewConversation", [this, folder] { BeginNew(folder); }, !row.Gone);
             auto repository = m_services->Git->Of(folder);
             bool git = !row.Gone && repository && repository->Git;
             if (git) add(L"NewInCopy", [this, folder] { NewCopyAsync(folder); }, !repository->Now.Commit.empty());
@@ -1360,7 +1435,7 @@ namespace winrt::Agentur::implementation
             auto status = Status(id);
             auto project = status ? status->Find(L"project") : nullptr;
             for (auto const& each : m_services->Projects)
-                if (project && static_cast<double>(each.Id) == project->AsNumber().value_or(0)) return each.Folder.substr(each.Folder.find_last_of(L'\\') + 1);
+                if (project && static_cast<double>(each.Id) == project->AsNumber().value_or(0)) return Strings::Project(each.Folder);
             return {};
         };
         // By project, that of the best one first.
@@ -1603,7 +1678,7 @@ namespace winrt::Agentur::implementation
     void MainWindow::OnNewAccelerator(Input::KeyboardAccelerator const&, Input::KeyboardAcceleratorInvokedEventArgs const& e)
     {
         e.Handled(true);
-        NewConversation(Here());
+        NewHere();
     }
 
     void MainWindow::OnItemInvoked(NavigationView const&, NavigationViewItemInvokedEventArgs const& e)
@@ -1611,7 +1686,7 @@ namespace winrt::Agentur::implementation
         auto item = e.InvokedItemContainer();
         if (!item) return;
         std::wstring key(unbox_value_or<hstring>(item.Tag(), L""));
-        if (key == L"new") return NewConversation(Here());
+        if (key == L"new") return NewHere();
         if (item == NavAdd())
         {
             AddProject();
@@ -1653,6 +1728,20 @@ namespace winrt::Agentur::implementation
             for (auto const& each : m_services->Projects)
                 if (auto project = status->Find(L"project"); project && project->AsNumber().value_or(0) == static_cast<double>(each.Id)) return each.Folder;
         return TextOf(*status, L"folder");
+    }
+
+    void MainWindow::NewHere()
+    {
+        if (!m_services) return;
+        ClearBox();
+        NewConversation(Here());
+    }
+
+    void MainWindow::BeginNew(std::wstring const& folder)
+    {
+        ClearBox();
+        m_wantsNew = true;
+        BeginInAsync(folder);
     }
 
     void MainWindow::NewConversation(std::wstring const& folder)
@@ -1765,6 +1854,7 @@ namespace winrt::Agentur::implementation
             return status && !IsSet(*status, L"hidden");
         }, now);
         AppTitleBar().IsBackButtonEnabled(!m_visited.Empty());
+        HoldBar();
     }
 
     void MainWindow::GoBack()
@@ -1805,7 +1895,12 @@ namespace winrt::Agentur::implementation
         }
         auto drawn = m_drawn.find(std::wstring(unbox_value_or<hstring>(item.Tag(), L"")));
         if (drawn != m_drawn.end() && drawn->second.Shows.Is == RowKind::Conversation)
-            GetKeyState(VK_CONTROL) < 0 ? PinToBoard(drawn->second.Shows.Id) : Open(drawn->second.Shows.Id);
+        {
+            auto row = drawn->second.Shows;
+            if (GetKeyState(VK_CONTROL) < 0) return PinToBoard(row.Id);
+            m_model.Hold(row.Unread ? row.Id : std::wstring());
+            Open(row.Id);
+        }
     }
 
     void MainWindow::ShowPage(Shown page, std::optional<std::wstring> const& chat)
@@ -1824,6 +1919,7 @@ namespace winrt::Agentur::implementation
         SettingsPage().Visibility(when(Shown::Settings));
         NavTodo().IsChecked(page == Shown::Todo);
         NavTokens().IsChecked(page == Shown::Tokens && m_tokensOf.empty() && !m_tokensProject);
+        MarkAll();
         UsePage().Visibility(when(Shown::Use));
         PlansPage().Visibility(when(Shown::Plans));
         PlaceList();

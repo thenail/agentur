@@ -2,6 +2,7 @@
 #include "Recording.h"
 #include "Times.h"
 #include "Ui/MainModel.h"
+#include "Central.h"
 #include "Ui/Visited.h"
 
 #include <algorithm>
@@ -33,16 +34,24 @@ namespace
         std::vector<Project> Projects{ { 1, L"C:\\Dev\\One" }, { 2, L"C:\\Dev\\Two" } };
         MainModel Model;
 
-        std::vector<Row> Rows()
+        std::vector<Row> Whole()
         {
             Model.SetConversations(Conversations);
             Model.SetProjects(Projects);
             return Model.Rows(Now, Recording::English().Say, L"en-US");
         }
-        std::wstring Order()
+        /// The projects: without what is unread, which is above them.
+        std::vector<Row> Rows()
+        {
+            auto rows = Whole();
+            std::erase_if(rows, [](auto const& row) { return row.Unread; });
+            return rows;
+        }
+        std::wstring Order() { return Order(Rows()); }
+        std::wstring Order(std::vector<Row> const& rows)
         {
             std::wstring all;
-            for (auto const& row : Rows()) all += row.Is == Kind::Line ? L"- " : row.Is == Kind::Place ? L"* " : (row.Is == Kind::Project ? L"#" : row.Is == Kind::More ? L"+" : row.Is == Kind::MoreProjects ? L"~" : L"") + row.Id + L" ";
+            for (auto const& row : rows) all += row.Is == Kind::Heading ? L"[" + row.Title + L"] " : row.Unread && row.Is == Kind::Conversation ? L"!" + row.Id + L" " : row.Is == Kind::Line ? L"- " : row.Is == Kind::Place ? L"* " : (row.Is == Kind::Project ? L"#" : row.Is == Kind::More ? L"+" : row.Is == Kind::MoreProjects ? L"~" : L"") + row.Id + L" ";
             return all;
         }
     };
@@ -115,6 +124,60 @@ TEST(Main_OldProjectsAreFoldedAway)
     given.Projects[1].Position = 0;
     given.Model.Select(L"b");
     CHECK_EQ(given.Order(), std::wstring(L"#1 a #2 b "));
+}
+
+TEST(Main_AllProjectsIsNotInTheList)
+{
+    Given given;
+    given.Projects.push_back({ 3, Agentur::Core::Central::Folder() });
+    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"c", 3, 4), Conversation(L"d", 3, 2, L"working") };
+    CHECK_EQ(given.Order(), std::wstring(L"#1 a "));
+    auto all = given.Model.AllProjects(Recording::English().Say);
+    CHECK_EQ(all.Title, std::wstring(L"All projects"));
+    CHECK(all.Id == L"3" && all.Shows == Sign::Working);
+    CHECK_EQ(given.Model.LatestForAll(), std::wstring(L"d"));
+    given.Conversations.resize(1);
+    CHECK(given.Model.LatestForAll().empty());
+}
+
+TEST(Main_WhatIsUnreadIsFirst)
+{
+    Given given;
+    given.Projects.push_back({ 3, Agentur::Core::Central::Folder() });
+    given.Conversations = { Conversation(L"a", 1, 3), Conversation(L"b", 2, 1), Conversation(L"c", 3, 2), Conversation(L"d", 2, 5, L"waiting"), Conversation(L"e", 1, 4, L"working") };
+    CHECK_EQ(given.Order(given.Whole()), std::wstring(L"[Unread] !d - #1 a e #2 d b "));
+    for (auto i : { 0, 2, 4 }) given.Conversations[i].Set(L"unread", true);
+    // The one that waits first, then the latest; what works is not done.
+    CHECK_EQ(given.Order(given.Whole()), std::wstring(L"[Unread] !d !c !a - #1 a e #2 d b "));
+    CHECK_EQ(given.Whole()[1].From, std::wstring(L"Two"));
+    CHECK_EQ(given.Whole()[2].From, std::wstring(L"All projects"));
+
+    // Opened from there it stays, read, until another is on show.
+    given.Model.Hold(L"a");
+    given.Model.Select(L"a");
+    given.Conversations[0].Set(L"unread", false);
+    CHECK_EQ(given.Order(given.Whole()), std::wstring(L"[Unread] !d !c !a - #1 a e #2 d b "));
+    given.Model.Select(L"b");
+    CHECK_EQ(given.Order(given.Whole()), std::wstring(L"[Unread] !d !c - #1 a e #2 d b "));
+
+    // Hidden ones are not there, nor those in a project that is.
+    given.Conversations[2].Set(L"hidden", true);
+    given.Projects[1].Hidden = true;
+    CHECK_EQ(given.Order(given.Whole()), std::wstring(L"#1 a e "));
+}
+
+TEST(Main_ManyUnreadAreCut)
+{
+    Given given;
+    for (int i = 0; i < 8; ++i)
+    {
+        given.Conversations.push_back(Conversation(std::to_wstring(i), 1, i + 1));
+        given.Conversations.back().Set(L"unread", true);
+    }
+    given.Projects[0].Closed = true;
+    CHECK_EQ(given.Order(given.Whole()), std::wstring(L"[Unread] !0 !1 !2 !3 !4 +unread - #1 "));
+    given.Model.ShowMore(0);
+    CHECK_EQ(given.Order(given.Whole()), std::wstring(L"[Unread] !0 !1 !2 !3 !4 !5 !6 !7 - #1 "));
 }
 
 TEST(Main_AnAddedProjectIsShownThoughEmpty)

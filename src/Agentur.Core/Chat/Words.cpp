@@ -215,6 +215,27 @@ namespace Agentur::Core::Chat
         return words;
     }
 
+    std::wstring OwnWords(std::wstring const& written, std::wstring const& put)
+    {
+        // The box has line breaks of its own.
+        auto plain = [](std::wstring_view text)
+        {
+            std::wstring out;
+            for (size_t i = 0; i < text.size(); ++i)
+            {
+                if (text[i] == L'\r' && i + 1 < text.size() && text[i + 1] == L'\n') continue;
+                out += text[i] == L'\r' ? L'\n' : text[i];
+            }
+            out.erase(out.find_last_not_of(L" \t\n") + 1);
+            return out;
+        };
+        auto all = plain(written), its = plain(put);
+        if (its.empty() || !all.ends_with(its)) return written;
+        auto own = all.substr(0, all.size() - its.size());
+        if (!own.empty() && !own.ends_with(L'\n')) return written;
+        return plain(own);
+    }
+
     std::wstring WithoutNotes(std::wstring_view text)
     {
         // These only wrap what is meant to be read.

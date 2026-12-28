@@ -7,7 +7,6 @@
 'use strict'
 
 const list = document.getElementById('list')
-const todo = document.getElementById('todo')
 const newest = document.getElementById('newest')
 const pending = document.getElementById('pending')
 const spoken = document.getElementById('spoken')
@@ -55,10 +54,14 @@ function askSteps(view) {
   post('steps', { item: view.id })
 }
 
+/** The agent's own list of what it is to do in this turn. */
+const tasksOf = (tasks) => make('ul', { class: 'tasks' }, ...tasks.map((t) => make('li', { class: t.state },
+  t.state === 'done' || t.state === 'running' ? icon(t.state === 'done' ? 'done' : 'working') : sign('\uE739'), t.text)))
+
 function activity(view, el) {
   const isOpen = opened.has(view.id)
   const children = view.children ? [...views.values()].filter((v) => v.parent === view.id) : []
-  const has = view.body?.length || children.length
+  const has = view.body?.length || view.tasks?.length || children.length
   if (isOpen && view.children && (!children.length || stepsAsked.has(view.id))) askSteps(view)
   // Folded or not, the user must see what is asked.
   const asks = isOpen || !children.length ? [] : askingIn(view.id)
@@ -82,7 +85,8 @@ function activity(view, el) {
     body.append(...(view.io ? [inOut(view.body, (block) => glance(block, block.t === 'output' && view.peek === 'end'))] : view.body.slice(0, 1).map((block) => glance(block))))
     // Not when words in it are being selected.
     body.addEventListener('click', () => { if (getSelection().isCollapsed) turn() })
-  } else if (isOpen && view.io) body.append(inOut(view.body, (block) => drawBlock(block)))
+  } else if (isOpen && view.tasks) body.append(tasksOf(view.tasks))
+  else if (isOpen && view.io) body.append(inOut(view.body, (block) => drawBlock(block)))
   else if (isOpen) {
     if (children.length) {
       const [task, ...rest] = drawBlocks(view.body)
@@ -306,7 +310,7 @@ function fill(view, el) {
   } else if (view.kind === 'answer') {
     el.className = 'md'
     setHtml(el, view.html)
-  } else if (view.kind === 'activity') activity(view, el)
+  } else if (view.kind === 'activity' || view.kind === 'todo') activity(view, el)
   else if (view.kind === 'card') card(view, el)
   else if (view.kind === 'notice') {
     el.className = `notice ${view.bad ? 'bad' : ''}`
@@ -409,18 +413,6 @@ function takeRuns(now) {
   for (const id of [...drawnRuns.keys()]) if (!now.some((run) => run.id === id)) drawnRuns.delete(id)
 }
 
-function drawTodo(view) {
-  todo.hidden = !view
-  if (!view) return
-  const isOpen = opened.has(view.id)
-  todo.replaceChildren(make('button', { 'aria-expanded': String(isOpen), onclick: () => {
-    isOpen ? opened.delete(view.id) : opened.add(view.id)
-    drawTodo(view)
-  } }, icon('todo'), view.line))
-  if (isOpen) todo.append(make('ul', {}, ...view.tasks.map((t) => make('li', { class: t.state },
-    t.state === 'done' || t.state === 'running' ? icon(t.state === 'done' ? 'done' : 'working') : sign('\uE739'), t.text))))
-}
-
 // ------------------------------------------------------- names of files
 
 /** What is a file only the app can tell: it is asked once for each name, and
@@ -484,7 +476,20 @@ function askAgain() {
 const page = document.scrollingElement
 let following = true
 const atEnd = () => page.scrollHeight - page.scrollTop - page.clientHeight < 40
-const toEnd = () => { page.scrollTop = page.scrollHeight; following = true; newest.hidden = true }
+const toEnd = () => { page.scrollTop = page.scrollHeight; following = true; showNewest() }
+
+/** The way down, for as long as the end is not in sight; it stands out when
+    something was written there meanwhile. */
+let fresh = false
+function showNewest() {
+  const isThere = following || (!after && atEnd())
+  if (isThere) fresh = false
+  newest.hidden = isThere
+  if (isThere) return
+  const text = say(fresh ? 'PageNewest' : 'PageLatest')
+  if (newest.lastChild?.textContent !== text) newest.replaceChildren(sign(''), text)
+  newest.classList.toggle('fresh', fresh)
+}
 
 /** Glides after what is being written, a part of the way left in each frame,
     so that a new line does not make the page jump. */
@@ -492,7 +497,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)')
 let gliding = false
 function follow() {
   following = true
-  newest.hidden = true
+  showNewest()
   if (still.matches || document.hidden) return toEnd()
   if (gliding) return
   gliding = true
@@ -515,17 +520,18 @@ addEventListener('scroll', () => {
   if (atEnd() && !after) following = true
   else if (page.scrollTop < lastTop) following = false
   lastTop = page.scrollTop
-  if (following) newest.hidden = true
-  else if (after) newest.hidden = false
+  showNewest()
   showAsked()
   more()
 })
-addEventListener('resize', () => { if (following) toEnd() })
+addEventListener('resize', () => { if (following) toEnd(); else showNewest() })
 // What the user opens is to be read: it is nothing new to glide past.
 list.addEventListener('click', () => {
   const height = page.scrollHeight
   requestAnimationFrame(() => { if (page.scrollHeight > height && !atEnd()) following = false })
 }, true)
+// What is opened or folded moves the end without scrolling.
+new ResizeObserver(() => showNewest()).observe(list)
 
 /** What the user asked for stays in sight while its answer is read. */
 const asked = document.getElementById('asked')
@@ -640,7 +646,6 @@ function take(message) {
     runs = []
     runOf = new Map()
     list.replaceChildren()
-    drawTodo(undefined)
     following = true
   }
   if (message.before !== undefined) before = message.before
@@ -666,7 +671,6 @@ function take(message) {
     }
     views.set(view.id, view)
     if (!isAsking(view)) askingCards.delete(view.id)
-    if (view.kind === 'todo') { drawTodo(view); continue }
     if (view.kind === 'card' && !view.open && !view.asked) drafts.delete(view.id)
     if (view.kind === 'card' && (view.open || view.asked) && !known && view.card !== 'task' && !message.reset) spoken.textContent = view.title
     // Together, when all are here.
@@ -692,10 +696,13 @@ function take(message) {
   // From where it was: the browser may have made up for some of it already.
   if (message.under) return
   if (message.older) page.scrollTop = top + page.scrollHeight - height
-  else if (message.newer) newest.hidden = !after && atEnd()
+  else if (message.newer) showNewest()
   else if (message.at) showPlace(message.at)
   else if (following) message.reset ? toEnd() : follow()
-  else newest.hidden = false
+  else {
+    if (isLive && message.items.some((view) => !view.removed && view.kind !== 'todo')) fresh = true
+    showNewest()
+  }
   requestAnimationFrame(showAsked)
   if (!isLive) requestAnimationFrame(more)
 }
@@ -709,9 +716,9 @@ function showPlace(id) {
   }
   const el = elements.get(id)
   following = false
-  newest.hidden = !after && atEnd()
+  el?.scrollIntoView({ block: 'center' })
+  showNewest()
   if (!el) return
-  el.scrollIntoView({ block: 'center' })
   el.classList.add('found')
   setTimeout(() => el.classList.remove('found'), 2500)
 }
@@ -742,7 +749,7 @@ app.addEventListener('message', ({ data }) => {
     texts = data.texts
     document.documentElement.lang = data.lang
     setSize(data)
-    newest.textContent = say('PageNewest')
+    showNewest()
     list.setAttribute('aria-label', say('PageConversation'))
   } else if (data.type === 'items') take(data)
   else if (data.type === 'turns') takeTurns(data.turns)

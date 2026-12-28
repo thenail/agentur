@@ -23,6 +23,9 @@ namespace Agentur::Strings
     /// Get, with {0}, {1}, ... replaced by the arguments.
     std::wstring Format(wchar_t const* key, std::initializer_list<std::wstring_view> args);
 
+    /// What a project is called (Core::Central::NameOf).
+    std::wstring Project(std::wstring const& folder, bool full = false);
+
     /// What an agent's effort level is called; one that is not known, by its
     /// own name.
     std::wstring Effort(std::wstring const& level);

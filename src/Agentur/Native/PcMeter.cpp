@@ -3,6 +3,8 @@
 #include "Usage/Meter.h"
 #include <Pdh.h>
 #include <PdhMsg.h>
+#include <ShlObj.h>
+#include <shellapi.h>
 #pragma comment(lib, "pdh.lib")
 
 namespace Agentur::Native
@@ -29,6 +31,24 @@ namespace Agentur::Native
                     take(items[i].szName, value.doubleValue);
                 }
             return any;
+        }
+
+        /// Where Core Temp's installer says that it is, or puts it unless it
+        /// is told otherwise. Only an administrator can write to either.
+        std::wstring CoreTemp()
+        {
+            auto there = [](std::wstring const& path) { return path.size() > 4 && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES && path.ends_with(L".exe"); };
+            for (DWORD view : { RRF_SUBKEY_WOW6464KEY, RRF_SUBKEY_WOW6432KEY })
+            {
+                wchar_t path[MAX_PATH]{};
+                DWORD size = sizeof(path);
+                if (RegGetValueW(HKEY_LOCAL_MACHINE, LR"(Software\Microsoft\Windows\CurrentVersion\Uninstall\{086D343F-8E78-4AFC-81AC-D6D414AFD8AC}_is1)", L"DisplayIcon", RRF_RT_REG_SZ | view, nullptr, path, &size) == ERROR_SUCCESS && there(path)) return path;
+            }
+            PWSTR programs{};
+            std::wstring usual;
+            if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramFiles, 0, nullptr, &programs))) usual = std::wstring(programs) + L"\\Core Temp\\Core Temp.exe";
+            CoTaskMemFree(programs);
+            return there(usual) ? usual : std::wstring();
         }
     }
 
@@ -81,6 +101,7 @@ namespace Agentur::Native
             }
             CloseHandle(shared);
         }
+        if (heat && !reading.Heat) reading.HeatProgram = CoreTemp();
 
         if (!m_query)
         {
@@ -96,5 +117,15 @@ namespace Agentur::Native
         if (Each(m_gpu, [&](wchar_t const* name, double value) { if (auto engine = Core::Usage::EngineIn(name)) engines[engine->second] += value; }))
             reading.Gpu = Core::Usage::Busiest(engines);
         return reading;
+    }
+
+    bool StartHeat(std::wstring const& program)
+    {
+        SHELLEXECUTEINFOW start{ sizeof(start) };
+        // The answer to Windows' question is waited for: this thread ends after it.
+        start.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+        start.lpFile = program.c_str();
+        start.nShow = SW_SHOWMINNOACTIVE;
+        return ShellExecuteExW(&start);
     }
 }

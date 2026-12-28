@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "MainWindow.xaml.h"
+#include "Central.h"
 #include "Chat/Words.h"
+#include "Icons.h"
 #include "Link.h"
 #include "Native/Editor.h"
 #include "Strings.h"
@@ -245,6 +247,88 @@ namespace winrt::Agentur::implementation
         if (Nav().DisplayMode() != Controls::NavigationViewDisplayMode::Expanded) Nav().IsPaneOpen(false);
     }
 
+    long long MainWindow::AllProjects() const
+    {
+        for (auto const& each : m_services->Projects)
+            if (::Agentur::Core::Central::Is(each.Folder)) return each.Id;
+        return 0;
+    }
+
+    void MainWindow::MarkAll()
+    {
+        if (!m_services) return;
+        bool on = m_page == Shown::Tokens && m_tokensOf.empty() && IsCentral(m_tokensProject);
+        if (m_page == Shown::Chat)
+            if (auto status = Status(Panel()->Id()))
+                if (auto project = status->Find(L"project")) on = IsCentral(static_cast<long long>(project->AsNumber().value_or(0)));
+        NavAll().IsChecked(on);
+    }
+
+    void MainWindow::OnNavAll(IInspectable const&, RoutedEventArgs const&)
+    {
+        // Its latest conversation, or a new one. When that is on show already: all that it has, as for a project.
+        auto status = m_page == Shown::Chat ? Status(Panel()->Id()) : nullptr;
+        auto project = status ? status->Find(L"project") : nullptr;
+        auto latest = m_model.LatestForAll();
+        if (project && IsCentral(static_cast<long long>(project->AsNumber().value_or(0))) && !latest.empty()) ShowTokens({}, AllProjects(), true);
+        else if (!latest.empty()) Open(latest);
+        else OnNavAllNew(nullptr, nullptr);
+        // The press has turned it, whatever is on show.
+        MarkAll();
+        if (Nav().DisplayMode() != Controls::NavigationViewDisplayMode::Expanded) Nav().IsPaneOpen(false);
+    }
+
+    void MainWindow::OnNavAllNew(IInspectable const&, RoutedEventArgs const&)
+    {
+        BeginNew(::Agentur::Core::Central::Folder());
+    }
+
+    void MainWindow::OnNavAllMenu(UIElement const&, Input::ContextRequestedEventArgs const& e)
+    {
+        e.Handled(true);
+        auto id = AllProjects();
+        if (!id) return;
+        Controls::MenuFlyout menu;
+        auto add = [&](wchar_t const* text, std::function<void()> what)
+        {
+            Controls::MenuFlyoutItem each;
+            each.Text(Strings::Get(text));
+            each.Click([what = std::move(what)](auto&&, auto&&) { what(); });
+            menu.Items().Append(each);
+        };
+        add(L"NewConversation", [this] { OnNavAllNew(nullptr, nullptr); });
+        add(L"TokensChats", [this, id] { ShowTokens({}, id, true); });
+        menu.Items().Append(Controls::MenuFlyoutSeparator());
+        add(L"ResourceUse", [this, id] { ShowUse({}, std::to_wstring(id)); });
+        add(L"TokenUse", [this, id] { ShowTokens({}, id); });
+        add(L"MenuLimits", [this, id] { LimitAsync(id); });
+        Windows::Foundation::Point at{};
+        Controls::Primitives::FlyoutShowOptions options;
+        if (e.TryGetPosition(NavAll(), at)) options.Position(at);
+        else options.Placement(Controls::Primitives::FlyoutPlacementMode::BottomEdgeAlignedLeft);
+        menu.ShowAt(NavAll(), options);
+    }
+
+    void MainWindow::DrawAll(bool compact)
+    {
+        auto row = m_model.AllProjects(Say());
+        NavAll().Width(compact ? 40 : std::numeric_limits<double>::quiet_NaN());
+        NavAll().HorizontalAlignment(compact ? HorizontalAlignment::Left : HorizontalAlignment::Stretch);
+        NavAllText().Visibility(compact ? Visibility::Collapsed : Visibility::Visible);
+        NavAllNew().Visibility(compact ? Visibility::Collapsed : Visibility::Visible);
+        // Beside the icons there is no room: it speaks for its conversations, as a closed project does.
+        NavAllSign().Visibility(compact ? Visibility::Collapsed : Visibility::Visible);
+        auto tip = Strings::Get(L"AllProjectsTip");
+        Controls::ToolTipService::SetToolTip(NavAll(), box_value(compact ? row.Title + L"\n" + tip : tip));
+        if (m_allDrawn && *m_allDrawn == row && m_allCompact == compact) return;
+        m_allDrawn = row;
+        m_allCompact = compact;
+        bool sign = row.Shows != ::Agentur::Core::Ui::Sign::None;
+        NavAllSign().Child(sign && !compact ? ::Agentur::Icons::Of(row.Shows, true) : nullptr);
+        NavAllIcon().Child(sign && compact ? ::Agentur::Icons::Of(row.Shows, true) : ::Agentur::Icons::Get(L"chat"));
+        Automation::AutomationProperties::SetName(NavAll(), row.Spoken);
+    }
+
     void MainWindow::HearLine()
     {
         std::function<FrameworkElement(DependencyObject const&)> find = [&](DependencyObject const& in) -> FrameworkElement
@@ -294,7 +378,7 @@ namespace winrt::Agentur::implementation
             m_readTodoAgain = false;
             std::vector<std::wstring> folders;
             for (auto const& each : m_services->Projects)
-                if (!each.Gone && !each.Hidden && std::none_of(folders.begin(), folders.end(), [&](auto const& other) { return Todo::SameFolder(each.Folder, other); })) folders.push_back(each.Folder);
+                if (!each.Gone && !each.Hidden && !::Agentur::Core::Central::Is(each.Folder) && std::none_of(folders.begin(), folders.end(), [&](auto const& other) { return Todo::SameFolder(each.Folder, other); })) folders.push_back(each.Folder);
             // One of them may be on a slow drive.
             co_await resume_background();
             Todo::List all;
@@ -335,7 +419,7 @@ namespace winrt::Agentur::implementation
                 std::copy_if(m_todoBare.begin(), m_todoBare.end(), std::back_inserter(bare), same);
                 auto view = Todo::Page(its, Todo::Today(), ::Agentur::Core::Time::Now(), Say(), Strings::Language(), unread, bare, true);
                 view.Set(L"tabs", ProjectTabs());
-                m_list->Show(Chat::Visible(Chat::FileName(each.Folder)), view);
+                m_list->Show(Chat::Visible(Strings::Project(each.Folder)), view);
             }
             return;
         }
@@ -417,11 +501,16 @@ namespace winrt::Agentur::implementation
             one.Set(L"on", tab == m_projectTab);
             tabs.Append(one);
         };
-        add(L"Tasks", ProjectTab::Tasks);
-        add(L"TodoPage", ProjectTab::Todo);
-        add(L"TokenUse", ProjectTab::Tokens);
-        add(L"History", ProjectTab::History);
+        bool central = IsCentral(m_tokensProject);
+        if (!central)
+        {
+            add(L"Tasks", ProjectTab::Tasks);
+            add(L"TodoPage", ProjectTab::Todo);
+            add(L"TokenUse", ProjectTab::Tokens);
+            add(L"History", ProjectTab::History);
+        }
         add(L"TokensChats", ProjectTab::Conversations);
+        if (central) add(L"TokenUse", ProjectTab::Tokens);
         add(L"TraySettings", ProjectTab::Settings);
         return tabs;
     }
@@ -448,7 +537,7 @@ namespace winrt::Agentur::implementation
             if (groups.Items().empty()) view.Set(L"nothing", Strings::Get(m_projectTab == ProjectTab::History ? L"HistoryNothing" : L"TasksNothing"));
             view.Set(L"groups", groups);
         }
-        m_list->Show(Chat::Visible(Chat::FileName(folder)), view);
+        m_list->Show(Chat::Visible(Strings::Project(folder)), view);
     }
 
     void MainWindow::DrawConversations()
@@ -462,7 +551,7 @@ namespace winrt::Agentur::implementation
             auto groups = m_model.List(each.Id, ::Agentur::Core::Time::Now(), Say());
             if (groups.Items().empty()) view.Set(L"nothing", Strings::Get(L"ConversationsNothing"));
             view.Set(L"groups", groups);
-            m_list->Show(Chat::Visible(Chat::FileName(each.Folder)), view);
+            m_list->Show(Chat::Visible(Strings::Project(each.Folder)), view);
         }
     }
 
@@ -478,9 +567,15 @@ namespace winrt::Agentur::implementation
 
     // ------------------------------------------------------- the tokens
 
+    bool MainWindow::IsCentral(long long project) const
+    {
+        return std::any_of(m_services->Projects.begin(), m_services->Projects.end(), [&](auto const& each) { return each.Id == project && ::Agentur::Core::Central::Is(each.Folder); });
+    }
+
     void MainWindow::ShowTokens(std::wstring const& id, long long project, bool tasks)
     {
-        m_projectTab = tasks && project ? ProjectTab::Tasks : ProjectTab::Tokens;
+        // "All projects" has no tasks: those are in each project's folder.
+        m_projectTab = !tasks || !project ? ProjectTab::Tokens : IsCentral(project) ? ProjectTab::Conversations : ProjectTab::Tasks;
         m_tokensOf = id;
         m_tokensProject = project;
         m_syncing = true;
@@ -495,7 +590,6 @@ namespace winrt::Agentur::implementation
     {
         if (!m_list || m_page != Shown::Tokens || m_projectTab != ProjectTab::Tokens) return;
         bool all = m_tokensOf.empty() && !m_tokensProject;
-        m_tokens.Line = m_tokensProject != 0;
         m_tokens.OfWhat = all ? Strings::Get(L"TokensProjects") : m_tokensProject ? Strings::Get(L"TokensChats") : L"";
         m_tokens.Link = all ? L"project:" : L"chat:";
         auto view = m_tokensKnown ? ::Agentur::Core::Usage::TokenView(m_tokens, ::Agentur::Core::Time::Now(), Say(), Strings::Language()) : Value::MakeObject();
@@ -510,7 +604,7 @@ namespace winrt::Agentur::implementation
             path.Append(one);
         };
         auto title = Strings::Get(L"TokenUse");
-        step(Strings::Get(L"TokensAll"), all ? L"" : L"project:0");
+        step(Strings::Get(L"TokensProjects"), all ? L"" : L"project:0");
         auto project = m_tokensProject;
         auto status = Status(m_tokensOf);
         if (status)
@@ -518,7 +612,7 @@ namespace winrt::Agentur::implementation
         for (auto const& each : m_services->Projects)
             if (each.Id == project)
             {
-                auto name = Chat::Visible(Chat::FileName(each.Folder));
+                auto name = Chat::Visible(Strings::Project(each.Folder));
                 if (!m_tokensOf.empty()) step(name, L"project:" + std::to_wstring(project));
                 else
                 {
@@ -540,7 +634,7 @@ namespace winrt::Agentur::implementation
             auto view = Value::MakeObject();
             view.Set(L"tabs", ProjectTabs());
             view.Set(L"limits", LimitsOf(each));
-            m_list->Show(Chat::Visible(Chat::FileName(each.Folder)), view);
+            m_list->Show(Chat::Visible(Strings::Project(each.Folder)), view);
         }
     }
 
@@ -562,7 +656,7 @@ namespace winrt::Agentur::implementation
         field(L"limit cpu ", L"LimitsCpu", project.CpuLimit, ::Agentur::Core::AppSettings::MinCpuLimit, 100);
         field(L"limit memory ", L"LimitsMemory", project.MemoryLimit, 1, (std::max)(1.0, std::ceil(static_cast<double>(pc.ullTotalPhys) / (1ull << 30))));
         auto limits = Value::MakeObject();
-        limits.Set(L"name", Strings::Format(L"LimitsTitle", { Chat::Visible(Chat::FileName(project.Folder)) }));
+        limits.Set(L"name", Strings::Format(L"LimitsTitle", { Chat::Visible(Strings::Project(project.Folder)) }));
         limits.Set(L"none", Strings::Get(L"LimitsNone"));
         limits.Set(L"fields", fields);
         limits.Set(L"note", (m_services->LimitRefused ? Strings::Get(L"LimitRefused") + L" " : L"") + Strings::Get(L"LimitsMemoryText"));
@@ -638,22 +732,34 @@ namespace winrt::Agentur::implementation
     {
         for (auto const& each : m_panels) each->KeepDraft();
         auto& draft = m_services->Drafts[std::wstring()];
-        // The box has line breaks of its own.
-        auto there = draft.Text;
-        std::replace(there.begin(), there.end(), L'\r', L'\n');
         // One put there before that was neither sent nor changed was for something else.
-        if (auto at = m_putInBox.empty() ? std::wstring::npos : there.find(m_putInBox); at != std::wstring::npos)
-        {
-            there.erase(at, m_putInBox.size());
-            there.erase(there.find_last_not_of(L'\n') + 1);
-            draft.Text = there;
-        }
+        auto own = Chat::OwnWords(draft.Text, std::exchange(m_services->Put, text));
+        // The box has line breaks of its own.
+        auto there = own;
+        std::replace(there.begin(), there.end(), L'\r', L'\n');
         // Not the same one twice, and beside what the user was about to say.
-        if (there.find(::Agentur::Core::Chat::WithoutNotes(text)) == std::wstring::npos) draft.Text = draft.Text.empty() ? text : draft.Text + L"\n\n" + text;
-        m_putInBox = text;
+        draft.Text = there.find(Chat::WithoutNotes(text)) != std::wstring::npos ? own : own.empty() ? text : own + L"\n\n" + text;
+        TellBox();
+    }
+
+    void MainWindow::ClearBox()
+    {
+        for (auto const& each : m_panels) each->KeepDraft();
+        auto& draft = m_services->Drafts[std::wstring()];
+        auto own = Chat::OwnWords(draft.Text, std::exchange(m_services->Put, {}));
+        if (own == draft.Text) return;
+        draft.Text = own;
+        TellBox();
+    }
+
+    void MainWindow::TellBox()
+    {
+        auto const& draft = m_services->Drafts[std::wstring()];
         auto message = draft.ToJson();
         message.Set(L"type", Link::Type::Draft);
         message.Set(L"id", L"");
+        // As in ChatPanel::KeepDraft.
+        message.Set(L"text", Chat::OwnWords(draft.Text, m_services->Put));
         m_services->Send(message);
         for (auto const& each : m_panels) each->TakeDraft();
     }

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Host.h"
+#include "Central.h"
 #include "CommandLine.h"
 #include "Native/Shell.h"
 #include "Native/Toasts.h"
@@ -319,6 +320,7 @@ namespace Agentur
             auto attributes = m_settings.Trusts(each) ? GetFileAttributesW(each.c_str()) : INVALID_FILE_ATTRIBUTES;
             return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
         };
+        if (Core::Central::Is(folder)) Core::Central::Make();
         if (folder.empty())
         {
             auto const& recent = m_settings.RecentFolders;

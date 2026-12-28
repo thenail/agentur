@@ -51,6 +51,9 @@ namespace winrt::Agentur::implementation
         /// An empty chat, to write in.
         /// In the folder; without one, in the last used.
         void NewConversation(std::wstring const& folder = {});
+        /// As the user asks for one: without what was put in the box for another.
+        void NewHere();
+        void BeginNew(std::wstring const& folder);
         /// The folder of the active chat.
         std::wstring Here() const;
         /// With no folder, the user is asked for one.
@@ -72,7 +75,12 @@ namespace winrt::Agentur::implementation
         /// A press on a project on the left, that is open or not.
         void PressProject(long long id, bool open);
         /// Over a conversation on the left: its cross is in the place of the time.
-        void PointAt(std::wstring const& id, bool on);
+        /// key: of the row (KeyOf).
+        void PointAt(std::wstring const& key, bool on);
+        /// "All projects", above the list.
+        void OnNavAll(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnNavAllNew(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnNavAllMenu(Microsoft::UI::Xaml::UIElement const&, Microsoft::UI::Xaml::Input::ContextRequestedEventArgs const&);
         com_ptr<implementation::ListPage> const& List() const { return m_list; }
         /// A new conversation with another agent, begun with what this one
         /// was about.
@@ -117,6 +125,7 @@ namespace winrt::Agentur::implementation
         void OnThemeChanged(IInspectable const&, Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
         void OnTextSizeChanged(IInspectable const&, Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
         void OnShowNotices(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnHeatStart(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnShowUse(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { ShowUse(); }
         void OnShowPermissions(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { ShowPermissions(); }
         void OnShowTokens(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { ShowTokens(); }
@@ -176,9 +185,9 @@ namespace winrt::Agentur::implementation
         using Row = ::Agentur::Core::Ui::Row;
         struct Drawn
         {
-            /// The line below the favorites has only that.
+            /// A line or a heading has only Line.
             Microsoft::UI::Xaml::Controls::NavigationViewItem Item{ nullptr };
-            Microsoft::UI::Xaml::Controls::NavigationViewItemSeparator Line{ nullptr };
+            Microsoft::UI::Xaml::Controls::NavigationViewItemBase Line{ nullptr };
             Row Shows;
             bool Compact{ false };
             /// Of a conversation, one in the place of the other.
@@ -187,7 +196,8 @@ namespace winrt::Agentur::implementation
             /// Of a conversation or a project; says what it takes as well.
             Microsoft::UI::Xaml::Controls::ToolTip Tip{ nullptr };
         };
-        static std::wstring KeyOf(Row const& row) { return std::to_wstring(static_cast<int>(row.Is)) + L":" + row.Id; }
+        /// One that is unread is in two places.
+        static std::wstring KeyOf(Row const& row) { return std::to_wstring(static_cast<int>(row.Is)) + L":" + row.Id + (row.Unread ? L":unread" : L""); }
         /// A row held down, and from 8 pixels on dragged: a project to its
         /// place, a conversation to the right edge.
         struct Dragging
@@ -249,6 +259,12 @@ namespace winrt::Agentur::implementation
         void ShowTodo();
         /// Its row above the projects, which has only the icon when compact.
         void PlaceTodo(bool compact);
+        void DrawAll(bool compact);
+        /// Whether it is what the window shows.
+        void MarkAll();
+        std::optional<Row> m_allDrawn;
+        bool m_allCompact{ false };
+        long long AllProjects() const;
         /// Then draws it, and counts.
         fire_and_forget ReadTodoAsync();
         void DrawTodo();
@@ -263,7 +279,9 @@ namespace winrt::Agentur::implementation
         ::Agentur::Core::Chat::Setting SettingOf(std::wstring const& id) const;
         /// In the box of the empty chat, after what is written there.
         void PutInBox(std::wstring const& text);
-        std::wstring m_putInBox;
+        /// Takes away what was put there and neither sent nor changed.
+        void ClearBox();
+        void TellBox();
 
         // What the agents take (MainWindow.Use.cpp)
         void DrawUse();
@@ -292,7 +310,8 @@ namespace winrt::Agentur::implementation
         /// CPU, memory and GPU of each that has a row, by Shares::Each.
         std::map<std::wstring, std::array<::Agentur::Core::Usage::Trail, 3>> m_trails;
         double m_sharesAt{ 0 }, m_pcAt{ 0 };
-        /// CPU, memory, disk and GPU of the whole PC; the disk has no trail.
+        /// CPU, memory, disk and GPU of the whole PC, and the CPU's
+        /// temperature when the user wants it; the disk has no trail.
         struct PcCard
         {
             Microsoft::UI::Xaml::Controls::Border Whole{ nullptr };
@@ -308,14 +327,18 @@ namespace winrt::Agentur::implementation
             double Ago{ -1 };
             std::wstring Told;
         };
-        std::array<PcCard, 4> m_pcCards;
-        std::array<::Agentur::Core::Usage::Trail, 4> m_pcTrails;
+        std::array<PcCard, 5> m_pcCards;
+        Microsoft::UI::Xaml::Controls::HyperlinkButton m_heatStart{ nullptr };
+        std::array<::Agentur::Core::Usage::Trail, 5> m_pcTrails;
+        /// The highest that the processor may have, in degrees: the top of its graph.
+        double m_heatTop{ 100 };
         ::Agentur::Native::PcMeter::Reading m_pcNow;
         std::map<std::wstring, int> m_colours;
         bool m_useWide{ true };
         /// Cards beside each other, and how much longer the rows' lines are
         /// than at the least.
         uint32_t m_useAcross{ 0 };
+        bool m_useHeat{ false };
         double m_useMore{ 0 };
         /// The labels that the left side has.
         std::map<long long, std::wstring> m_takesDrawn;
@@ -327,6 +350,10 @@ namespace winrt::Agentur::implementation
         /// The rings in the title bar.
         winrt::fire_and_forget MeasureAsync();
         void PlaceMeters();
+        /// Tells Windows where the title bar takes the mouse; all else of it
+        /// moves the window. WinUI's control does so only when the bar changes
+        /// its size, and then with where things were before they made room.
+        void HoldBar();
         void ShowPlans();
         /// The ring of each agent's plan, in the title bar.
         struct PlanMeter
@@ -350,7 +377,12 @@ namespace winrt::Agentur::implementation
     private:
         void OnReport(::Agentur::Core::Json::Value const& message);
         /// A new conversation in the project on show, with this in its box.
-        void FixUsage(std::wstring const& agent, std::wstring const& text);
+        /// folder: the project that the user chose for it.
+        void FixUsage(std::wstring const& agent, std::wstring const& text, std::wstring const& folder);
+        /// Those to start a conversation in: all projects, and then each, the latest first.
+        Microsoft::UI::Xaml::Controls::MenuFlyout Projects(std::function<void(std::wstring const& folder)> chosen);
+        winrt::fire_and_forget StartHeatAsync();
+        bool IsCentral(long long project) const;
         std::map<std::wstring, PlanMeter> m_plans;
         std::shared_ptr<::Agentur::Native::PcMeter> m_pc{ std::make_shared<::Agentur::Native::PcMeter>() };
         Microsoft::UI::Dispatching::DispatcherQueueTimer m_pcRounds{ nullptr };

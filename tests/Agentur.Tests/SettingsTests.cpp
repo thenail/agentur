@@ -1,4 +1,5 @@
 #include "Test.h"
+#include "Central.h"
 #include "Settings.h"
 
 #define NOMINMAX
@@ -35,6 +36,15 @@ TEST(Settings_SavedAndLoadedAreTheSame)
     CHECK(settings.Save(path));
     CHECK(settings == AppSettings::Load(path));
     DeleteFileW(path.c_str());
+}
+
+TEST(Settings_AgenturTrustsItsOwnFolderForAllProjects)
+{
+    auto folder = Agentur::Core::Central::Folder();
+    Agentur::Core::AppSettings settings;
+    CHECK(!folder.empty() && settings.Trusts(folder) && settings.Trusts(folder + L"\\"));
+    // And nothing around it.
+    CHECK(!settings.Trusts(folder.substr(0, folder.find_last_of(L'\\'))) && !settings.Trusts(folder + L"2") && !settings.Trusts(folder + L"\\.."));
 }
 
 TEST(Settings_TrustCoversWhatIsInside)

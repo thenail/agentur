@@ -180,6 +180,9 @@ namespace Agentur::Core::Agents
     protected:
         Chat::Item* Find(std::wstring_view id);
         Chat::Item& Add(Chat::Item item);
+        /// The agent's task list as it is now. It is kept as Chat::TodoNow for
+        /// what comes later, and shown on one line in each turn that has it.
+        void KeepTodo(Json::Value list, std::wstring const& by);
         /// What the user has said, as they see it.
         void AddSaid(Message const& message);
         void Touch(std::wstring const& id);

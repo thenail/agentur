@@ -236,6 +236,15 @@ CLI, an account or a network.
 | **Project** | A folder on the PC | `C:\Dev\Kabelpost` |
 | **Conversation** | One session with one agent in one project | "Fix the tray badge" |
 
+**All projects** is for what concerns several projects, or how the user works with agents in general, such as what uses their
+plan's limits. It is a project like the others, always there, with an empty folder of Agentur's own:
+`%USERPROFILE%\.agentur\all-projects`. That folder is trusted by itself, and only it.
+
+- An agent there may read in the folders of the projects on the left without asking (`--add-dir`), if the user has trusted them. Changes are asked for as in any conversation.
+- It is told which projects there are, that their own instructions are not read for it, and to put nothing in the empty folder: Claude Code with
+  `--append-system-prompt`, Copilot CLI with a file (`COPILOT_CUSTOM_INSTRUCTIONS_DIRS`). It learns of a new project the next time it starts.
+- It has no tasks, to-do list, changes or favorite, and cannot be removed. Beside the others in a list of what they use, it is called "Conversations for all projects", not to be taken for their sum.
+
 A conversation keeps its agent for life. **Continue with another agent** starts a
 new conversation in the same project with the old one's text as its first
 message, for the user to edit and send. It is in the conversation's menu when the other agent is
@@ -555,6 +564,12 @@ taskbar's own symbols. Conversations on the left side have a sign of their state
   Right-click a project: new conversation, open folder, open in editor, add to or remove from the favorites, move a favorite up or down, remove from Agentur (the folder stays, and it comes back when it is added). In a git
   project also a new conversation in a worktree, and its changes (§11).
 - **Order.** Projects stand by name, as the user's Windows region sorts: å, ä and ö are last in Swedish, and 2 is before 10.
+- **All projects** (§5) is with Token use and Todo above the list, and stays there when the list scrolls. A press opens its latest conversation, or a
+  new one when there is none; pressed again, the page with all of its conversations. It shows their sign as a closed project does.
+- **Unread** is first in the list, over a line, when there is something in it: every conversation, whichever project it is in, that has an answer not yet
+  seen or waits for the user. Those that wait are first, then the latest. The project's name is under the title. They are in their projects too, so
+  that nothing changes place there. One that is opened from here stays until another is on show, so that it is not gone from under the pointer. Pointing
+  at one shows a tick in the place of its age, which marks it as read; what waits for an answer has none. More than five are behind "more", but never one that waits.
 - **Favorites.** A project dragged to the top is a favorite: it stands above a line, and no longer among the others. The favorites are in the order
   the user drags them to; a line shows where one will land. Dragged below the line it is no favorite any longer, and stands by its name again. Without
   any, a row at the top says where to drop while a project is dragged. With the list scrolled down, dropping above the list does the same.
@@ -578,12 +593,16 @@ the button then opens the left side over the chat for a moment.
 - **New conversation** is at the bottom, above **Add project** and **Settings**, since the projects' own buttons for it have no room.
 - The search box goes. The title bar has the title instead, and "· Needs you"
   when it does.
+- The window can be moved by all of the title bar that is not a button or the search box. The window tells Windows itself where those are, each time
+  something in the bar has moved: WinUI's own control does so only when the bar changes size, and with the places from before.
 - The chat and the message box are narrower, 680 px, and centred.
 
 **Chats**
 
 - The window opens on the conversation last looked at, with what was written but not sent, and
   otherwise on an empty chat, ready to write in. There is no welcome page.
+- What the user has written in an empty chat and not sent is there in the next new conversation too. What Agentur put in the box for them (a task, a fix for the plan,
+  what another agent is to go on with) is for that one only: it goes when they ask for another new conversation or close the window, unless they have changed it.
 - An empty chat has a greeting and the message box in the middle of the window. When the
   first message is sent, the greeting goes and the box moves to the bottom. This is so with
   the left side open as well.
@@ -615,7 +634,8 @@ the button then opens the left side over the chat for a moment.
 - One waiting for its turn stands above the message box, where it can be changed or taken back, and is sent
   when the turn ends. After **Stop**, a failure or a restart it is kept there until the user sends it.
 - Text appears as it is written. The view follows the end only while the user is
-  at the end; otherwise a "New messages" button appears.
+  at the end. Anywhere else a **Latest messages** button at the bottom goes there. It takes the accent colour and says **New messages** when
+  something has been written meanwhile.
 - Code in an answer has a button to copy it. A wide table scrolls sideways, line breaks are kept, and what the user opens stays where it is while the agent goes on writing.
 - **Names of files** in an answer, such as `src/a.cpp:12`, are links when the file is there: in the conversation's folder, or
   the only one of that name that the agent has read or changed. Another computer is never asked. What was not there
@@ -624,6 +644,8 @@ the button then opens the left side over the chat for a moment.
   stopped. It sends those words as the user's message, as the agent has what was said before.
 - While an answer is being written, bold, code and links that are still open are shown as if closed, and a table waits for
   its second line, so that Markdown's marks do not flash by.
+- **The agent's task list** is one line in each turn that has one, where the agent made it: "Task list: 3 of 6 done · Running the tests". It is updated there, opens to the
+  tasks, and scrolls with the rest: nothing of it stands by the message box.
 - Tool calls are one line each and open on a click. Several commands, reads or searches in
   a row share one line that sums them up (**Summary line** below). A failed one says so without
   being opened. A failed command shows the end of what it printed (**Commands** below).
@@ -654,7 +676,6 @@ card of its own in the chat:
 | **Question** | Choose among options, or answer in their own words |
 | **Plan** | Read the plan, then approve it or ask for changes |
 | **Form** | Fill in fields an MCP server asks for, or agree to open a link |
-| **Tasks** | Follow the agent's task list |
 | **Background task** | Follow a command or sub-agent still running, and stop it |
 
 ```
@@ -753,7 +774,7 @@ nothing before that; a background task's can be followed in its card.
 **Working** is the chat's last line for as long as the agent works, and says how it goes: "Running a command… 12 steps · 4:10".
 What it does now is one of thinking, writing the answer, running a command, writing a change, or the line of another tool;
 the steps are the tool calls of this turn, and the clock its time. While the model writes, the tokens of that reply
-are counted there too ("459 tokens"); once it is written they are in the total above the messages. A conversation that
+are counted there too ("459 tokens", "11.4k tokens"); once it is written they are in the total above the messages. A conversation that
 another program runs has only the total, since a reply comes to the file when it is written. No agent tells how much is left, so neither does Agentur. Three dots move in a wave
 and a light passes over the words. With Windows' animations off they stand still, and the clock goes on.
 
@@ -879,16 +900,16 @@ and written (output). For all projects it is the first line on the left, above T
 project and conversation in it is a link to its own page, and the path at the top leads back.
 
 - **A press on a project** on the left opens its page, with tabs at the top. **Tasks** comes first: what remains to be done in
-  that project, by feature (see *Tasks* in §8). **Todo** has what the Todo page has of this project. **Token use** has a line graph of the tokens it used, read and written together,
-  added up from the start of the period, with a line for each model and effort level (the ones used least share one, "Other", when there are more than eight) and
-  a scale in k and M, then the tables. *Token use* in
+  that project, by feature (see *Tasks* in §8). **Todo** has what the Todo page has of this project. **Token use** is as below. *Token use* in
   the project's menu opens this tab. **History** has what is done. **Conversations** has
   all of them in the project, the latest first, and those that are hidden under a heading of their own. Each line has two small buttons,
   hide (or show again) and delete, and a click on it opens the conversation, which then is on the left again. **Settings** has the project's limits (below),
   which apply as soon as they are changed. The next press on the project, on any tab, hides its conversations, or shows them again. There is no arrow for that.
 
-- 7 days, 30 days or all time. For all projects and for a conversation, two charts show output and input, added up day by day, or month by month after three months. They are two, since
-  input is a hundred times larger. A table has a row for each model and effort level, another one each project or conversation.
+- 7 days, 30 days or all time. For all projects, a project and a conversation alike, a graph shows the tokens used, read and written together, added up from the start
+  of the period day by day, or month by month after three months. It has a line for each model and effort level, filled below in its colour (the ones used least share one,
+  "Other", when there are more than eight), and a scale in k and M. Pointing at a day says what each had used by then. What was read and what was written is apart in the tables:
+  one has a row for each model and effort level, another one each project or conversation.
 - **Claude** is counted from Claude Code's own files, where each reply has its model, effort and exact figures. That covers
   what other programs ran, what was said before Agentur was installed, and sub-agents. Replies are kept in `reply` in the
   database, by the service's own id, so that a copy of a conversation is not counted twice, and stay when Claude Code deletes
@@ -938,7 +959,8 @@ Claude Code lists it (`model_scoped`), under the name it gives. It is red when a
   for the month, "Copilot 1mo": premium requests, or chat for a plan without them.
 - The tip of each ring has its own limits and nothing more. The rings are one button, as the PC's are. It opens a page with all the plans, side by side where there is room: whose account and plan it is, a link to the page where it is managed, and what the limits went to in
   the last 24 hours or 7 days - habits, each with what to do about it, and skills, sub-agents, plugins and MCP servers with their shares.
-  **Start a conversation to fix it** puts Claude Code's own request about them in the message box, in the project on show. It is not sent by itself.
+  **Start a conversation to fix it** puts Claude Code's own request about them in the message box, in a new conversation where the user chooses: a menu has **All projects** first, since the figures are for
+  everything they do with Claude, and then each project, the latest used first. It is not sent by itself.
 - That too is told by Claude Code (`account` when it starts, `behaviors` in `get_usage`), in its own words, which are English, so that a new
   kind of advice needs nothing of Agentur. It reads the user's conversations for it, which can take a minute, so it is only asked when the
   page is opened, and at most every five minutes. It is personal: Agentur keeps it in memory only, and never writes it to a file or the log.
@@ -1121,7 +1143,8 @@ its conversations and of what runs for it outside Agentur.
 
 - **The last 60 seconds.** The cards have the whole PC in gray, from 0 to 100 %, and over it a line for each project. Pointing at one says what it was that
   many seconds ago, and for each project by name, the highest first. Disk has a bar, since how
-  full it is does not change in a minute. In a narrow window the four cards stand two and two.
+  full it is does not change in a minute. With the CPU's temperature turned on there is a graph of it too, in degrees, up to the highest the processor may have;
+  it has no lines for the projects. In a narrow window the cards stand two and two.
 - **Colours.** A project has the same colour in the graphs, in its row and in what is under it, for as long as the window is open. There are eight, the ones of the
   token graph; projects beyond that, and Agentur itself, are gray. Not all of the eight can be told apart by everyone, hence the names when pointing.
 - **The rows.** The small lines in a column have the same scale, so that projects can be compared, and the row's tip has the lowest
@@ -1153,13 +1176,15 @@ its conversations and of what runs for it outside Agentur.
   first (480 to 240 px), then the rings lose their names, which the tip has, and only then are they not there.
 - **The CPU's temperature** is there when the user has turned it on in Settings; at first it is off. It is that of the hottest core, in percent of the highest the processor may have (100 °C for many). The tip has
   degrees, and those of each core. Windows does not tell this to programs without a driver, and Agentur installs none: it reads what the program
-  [Core Temp](https://www.alcpu.com/CoreTemp/) shares while it runs. Without it the ring is not there, and the tip says why. Settings only
+  [Core Temp](https://www.alcpu.com/CoreTemp/) shares while it runs. Without it the ring has a dash, and the tip says why. If it is installed but not running, Settings and its card on
+  the page have a button that starts it, and Windows asks the user first, since it runs as administrator. Otherwise Settings only
   names the program: the Store's rules (10.2.3, 10.2.4) let an app neither offer to install somebody
   else's program nor, generally, bring a driver, and a driver is what it takes.
 - **It must cost next to nothing itself.** While the window can be seen, the host measures every two
   seconds, so that the last minute is there when the page opens; otherwise only CPU and memory of the agents every 30 seconds, for the label, and nothing when no agent runs.
   All programs are read in one call to Windows (`NtQuerySystemInformation`, some 6 ms for 600), and where each works at most every 30 seconds.
-- Processes of the same program share a line with their number. They are shown by the program's description,
+- Processes of the same program share a line with their number. What takes the most CPU is first, and of those that show the same percentage the one with the
+  most memory. The other and the ended processes are last, since they are many together. Projects and conversations are by name, so that they stand still. A program has its description as its name,
   never with its command line, which can hold secrets and is not read. Nothing measured is stored or sent anywhere.
 - **Not counted for a project**, and the page says so: programs that serve several, such
   as an editor, Docker, WSL or a compile server started elsewhere. They are under **Everything else**.

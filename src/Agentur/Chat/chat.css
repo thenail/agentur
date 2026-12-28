@@ -32,7 +32,6 @@ body {
 main { flex: 1 0 auto; width: 100%; max-width: 860px; margin: 0 auto; padding: 8px 24px 56px; }
 #list { display: flex; flex-direction: column; gap: 10px; }
 .calm main { max-width: 728px; padding-top: 24px; }
-.calm #todo { max-width: 680px; }
 /* The last line for as long as the agent works. */
 #pending { color: var(--second); padding-top: 12px; animation: arrive .25s ease-out; }
 #pending:not([hidden]) { display: flex; align-items: center; gap: 8px; }
@@ -111,6 +110,9 @@ a:hover { text-decoration: underline; }
 /* Steps inside a step, with room for their dots */
 .act.run.opened > .body, .act .inside, .act.turnend > .body { margin-left: 20px; }
 .act.opened > .body { display: flex; flex-direction: column; gap: 8px; }
+.tasks { list-style: none; margin: 0; padding: 0; color: var(--second); }
+.tasks li { display: flex; gap: 8px; padding: 2px 0; }
+.tasks li.done { color: var(--third); }
 .act.asks > .body { display: flex; flex-direction: column; gap: 8px; }
 .act.peek > .body { display: block; cursor: pointer; }
 .act.run:not(.opened):has(> .body > .peek.failed) > .body { display: flex; }
@@ -225,16 +227,14 @@ select option { background: var(--menu); color: var(--text); }
 .preview { background: var(--code); border: 1px solid var(--edge); border-radius: 6px; padding: 10px 12px; min-height: 80px; }
 
 /* The task list, above the message box */
-#todo { position: sticky; bottom: 0; width: calc(100% - 48px); max-width: 812px; margin: 0 auto; background: var(--ground); border: 1px solid var(--edge); border-radius: 8px 8px 0 0; }
-#todo > button { display: flex; gap: 8px; width: 100%; border: 0; background: var(--subtle); color: var(--text); font: inherit; text-align: left; padding: 8px 12px; }
-#todo ul { list-style: none; margin: 0; padding: 4px 12px 10px; max-height: 40vh; overflow: auto; background: var(--subtle); }
-#todo li { display: flex; gap: 8px; padding: 2px 0; }
-#todo li.done { color: var(--third); }
 #asked { position: fixed; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); width: calc(100% - 48px); max-width: 812px; box-sizing: border-box; font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 7px 14px; color: var(--text); background: linear-gradient(var(--subtle), var(--subtle)), var(--ground); border: 1px solid var(--edge); border-top: 0; border-radius: 0 0 8px 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
 #asked[hidden] { display: none; }
 [data-covered]::before, [data-covered] > .line::before, [data-covered] > .closed::before { visibility: hidden; }
 .calm #asked { max-width: 680px; }
-#newest { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); font: inherit; color: var(--on-accent); background: var(--button); border: 0; border-radius: 16px; padding: 6px 14px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+#newest { position: fixed; z-index: 1; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; white-space: nowrap; font: inherit; color: var(--text); background: linear-gradient(var(--subtle), var(--subtle)), var(--ground); border: 1px solid var(--edge); border-radius: 17px; padding: 5px 14px 5px 11px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+#newest:hover { background: linear-gradient(var(--edge), var(--edge)), var(--ground); }
+#newest.fresh { color: var(--on-accent); background: var(--button); border-color: transparent; }
+#newest.fresh .sign { color: inherit; }
 [hidden] { display: none !important; }
 
 /* highlight.js */

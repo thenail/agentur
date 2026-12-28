@@ -27,6 +27,8 @@ namespace Agentur::Native
             std::vector<Drive> Drives;
             /// Only while Core Temp runs.
             std::optional<Core::Usage::Heat> Heat;
+            /// Core Temp, when it is wanted and installed but does not run.
+            std::wstring HeatProgram;
         };
 
         PcMeter() = default;
@@ -42,4 +44,8 @@ namespace Agentur::Native
         void* m_query{};
         void* m_gpu{};
     };
+
+    /// Starts Core Temp. Windows asks the user first, since it is to run as
+    /// administrator; back when that is answered.
+    bool StartHeat(std::wstring const& program);
 }

@@ -216,8 +216,9 @@ TEST(Acp_PlanAndTaskList)
     auto played = Play(L"plan");
     CHECK_EQ(std::wstring(L"plan"), played->Of->Mode());
     auto todo = played->All(Kind::Todo);
-    CHECK_EQ(size_t(1), todo.size());
-    CHECK_EQ(size_t(2), todo[0].Input.Items().size());
+    CHECK_EQ(size_t(2), todo.size());
+    CHECK(todo[0].Id == Chat::TodoNow && todo[1].Id.starts_with(L"todo:"));
+    CHECK_EQ(size_t(2), todo[1].Input.Items().size());
     // The database the list is kept in is not anything to look at.
     CHECK(played->All(Kind::Activity).empty());
     CHECK(played->All(Kind::Thinking).empty());

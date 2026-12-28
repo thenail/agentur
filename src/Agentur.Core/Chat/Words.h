@@ -23,6 +23,10 @@ namespace Agentur::Core::Chat
     /// never have; what a person wrote about <div> is left alone.
     std::wstring WithoutNotes(std::wstring_view text);
 
+    /// What the user has written themselves in the message box, when the app
+    /// put `put` there last. All of it once they have changed that.
+    std::wstring OwnWords(std::wstring const& written, std::wstring const& put);
+
     /// The last part of a path.
     std::wstring FileName(std::wstring_view path);
 

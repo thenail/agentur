@@ -97,6 +97,10 @@ namespace Agentur::Core::Agents
         /// More arguments for Start, that give it the tools for the to-do
         /// list and let it use them without asking (Todo/TodoServer.h).
         std::vector<std::wstring> (*WithTodo)(std::wstring const& settings){ nullptr };
+        /// More arguments for Start, for a conversation about all projects
+        /// (Central.h): lets it read in their folders without asking, and
+        /// tells it about them. One with a RulesVariable reads that there.
+        std::vector<std::wstring> (*WithProjects)(std::vector<std::wstring> const& folders, std::wstring const& about){ nullptr };
         /// Names more folders to read instructions from, separated by commas.
         /// For an agent that is not told by the tools how to keep the list.
         std::wstring RulesVariable;
