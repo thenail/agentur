@@ -46,7 +46,7 @@ main { flex: 1 0 auto; width: 100%; max-width: 860px; margin: 0 auto; padding: 8
 #pending .word { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #pending .far { flex: none; color: var(--third); font-variant-numeric: tabular-nums; }
 @keyframes shine { to { background-position: 0 0; } }
-@media (forced-colors: active) { .act > button.line::before, #list > .md::before { forced-color-adjust: none; } #pending .word { color: CanvasText; background: none; } #pending .dots i { background: CanvasText; } }
+@media (forced-colors: active) { .act > button.line::before { forced-color-adjust: none; } #pending .word { color: CanvasText; background: none; } #pending .dots i { background: CanvasText; } }
 .new { animation: arrive .25s ease-out; }
 @keyframes arrive { from { opacity: 0; } }
 #spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -91,12 +91,10 @@ a:hover { text-decoration: underline; }
 /* What the agent did */
 .act > button.line { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--second); font: inherit; padding: 3px 8px; border-radius: 4px; margin-left: -8px; }
 .act > button.line:hover { background: var(--subtle); }
-/* How it went, in the margin: green when done, red when it failed, and gray that pulses while it is at it. What is said and thought is gray */
-.act:not(.turnend) > button.line, #list > .md { position: relative; }
-.act:not(.turnend) > button.line::before, #list > .md::before { content: ''; position: absolute; left: -10px; top: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--third); }
-#list > .md::before { left: -18px; top: 7px; }
-.act.done:not(.thought) > button.line::before { background: var(--busy); }
-.act.failed > button.line::before, .act.denied > button.line::before { background: var(--bad); }
+/* In the margin: a dot that pulses while a step is at work, is green for a moment when it is done, and stays in red when it failed */
+.act:not(.turnend) > button.line { position: relative; }
+.act:is(.running, .fresh, .failed, .denied, .someFailed) > button.line::before { content: ''; position: absolute; left: -10px; top: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--bad); }
+.act.fresh > button.line::before { background: var(--busy); animation: leave 5s linear var(--since, 0s) forwards; }
 .act.running > button.line::before { background: var(--text); animation: pulse 1.2s ease-in-out infinite; }
 .act .words { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .turnend .body > .line { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--second); font: inherit; padding: 3px 8px; border-radius: 4px; margin-left: -8px; }
@@ -129,6 +127,7 @@ a:hover { text-decoration: underline; }
 .user[data-time] { position: relative; margin-top: 22px; }
 .user[data-time]::before { content: attr(data-time); position: absolute; top: -21px; right: 2px; color: var(--third); font-size: 12px; line-height: 16px; }
 .inside { display: flex; flex-direction: column; gap: 4px; }
+@keyframes leave { 80% { opacity: 1; } to { opacity: 0; } }
 @keyframes pulse { 50% { opacity: .15; } }
 @media (prefers-reduced-motion: reduce) { #pending, #pending .dots i, #pending .word, .new { animation: none; } #pending .word { color: var(--second); background: none; } .act.running > button.line::before { animation: none; } .found { animation-duration: .01s; } .act .turn { transition: none; } }
 

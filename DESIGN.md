@@ -589,8 +589,9 @@ the button then opens the left side over the chat for a moment.
   the left side open as well.
 - What is new fades in over a quarter of a second. "Working…" with a green
   dot is the last line of the conversation for as long as the agent works. That it starts or waits in the queue is said there too.
-- Every step has a dot in the margin that says how it went: green when done, red when it failed or was refused, and gray that pulses
-  while the agent is at it. What is said and thought has a gray one. Several steps in one line pulse until the last is done, and say in red how many failed.
+- A step has a dot in the margin when there is something to tell: it pulses while the agent is at it, is green for five seconds when it is
+  done and then fades away, and stays in red when it failed or was refused. What was done before the user came has none, and neither has what is said.
+  Several steps in one line pulse until the last is done; the dot stays in red when any failed, and the line says how many.
 - **What to say next.** After a turn Claude Code may suggest the next message (`promptSuggestions` in `initialize`, then `prompt_suggestion`). It
   stands in the empty message box, in gray italics. Tab or the right arrow writes it there, to be changed or sent; it is never sent by
   itself. It goes when something else is written or the agent begins again. Claude Code makes it with a short request to the
@@ -1479,7 +1480,8 @@ Agentur does not bundle, change or update either tool.
 **Signing in.** Each tool signs in by itself. **Sign in** opens it in a terminal, where
 the user completes the tool's own steps. Agentur never shows a sign-in page and never
 reads, stores or passes on the tools' tokens. Whether Claude is signed in comes from
-`claude auth status`.
+`claude auth status`. Copilot CLI has no such command: it is signed in when it says how much of the plan is
+used (§8). Until then it is not known, Settings says neither, and **Sign in** is there.
 
 **API key for Claude.** The user can give an Anthropic API key instead. It is kept in
 Credential Manager and passed to Claude Code as `ANTHROPIC_API_KEY`. Claude Code then

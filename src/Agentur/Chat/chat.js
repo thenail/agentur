@@ -55,6 +55,23 @@ function askSteps(view) {
   post('steps', { item: view.id })
 }
 
+/** A step seen at work is marked for a moment when it is done. Drawn again in
+    that time, it goes on from where it was; one that was done before the user
+    came has no mark. */
+const ended = new Map() // id -> when, or 0 while it is at work
+function fresh(id, state, el) {
+  if (state === 'running') ended.set(id, 0)
+  else if (state !== 'done') ended.delete(id)
+  else if (ended.get(id) === 0) ended.set(id, Date.now())
+  const since = ended.get(id) ? Date.now() - ended.get(id) : Infinity
+  if (since > 5000) {
+    if (since !== Infinity) ended.delete(id)
+    return ''
+  }
+  el.style.setProperty('--since', `-${since}ms`)
+  return 'fresh'
+}
+
 function activity(view, el) {
   const isOpen = opened.has(view.id)
   const children = view.children ? [...views.values()].filter((v) => v.parent === view.id) : []
@@ -64,7 +81,7 @@ function activity(view, el) {
   const asks = isOpen || !children.length ? [] : askingIn(view.id)
   // A change opens as in an editor, and not in the conversation.
   const change = !children.length && view.body?.length === 1 && view.body[0].t === 'diff' && view.body[0].rows.length ? view.body[0] : undefined
-  el.className = `act ${view.icon === 'thinking' ? 'thought' : ''} ${view.state} ${isOpen ? 'opened' : view.peek ? 'peek' : asks.length ? 'asks' : ''}`
+  el.className = `act ${view.icon === 'thinking' ? '' : fresh(view.id, view.state, el)} ${view.state} ${isOpen ? 'opened' : view.peek ? 'peek' : asks.length ? 'asks' : ''}`
   const turn = () => {
     if (!has) return
     if (change) return showChange(change)
@@ -338,7 +355,8 @@ const drawnRuns = new Map() // id -> its element
 
 function fillRun(run, el) {
   const isOpen = opened.has(run.id)
-  el.className = `act run ${run.running ? 'running' : 'done'} ${isOpen ? 'opened' : ''}`
+  const state = run.running ? 'running' : run.failed ? 'someFailed' : 'done'
+  el.className = `act run ${fresh('run ' + run.id, state, el)} ${state} ${isOpen ? 'opened' : ''}`
   el.dataset.run = run.id
   const line = make('button', { class: 'line', 'aria-expanded': String(isOpen), onclick: () => {
     isOpen ? opened.delete(run.id) : opened.add(run.id)

@@ -44,7 +44,9 @@ namespace Agentur
     void Conversations::OnTool(std::wstring const& agent, Tool const& tool)
     {
         bool fresh = m_tools[agent].Path != tool.Path || !m_tools[agent].Known;
-        m_tools[agent] = tool;
+        auto before = std::exchange(m_tools[agent], tool).SignedIn;
+        // Known from its plan (OnLimits), which looking for it again does not tell.
+        if (!fresh && !tool.SignedIn) m_tools[agent].SignedIn = before;
         if (fresh) Trace::Log(agent + (tool.Path.empty() ? L": not found" : L": found"));
         TellAgents();
         for (auto& conversation : m_all)
@@ -94,7 +96,14 @@ namespace Agentur
 
     void Conversations::OnLimits(std::wstring const& agent, std::vector<Core::Usage::Limit> const& limits, bool all)
     {
-        if (m_plans[agent].Take(limits, Core::Time::Now(), all)) TellAgents();
+        bool differs = m_plans[agent].Take(limits, Core::Time::Now(), all);
+        // Only who is signed in has a plan. Some agents tell it in no other way.
+        if (auto& tool = m_tools[agent]; !tool.SignedIn && !limits.empty())
+        {
+            tool.SignedIn = true;
+            differs = true;
+        }
+        if (differs) TellAgents();
     }
 
     void Conversations::LookAtPlans()
@@ -112,17 +121,26 @@ namespace Agentur
             if (since < Between || (since < 3 * Between && now - m_plans[agent.Id].At < Between)) continue;
             m_planAsked[agent.Id] = now;
             auto limits = std::make_shared<std::vector<Core::Usage::Limit>>();
+            auto answered = std::make_shared<bool>(false);
             AskAside(agent.Id, agent.PlanQuestion(), 20,
-                [limits, answer = agent.PlanAnswer](std::string& heard)
+                [limits, answered, answer = agent.PlanAnswer](std::string& heard)
                 {
                     auto told = answer(heard);
                     if (told) *limits = std::move(*told);
-                    return told.has_value();
+                    return *answered = told.has_value();
                 },
-                [this, limits, id = agent.Id, alive = std::weak_ptr(m_alive), dispatcher = m_dispatcher]
+                [this, limits, answered, id = agent.Id, alive = std::weak_ptr(m_alive), dispatcher = m_dispatcher]
                 {
-                    if (limits->empty()) return Trace::Log(id + L": did not say how much of the plan is used");
-                    dispatcher.TryEnqueue([this, id, alive, limits] { if (alive.lock()) OnLimits(id, *limits, true); });
+                    if (limits->empty()) Trace::Log(id + L": did not say how much of the plan is used");
+                    dispatcher.TryEnqueue([this, id, alive, limits, answered]
+                    {
+                        if (!alive.lock()) return;
+                        if (!limits->empty()) return OnLimits(id, *limits, true);
+                        // It may have been signed out since. No answer at all says nothing.
+                        if (!*answered || !Agents::Of(id).AskSignedIn.empty() || !m_tools[id].SignedIn) return;
+                        m_tools[id].SignedIn.reset();
+                        TellAgents();
+                    });
                 });
         }
     }
