@@ -291,6 +291,8 @@ namespace Agentur
         winrt::Windows::System::DispatcherQueueTimer m_flush{ nullptr };
         winrt::Windows::System::DispatcherQueueTimer m_rounds{ nullptr };
         Core::AppSettings const& m_settings;
+        /// Settings.Models as they were when last looked at.
+        std::map<std::wstring, Core::AppSettings::ModelChoice> m_chosenModels;
         std::unique_ptr<Resources> m_resources;
         std::function<void(Core::Json::Value const&)> m_send;
         std::unique_ptr<Core::Store::Store> m_store;

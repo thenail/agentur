@@ -22,4 +22,8 @@ namespace Agentur::Strings
 
     /// Get, with {0}, {1}, ... replaced by the arguments.
     std::wstring Format(wchar_t const* key, std::initializer_list<std::wstring_view> args);
+
+    /// What an agent's effort level is called; one that is not known, by its
+    /// own name.
+    std::wstring Effort(std::wstring const& level);
 }

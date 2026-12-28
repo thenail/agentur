@@ -43,9 +43,14 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::FillAgents()
     {
-        // Only when it differs: a button would lose the focus.
+        // Only when it differs: a button would lose the focus. The plan is not shown here.
         auto all = Value::MakeArray();
-        for (auto const& each : m_services->Agents) all.Append(each);
+        for (auto each : m_services->Agents)
+        {
+            each.Set(L"plan", Value{});
+            if (auto chosen = m_services->Settings.Models.find(TextOf(each, L"id")); chosen != m_services->Settings.Models.end()) each.Set(L"chosen", chosen->second.Model + L"|" + chosen->second.Effort);
+            all.Append(each);
+        }
         if (auto now = ::Agentur::Core::Json::WriteCompact(all); std::exchange(m_agentsDrawn, now) == now) return;
         AgentList().Children().Clear();
         for (auto const& each : m_services->Agents)
@@ -108,8 +113,81 @@ namespace winrt::Agentur::implementation
                 });
                 else link(L"KeyUse", [this, id = agent.Id] { KeyAsync(id); });
             }
+            if (there) AddModels(words, each);
             AgentList().Children().Append(row);
         }
+    }
+
+    void MainWindow::AddModels(StackPanel const& where, Value const& agent)
+    {
+        auto id = TextOf(agent, L"id");
+        auto chosen = m_services->Settings.Models.find(id);
+        bool any = chosen != m_services->Settings.Models.end();
+        // Known once it has been started; what is chosen can be taken away before that.
+        auto models = agent.Find(L"models");
+        if (!any && (!models || models->Items().empty())) return;
+
+        auto box = [&](wchar_t const* title, std::vector<std::pair<std::wstring, std::wstring>> choices, std::wstring const& now, std::function<void(std::wstring const&)> choose)
+        {
+            // One that the agent has no more is still what is chosen.
+            if (std::none_of(choices.begin(), choices.end(), [&](auto const& each) { return each.first == now; })) choices.push_back({ now, now });
+            ComboBox made;
+            made.Header(box_value(Strings::Get(title)));
+            made.MinWidth(160);
+            Automation::AutomationProperties::SetName(made, Strings::Get(title) + L", " + Agents::Of(id).Names.Agent);
+            for (auto const& [value, name] : choices)
+            {
+                made.Items().Append(box_value(name));
+                if (value == now) made.SelectedIndex(static_cast<int>(made.Items().Size()) - 1);
+            }
+            // The one just chosen in keeps the focus.
+            if (m_modelsFocus == id + title)
+            {
+                m_modelsFocus.clear();
+                made.Loaded([](IInspectable const& sender, auto&&) { sender.as<ComboBox>().Focus(FocusState::Programmatic); });
+            }
+            made.SelectionChanged([this, choices, choose = std::move(choose), focus = id + title](IInspectable const& sender, auto&&)
+            {
+                auto at = sender.as<ComboBox>().SelectedIndex();
+                if (at < 0) return;
+                // After the list has closed: this one is drawn again.
+                DispatcherQueue().TryEnqueue([weak = get_weak(), choose, focus, value = choices[at].first]
+                {
+                    auto self = weak.get();
+                    if (!self) return;
+                    choose(value);
+                    self->m_modelsFocus = focus;
+                    self->m_services->SaveSettings();
+                    self->m_services->SettingsChanged();
+                });
+            });
+            return made;
+        };
+
+        StackPanel both;
+        both.Orientation(Orientation::Horizontal);
+        both.Spacing(12);
+        both.Margin(Thickness{ 0, 8, 0, 0 });
+        std::vector<std::pair<std::wstring, std::wstring>> names{ { L"", Strings::Get(L"ModelAsLast") } }, levels{ { L"", Strings::Get(L"EffortOwn") } };
+        if (models)
+            for (auto const& each : models->Items())
+            {
+                names.push_back({ TextOf(each, L"value"), TextOf(each, L"name") });
+                if (!any || TextOf(each, L"value") != chosen->second.Model) continue;
+                if (auto efforts = each.Find(L"efforts"))
+                    for (auto const& level : efforts->Items()) levels.push_back({ level.AsString().value_or(L""), Strings::Effort(level.AsString().value_or(L"")) });
+            }
+        // Another model may not have the same levels.
+        both.Children().Append(box(L"ModelsForNew", names, any ? chosen->second.Model : L"", [this, id](std::wstring const& model)
+        {
+            if (model.empty()) m_services->Settings.Models.erase(id);
+            else m_services->Settings.Models[id] = { model, L"" };
+        }));
+        if (levels.size() > 1) both.Children().Append(box(L"EffortTitle", levels, chosen->second.Effort, [this, id](std::wstring const& level)
+        {
+            if (auto its = m_services->Settings.Models.find(id); its != m_services->Settings.Models.end()) its->second.Effort = level;
+        }));
+        where.Children().Append(both);
     }
 
     void MainWindow::ChooseProgram(std::wstring const& id)

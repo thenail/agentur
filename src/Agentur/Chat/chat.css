@@ -46,7 +46,7 @@ main { flex: 1 0 auto; width: 100%; max-width: 860px; margin: 0 auto; padding: 8
 #pending .word { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #pending .far { flex: none; color: var(--third); font-variant-numeric: tabular-nums; }
 @keyframes shine { to { background-position: 0 0; } }
-@media (forced-colors: active) { .act > button.line::before { forced-color-adjust: none; } #pending .word { color: CanvasText; background: none; } #pending .dots i { background: CanvasText; } }
+@media (forced-colors: active) { .act > button.line::before, #list > .md::before, .inside > .md::before, .closed::before { forced-color-adjust: none; } #pending .word { color: CanvasText; background: none; } #pending .dots i { background: CanvasText; } }
 .new { animation: arrive .25s ease-out; }
 @keyframes arrive { from { opacity: 0; } }
 #spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -91,10 +91,12 @@ a:hover { text-decoration: underline; }
 /* What the agent did */
 .act > button.line { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--second); font: inherit; padding: 3px 8px; border-radius: 4px; margin-left: -8px; }
 .act > button.line:hover { background: var(--subtle); }
-/* In the margin: a dot that pulses while a step is at work, is green for a moment when it is done, and stays in red when it failed */
-.act:not(.turnend) > button.line { position: relative; }
-.act:is(.running, .fresh, .failed, .denied, .someFailed) > button.line::before { content: ''; position: absolute; left: -10px; top: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--bad); }
-.act.fresh > button.line::before { background: var(--busy); animation: leave 5s linear var(--since, 0s) forwards; }
+/* How it went, in the margin: green when done, red when it failed, and one that pulses while it is at it. What is said and thought is gray */
+.act:not(.turnend) > button.line, #list > .md, .inside > .md, .closed { position: relative; }
+.act:not(.turnend) > button.line::before, #list > .md::before, .inside > .md::before, .closed::before { content: ''; position: absolute; left: -18px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--third); }
+.act:not(.turnend) > button.line::before { left: -10px; top: 10px; }
+.act.done:not(.thought) > button.line::before, .closed.done::before { background: var(--busy); }
+.act:is(.failed, .denied, .someFailed) > button.line::before, .closed.denied::before { background: var(--bad); }
 .act.running > button.line::before { background: var(--text); animation: pulse 1.2s ease-in-out infinite; }
 .act .words { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .turnend .body > .line { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--second); font: inherit; padding: 3px 8px; border-radius: 4px; margin-left: -8px; }
@@ -105,7 +107,9 @@ a:hover { text-decoration: underline; }
 .act.failed .size, .act.denied .size, .size.bad { color: var(--bad); }
 .act .turn { margin-left: auto; transition: transform .12s; }
 .act.opened > .line .turn { transform: rotate(90deg); }
-.act > .body { display: none; margin: 4px 0 6px 24px; }
+.act > .body { display: none; margin: 4px 0 6px; }
+/* Steps inside a step, with room for their dots */
+.act.run.opened > .body, .act .inside, .act.turnend > .body { margin-left: 20px; }
 .act.opened > .body { display: flex; flex-direction: column; gap: 8px; }
 .act.asks > .body { display: flex; flex-direction: column; gap: 8px; }
 .act.peek > .body { display: block; cursor: pointer; }
@@ -127,7 +131,6 @@ a:hover { text-decoration: underline; }
 .user[data-time] { position: relative; margin-top: 22px; }
 .user[data-time]::before { content: attr(data-time); position: absolute; top: -21px; right: 2px; color: var(--third); font-size: 12px; line-height: 16px; }
 .inside { display: flex; flex-direction: column; gap: 4px; }
-@keyframes leave { 80% { opacity: 1; } to { opacity: 0; } }
 @keyframes pulse { 50% { opacity: .15; } }
 @media (prefers-reduced-motion: reduce) { #pending, #pending .dots i, #pending .word, .new { animation: none; } #pending .word { color: var(--second); background: none; } .act.running > button.line::before { animation: none; } .found { animation-duration: .01s; } .act .turn { transition: none; } }
 
@@ -190,8 +193,7 @@ img { max-width: 100%; border-radius: 6px; border: 1px solid var(--edge); }
 .card .top .status { color: var(--second); font-size: 12px; margin-left: auto; }
 .card .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .card .buttons .end { margin-left: auto; }
-.closed { color: var(--second); display: flex; gap: 8px; }
-.closed > div { min-width: 0; flex: 1; }
+.closed { color: var(--second); }
 .button { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--edge); border-bottom-color: var(--third); border-radius: 4px; padding: 5px 12px; min-height: 32px; text-align: left; }
 .button:hover { background: var(--subtle); }
 .button.main { background: var(--button); color: var(--on-accent); border-color: transparent; }
@@ -230,6 +232,7 @@ select option { background: var(--menu); color: var(--text); }
 #todo li.done { color: var(--third); }
 #asked { position: fixed; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); width: calc(100% - 48px); max-width: 812px; box-sizing: border-box; font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 7px 14px; color: var(--text); background: linear-gradient(var(--subtle), var(--subtle)), var(--ground); border: 1px solid var(--edge); border-top: 0; border-radius: 0 0 8px 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
 #asked[hidden] { display: none; }
+[data-covered]::before, [data-covered] > .line::before, [data-covered] > .closed::before { visibility: hidden; }
 .calm #asked { max-width: 680px; }
 #newest { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); font: inherit; color: var(--on-accent); background: var(--button); border: 0; border-radius: 16px; padding: 6px 14px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
 [hidden] { display: none !important; }

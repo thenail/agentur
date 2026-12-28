@@ -386,6 +386,9 @@ namespace winrt::Agentur::implementation
         Microsoft::UI::Xaml::Controls::NavigationViewItem m_newItem{ nullptr };
         bool m_asking{ false };
         std::wstring m_agentsDrawn;
+        std::wstring m_modelsFocus;
+        /// Under an agent in Settings: what its new conversations start with.
+        void AddModels(Microsoft::UI::Xaml::Controls::StackPanel const& where, ::Agentur::Core::Json::Value const& agent);
         /// The conversation nothing has been said in yet: not on the left.
         std::wstring m_empty;
         /// New conversation was chosen, so no other is shown by itself.

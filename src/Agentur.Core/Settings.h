@@ -26,6 +26,15 @@ namespace Agentur::Core
     /// file is worse than one that forgets a preference.
     struct AppSettings
     {
+        /// The model new conversations start with, and how much effort; an
+        /// empty effort is the model's own.
+        struct ModelChoice
+        {
+            std::wstring Model;
+            std::wstring Effort;
+            bool operator==(ModelChoice const&) const = default;
+        };
+
         /// What there is to choose from, in percent.
         static constexpr int TextSizes[]{ 70, 80, 90, 100, 110, 120, 130, 140, 150, 175, 200 };
 
@@ -65,6 +74,9 @@ namespace Agentur::Core
         std::vector<std::wstring> RecentFolders;
         /// Where the user has said that an agent's program is, by the agent.
         std::map<std::wstring, std::wstring> Programs;
+        /// By the agent. One that is not here starts with what was last used in
+        /// the project.
+        std::map<std::wstring, ModelChoice> Models;
         /// The agent last started with, by its id.
         std::wstring LastAgent;
         static constexpr size_t MostRecentFolders = 8;

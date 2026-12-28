@@ -429,6 +429,18 @@
   <data name="EffortMax" xml:space="preserve">
     <value>Enimmäistaso</value>
   </data>
+  <data name="ModelForNew" xml:space="preserve">
+    <value>Käytä uusissa keskusteluissa</value>
+  </data>
+  <data name="ModelsForNew" xml:space="preserve">
+    <value>Uusien keskustelujen malli</value>
+  </data>
+  <data name="ModelAsLast" xml:space="preserve">
+    <value>Projektissa viimeksi käytetty</value>
+  </data>
+  <data name="EffortOwn" xml:space="preserve">
+    <value>Mallin oletus</value>
+  </data>
   <data name="EffortTitle" xml:space="preserve">
     <value>Panostus</value>
   </data>

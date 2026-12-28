@@ -172,7 +172,7 @@ namespace winrt::Agentur::implementation
         m_services = services;
         m_heard = { m_services->ItemsArrived.Add([this](Value const& message) { OnItems(message); }),
                     m_services->ConversationChanged.Add([this](std::wstring const& id, bool) { if (id == m_id) Refresh(); }),
-                    m_services->SettingsChanged.Add([this] { ShowSize(); if (Empty()) Refresh(); }),
+                    m_services->SettingsChanged.Add([this] { ShowSize(); Refresh(); }),
                     m_services->Git->Changed.Add([this](std::wstring const&) { ShowGit(); }),
                     m_services->ConversationChanged.Add([this](std::wstring const& id, bool) { if (id != m_id && Empty()) ShowGit(); }),
                     m_services->AgentsChanged.Add([this] { Refresh(); }) };
@@ -816,7 +816,8 @@ namespace winrt::Agentur::implementation
         // Only when it differs: filling a list closes it in the user's hand.
         auto model = TextOf(*status, L"model");
         auto models = status->Find(L"models"), modes = status->Find(L"modes");
-        auto fill = m_id + L"|" + TextOf(*status, L"agent") + L"|" + title + L"|" + folder + L"|" + model + L"|" + TextOf(*status, L"effort") + (m_warm ? L"|warm|" : L"|") + (models ? Core::Json::WriteCompact(*models) : L"") + L"|" + TextOf(*status, L"mode") + (modes ? Core::Json::WriteCompact(*modes) : L"");
+        auto always = m_services->Settings.Models.find(TextOf(*status, L"agent"));
+        auto fill = m_id + (always == m_services->Settings.Models.end() ? L"" : L"|" + always->second.Model + L"|" + always->second.Effort) + L"|" + TextOf(*status, L"agent") + L"|" + title + L"|" + folder + L"|" + model + L"|" + TextOf(*status, L"effort") + (m_warm ? L"|warm|" : L"|") + (models ? Core::Json::WriteCompact(*models) : L"") + L"|" + TextOf(*status, L"mode") + (modes ? Core::Json::WriteCompact(*modes) : L"");
         if (Core::Json::ToUtf8(fill) == m_filled)
         {
             UpdateButton();
@@ -873,14 +874,6 @@ namespace winrt::Agentur::implementation
             for (auto const& each : models->Items())
                 if (TextOf(each, L"value") != model && TextOf(each, L"resolved") == TextOf(*current, L"resolved")) text = TextOf(each, L"name");
 
-        auto nameOf = [](std::wstring const& level)
-        {
-            constexpr std::pair<wchar_t const*, wchar_t const*> known[]{ { L"low", L"EffortLow" }, { L"medium", L"EffortMedium" },
-                { L"high", L"EffortHigh" }, { L"xhigh", L"EffortXhigh" }, { L"max", L"EffortMax" } };
-            for (auto const& [value, key] : known)
-                if (level == value) return Strings::Get(key);
-            return Core::Chat::Humanize(level);
-        };
         if (auto efforts = current->Find(L"efforts"); efforts && !efforts->Items().empty())
         {
             ModelMenu().Items().Append(MenuFlyoutSeparator());
@@ -891,10 +884,29 @@ namespace winrt::Agentur::implementation
             for (auto const& each : efforts->Items())
             {
                 auto level = each.AsString().value_or(L"");
-                add(nameOf(level), L"effort", level == effort, Link::Type::SetEffort, L"effort", level);
+                add(Strings::Effort(level), L"effort", level == effort, Link::Type::SetEffort, L"effort", level);
             }
-            if (!effort.empty()) effortName = nameOf(effort);
+            if (!effort.empty()) effortName = Strings::Effort(effort);
         }
+
+        // Taken away again by choosing it once more.
+        ::Agentur::Core::AppSettings::ModelChoice now{ model, effortName.empty() ? L"" : effort };
+        auto agent = TextOf(status, L"agent");
+        auto const& chosen = m_services->Settings.Models;
+        auto at = chosen.find(agent);
+        ToggleMenuFlyoutItem always;
+        always.Text(Strings::Get(L"ModelForNew"));
+        always.IsChecked(at != chosen.end() && at->second == now);
+        always.Click([this, agent, now](IInspectable const& sender, auto&&)
+        {
+            if (sender.as<ToggleMenuFlyoutItem>().IsChecked()) m_services->Settings.Models[agent] = now;
+            else m_services->Settings.Models.erase(agent);
+            m_services->SaveSettings();
+            m_services->SettingsChanged();
+        });
+        ModelMenu().Items().Append(MenuFlyoutSeparator());
+        ModelMenu().Items().Append(always);
+
         ModelName().Text(text);
         ModelEffort().Text(effortName.empty() ? L"" : L"  " + effortName);
         if (!effortName.empty()) text += L" \x00B7 " + effortName;

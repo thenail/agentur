@@ -525,7 +525,7 @@ Mica, and the same type ramp and spacing. What the window shows lives in
 ```
 
 **Icons** are coloured, unlike Kabelpost's: Microsoft's Fluent UI System Icons (MIT), on the left
-side, in the search box, and on the chat's activity lines. In the message box, its menus and lists they are
+side and in the search box. The chat's activity lines have dots instead (below). In the message box, its menus and lists they are
 plain, in the text's colour. Small signs that only control the window
 stay plain: chevrons, the pane and window buttons and the pin. So does the tray icon, which follows the
 taskbar's own symbols. Conversations on the left side have a sign of their state instead (below).
@@ -589,9 +589,9 @@ the button then opens the left side over the chat for a moment.
   the left side open as well.
 - What is new fades in over a quarter of a second. "Working…" with a green
   dot is the last line of the conversation for as long as the agent works. That it starts or waits in the queue is said there too.
-- A step has a dot in the margin when there is something to tell: it pulses while the agent is at it, is green for five seconds when it is
-  done and then fades away, and stays in red when it failed or was refused. What was done before the user came has none, and neither has what is said.
-  Several steps in one line pulse until the last is done; the dot stays in red when any failed, and the line says how many.
+- Every step has a dot in the margin that says how it went: green when done, red when it failed or was refused, and one that pulses
+  while the agent is at it. What is said and thought has a gray one. The dots stay. The lines have no icons: the words say what was done.
+  Several steps in one line pulse until the last is done, and are red when any failed; the line says how many.
 - **What to say next.** After a turn Claude Code may suggest the next message (`promptSuggestions` in `initialize`, then `prompt_suggestion`). It
   stands in the empty message box, in gray italics. Tab or the right arrow writes it there, to be changed or sent; it is never sent by
   itself. It goes when something else is written or the agent begins again. Claude Code makes it with a short request to the
@@ -845,8 +845,11 @@ top and the effort levels of the chosen model below.
 - Both lists come from the agent (§6). The levels are shown as Low, Medium, High, Extra high and Max; one
   Agentur does not know is shown by its own name. A model without effort levels shows only its name.
 - If the new model lacks the chosen level, the model's default is used, and the button shows it.
-- A new conversation starts with the model and effort last used in that project. A resumed one keeps
-  its own. With nothing chosen before, neither is sent and the agent's defaults apply. When the level
+- **For new conversations** the user can choose a model and an effort for each agent: in Settings, under the agent, or with **Use for new
+  conversations** at the foot of this menu, which takes what the conversation has. It is then the same in every project.
+  Settings offers the models the agent last told of, so an agent that has never been started has no choice there.
+- Without such a choice a new conversation starts with the model and effort last used in that project. A resumed one keeps
+  its own in both cases. With nothing chosen before, neither is sent and the agent's defaults apply. When the level
   in use is not known, the button shows only the model.
 - A change made while the agent works applies from the next turn.
 - In a conversation of at least 50,000 tokens, while its cache is still active, the

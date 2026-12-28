@@ -74,6 +74,16 @@ TEST(Settings_OutOfRangeIsBroughtInside)
     CHECK_EQ(AppSettings::MostIdleMinutes, settings.IdleMinutes);
 }
 
+TEST(Settings_KeepsTheModelsToStartWith)
+{
+    AppSettings settings;
+    settings.Models[L"claude"] = { L"opus", L"high" };
+    settings.Models[L"copilot"] = { L"gpt-5", L"" };
+    CHECK(AppSettings::FromJson(settings.ToJson()) == settings);
+    // An effort alone is no choice.
+    CHECK(AppSettings::FromJson(*Json::Parse(L"{\"models\":{\"claude\":{\"effort\":\"high\"}}}")).Models.empty());
+}
+
 TEST(Settings_KeepsWhereProgramsAre)
 {
     AppSettings settings;

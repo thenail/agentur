@@ -158,6 +158,9 @@ namespace Agentur::Core
         if (auto programs = root.Find(L"programs"))
             for (auto const& [agent, path] : programs->Members())
                 if (auto text = path.AsString(); text && !text->empty()) s.Programs[agent] = *text;
+        if (auto models = root.Find(L"models"))
+            for (auto const& [agent, choice] : models->Members())
+                if (auto model = Json::TextOf(choice, L"model"); !model.empty()) s.Models[agent] = { model, Json::TextOf(choice, L"effort") };
         if (auto board = root.Find(L"board"))
             for (auto const& each : board->Items())
                 if (auto id = each.AsString(); id && !id->empty()) s.Board.push_back(*id);
@@ -194,6 +197,15 @@ namespace Agentur::Core
         auto programs = Json::Value::MakeObject();
         for (auto const& [agent, path] : Programs) programs.Set(agent, path);
         root.Set(L"programs", programs);
+        auto models = Json::Value::MakeObject();
+        for (auto const& [agent, choice] : Models)
+        {
+            auto each = Json::Value::MakeObject();
+            each.Set(L"model", choice.Model);
+            each.Set(L"effort", choice.Effort);
+            models.Set(agent, each);
+        }
+        root.Set(L"models", models);
         auto folders = Json::Value::MakeArray();
         for (auto const& folder : TrustedFolders) folders.Append(folder);
         root.Set(L"trustedFolders", folders);

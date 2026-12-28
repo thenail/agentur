@@ -86,6 +86,7 @@ namespace Agentur
             each.Set(L"version", tool.Version);
             if (tool.SignedIn) each.Set(L"signedIn", *tool.SignedIn);
             each.Set(L"key", KeyOf(agent));
+            if (auto models = m_models.find(agent.Id); models != m_models.end()) each.Set(L"models", models->second);
             if (auto plan = m_plans.find(agent.Id); plan != m_plans.end()) each.Set(L"plan", plan->second.ToJson());
             list.Append(each);
         }

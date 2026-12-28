@@ -78,7 +78,7 @@ namespace Agentur::Link
         inline constexpr wchar_t DeleteStored[] = L"deleteStored";       // every conversation that Agentur keeps
         inline constexpr wchar_t WatchUse[] = L"watchUse";               // { on }: usage, every other second
         // Host -> UI
-        // { agents: [{ id, state: looking, missing or there, version, signedIn?, key: own, windows or empty, plan?: Usage::Plan }] }
+        // { agents: [{ id, state: looking, missing or there, version, signedIn?, key: own, windows or empty, models?: as a conversation's, plan?: Usage::Plan }] }
         inline constexpr wchar_t AgentStates[] = L"agents";
         inline constexpr wchar_t Report[] = L"report";                   // { agent, report: Usage::Report, asking }
         inline constexpr wchar_t Deleted[] = L"deleted";                 // { id }

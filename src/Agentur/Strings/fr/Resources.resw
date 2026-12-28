@@ -429,6 +429,18 @@
   <data name="EffortMax" xml:space="preserve">
     <value>Max</value>
   </data>
+  <data name="ModelForNew" xml:space="preserve">
+    <value>Utiliser pour les nouvelles conversations</value>
+  </data>
+  <data name="ModelsForNew" xml:space="preserve">
+    <value>Modèle pour les nouvelles conversations</value>
+  </data>
+  <data name="ModelAsLast" xml:space="preserve">
+    <value>Dernier utilisé dans le projet</value>
+  </data>
+  <data name="EffortOwn" xml:space="preserve">
+    <value>Par défaut du modèle</value>
+  </data>
   <data name="EffortTitle" xml:space="preserve">
     <value>Effort</value>
   </data>

@@ -429,6 +429,18 @@
   <data name="EffortMax" xml:space="preserve">
     <value>最高</value>
   </data>
+  <data name="ModelForNew" xml:space="preserve">
+    <value>用于新对话</value>
+  </data>
+  <data name="ModelsForNew" xml:space="preserve">
+    <value>新对话的模型</value>
+  </data>
+  <data name="ModelAsLast" xml:space="preserve">
+    <value>项目中上次使用的模型</value>
+  </data>
+  <data name="EffortOwn" xml:space="preserve">
+    <value>模型默认值</value>
+  </data>
   <data name="EffortTitle" xml:space="preserve">
     <value>推理强度</value>
   </data>

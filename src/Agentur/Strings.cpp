@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Strings.h"
+#include "Chat/Describe.h"
 #include "CommandLine.h"
 #include "Trace.h"
 
@@ -97,5 +98,14 @@ namespace Agentur::Strings
             else out += text[at];
         }
         return out;
+    }
+
+    std::wstring Effort(std::wstring const& level)
+    {
+        constexpr std::pair<wchar_t const*, wchar_t const*> known[]{ { L"low", L"EffortLow" }, { L"medium", L"EffortMedium" },
+            { L"high", L"EffortHigh" }, { L"xhigh", L"EffortXhigh" }, { L"max", L"EffortMax" } };
+        for (auto const& [value, key] : known)
+            if (level == value) return Get(key);
+        return Core::Chat::Humanize(level);
     }
 }

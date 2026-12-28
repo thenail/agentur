@@ -156,6 +156,7 @@ namespace Agentur
         {
             m_projects = m_store->Projects();
             m_rooms = m_store->Rooms();
+            m_chosenModels = m_settings.Models;
             for (auto const& agent : Agents::All())
             {
                 auto modes = Value::MakeArray();
@@ -347,12 +348,17 @@ namespace Agentur
             Safely([&] { conversation.Is.Project = m_store->ProjectFor(WholeOf(folder)).Id; m_projects = m_store->Projects(); });
             conversation.Is.Folder = folder;
             conversation.Is.Created = conversation.Is.Used = Core::Time::Now();
-            // As the agent's last one in the project was left.
+            // As the user has chosen, or else as the agent's last one in the project was left.
             Record const* last = nullptr;
             for (auto const& each : m_all)
                 if (each != *empty && each->Is.Ran && each->Is.Agent == who && each->Is.Project == conversation.Is.Project && (!last || each->Is.Used > last->Used)) last = &each->Is;
             conversation.Is.Model = last ? last->Model : L"";
             conversation.Is.Effort = last ? last->Effort : L"";
+            if (auto chosen = m_settings.Models.find(who); chosen != m_settings.Models.end())
+            {
+                conversation.Is.Model = chosen->second.Model;
+                conversation.Is.Effort = chosen->second.Effort;
+            }
             ++conversation.Generation;
             conversation.Process.reset();
             conversation.With.reset();
@@ -1066,6 +1072,7 @@ namespace Agentur
                 m_models[agent] = *status.Find(L"models");
                 m_modes[agent] = *status.Find(L"modes");
                 Safely([&] { m_store->PutChoices(agent, models, modes); });
+                TellAgents();
             }
         }
         auto text = Core::Json::ToUtf8(Core::Json::WriteCompact(status));
@@ -1799,6 +1806,23 @@ namespace Agentur
 
     void Conversations::SettingsChanged()
     {
+        // The one that is not begun yet is new too.
+        auto before = std::exchange(m_chosenModels, m_settings.Models);
+        for (auto& each : m_all)
+        {
+            auto& is = each->Is;
+            auto chosen = m_settings.Models.find(is.Agent);
+            if (!each->Empty() || chosen == m_settings.Models.end()) continue;
+            if (auto was = before.find(is.Agent); was != before.end() && was->second == chosen->second) continue;
+            is.Model = chosen->second.Model;
+            is.Effort = chosen->second.Effort;
+            if (auto session = each->With.get())
+            {
+                if (session->Model() != is.Model) session->SetModel(is.Model);
+                if (session->Effort() != is.Effort) session->SetEffort(is.Effort);
+            }
+            Tell(*each);
+        }
         // There may be more places now.
         Later();
     }

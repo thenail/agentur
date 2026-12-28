@@ -429,6 +429,18 @@
   <data name="EffortMax" xml:space="preserve">
     <value>En yüksek</value>
   </data>
+  <data name="ModelForNew" xml:space="preserve">
+    <value>Yeni konuşmalarda kullan</value>
+  </data>
+  <data name="ModelsForNew" xml:space="preserve">
+    <value>Yeni konuşmalar için model</value>
+  </data>
+  <data name="ModelAsLast" xml:space="preserve">
+    <value>Projede son kullanılan</value>
+  </data>
+  <data name="EffortOwn" xml:space="preserve">
+    <value>Modelin varsayılanı</value>
+  </data>
   <data name="EffortTitle" xml:space="preserve">
     <value>Çaba</value>
   </data>

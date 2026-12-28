@@ -429,6 +429,18 @@
   <data name="EffortMax" xml:space="preserve">
     <value>Максимальный</value>
   </data>
+  <data name="ModelForNew" xml:space="preserve">
+    <value>Использовать для новых бесед</value>
+  </data>
+  <data name="ModelsForNew" xml:space="preserve">
+    <value>Модель для новых бесед</value>
+  </data>
+  <data name="ModelAsLast" xml:space="preserve">
+    <value>Последняя в проекте</value>
+  </data>
+  <data name="EffortOwn" xml:space="preserve">
+    <value>По умолчанию для модели</value>
+  </data>
   <data name="EffortTitle" xml:space="preserve">
     <value>Уровень усилий</value>
   </data>

@@ -55,23 +55,6 @@ function askSteps(view) {
   post('steps', { item: view.id })
 }
 
-/** A step seen at work is marked for a moment when it is done. Drawn again in
-    that time, it goes on from where it was; one that was done before the user
-    came has no mark. */
-const ended = new Map() // id -> when, or 0 while it is at work
-function fresh(id, state, el) {
-  if (state === 'running') ended.set(id, 0)
-  else if (state !== 'done') ended.delete(id)
-  else if (ended.get(id) === 0) ended.set(id, Date.now())
-  const since = ended.get(id) ? Date.now() - ended.get(id) : Infinity
-  if (since > 5000) {
-    if (since !== Infinity) ended.delete(id)
-    return ''
-  }
-  el.style.setProperty('--since', `-${since}ms`)
-  return 'fresh'
-}
-
 function activity(view, el) {
   const isOpen = opened.has(view.id)
   const children = view.children ? [...views.values()].filter((v) => v.parent === view.id) : []
@@ -81,14 +64,14 @@ function activity(view, el) {
   const asks = isOpen || !children.length ? [] : askingIn(view.id)
   // A change opens as in an editor, and not in the conversation.
   const change = !children.length && view.body?.length === 1 && view.body[0].t === 'diff' && view.body[0].rows.length ? view.body[0] : undefined
-  el.className = `act ${view.icon === 'thinking' ? '' : fresh(view.id, view.state, el)} ${view.state} ${isOpen ? 'opened' : view.peek ? 'peek' : asks.length ? 'asks' : ''}`
+  el.className = `act ${view.icon === 'thinking' ? 'thought' : ''} ${view.state} ${isOpen ? 'opened' : view.peek ? 'peek' : asks.length ? 'asks' : ''}`
   const turn = () => {
     if (!has) return
     if (change) return showChange(change)
     opened.has(view.id) ? opened.delete(view.id) : opened.add(view.id)
     refresh(view.id)
   }
-  const line = make('button', { class: 'line', ...(change ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': String(isOpen) }), onclick: turn }, icon(view.icon || 'tool'), make('span', { class: 'words' }, view.line, view.about && !isOpen && make('span', { class: 'about' }, ' \u00B7 ' + view.about)),
+  const line = make('button', { class: 'line', ...(change ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': String(isOpen) }), onclick: turn }, make('span', { class: 'words' }, view.line, view.about && !isOpen && make('span', { class: 'about' }, ' \u00B7 ' + view.about)),
   view.right && make('span', { class: 'size' }, view.right), has ? sign('\uE76C', 'turn') : undefined)
   // The button keeps the focus through an update.
   const focused = el.firstChild === document.activeElement
@@ -111,7 +94,7 @@ function activity(view, el) {
   else if (writing?.isConnected) writing.focus({ preventScroll: true })
 }
 
-const closed = (view, contents) => [make('div', { class: 'closed' }, icon(view.state === 'denied' ? 'denied' : view.state === 'done' ? 'done' : 'question'), contents)]
+const closed = (view, contents) => [make('div', { class: `closed ${view.state}` }, contents)]
 
 function card(view, el) {
   el.setAttribute('role', 'group')
@@ -356,12 +339,12 @@ const drawnRuns = new Map() // id -> its element
 function fillRun(run, el) {
   const isOpen = opened.has(run.id)
   const state = run.running ? 'running' : run.failed ? 'someFailed' : 'done'
-  el.className = `act run ${fresh('run ' + run.id, state, el)} ${state} ${isOpen ? 'opened' : ''}`
+  el.className = `act run ${state} ${isOpen ? 'opened' : ''}`
   el.dataset.run = run.id
   const line = make('button', { class: 'line', 'aria-expanded': String(isOpen), onclick: () => {
     isOpen ? opened.delete(run.id) : opened.add(run.id)
     fillRun(runs.find((r) => r.id === run.id) ?? run, el)
-  } }, icon(run.icon), make('span', { class: 'words' }, run.line),
+  } }, make('span', { class: 'words' }, run.line),
   run.failed && make('span', { class: 'size bad' }, '\u00B7 ' + run.failed), sign('\uE76C', 'turn'))
   const focused = el.firstChild === document.activeElement
   if (!el.inside) {
@@ -546,7 +529,7 @@ list.addEventListener('click', () => {
 
 /** What the user asked for stays in sight while its answer is read. */
 const asked = document.getElementById('asked')
-let askedOf
+let askedOf, covered = []
 function showAsked() {
   askedOf = undefined
   for (let i = order.length; i-- > 0 && !askedOf;) {
@@ -560,6 +543,11 @@ function showAsked() {
   const text = askedOf && views.get(order.find((id) => elements.get(id) === askedOf)).text.trim().split('\n')[0]
   asked.hidden = !text
   if (text && asked.textContent !== text) asked.textContent = text
+  // It covers the words, but the dots in the margin would stand beside it.
+  const now = text ? [2, 13, 24].flatMap((y) => document.elementsFromPoint(innerWidth / 2, y).filter((el) => el.parentElement === list)) : []
+  for (const el of covered) if (!now.includes(el)) el.removeAttribute('data-covered')
+  for (const el of now) el.dataset.covered = ''
+  covered = now
 }
 asked.addEventListener('click', () => { following = false; askedOf?.scrollIntoView({ block: 'start' }) })
 newest.addEventListener('click', () => { if (after) post('latest'); else follow() })
@@ -587,7 +575,7 @@ function fillTurn(turn, el) {
   const line = make('button', { class: 'line', 'aria-expanded': String(isOpen), onclick: () => {
     isOpen ? opened.delete(turn.id) : opened.add(turn.id)
     fillTurn(turn, el)
-  } }, icon('changes'), make('span', { class: 'words' }, turn.line), counts(turn), sign('\uE76C', 'turn'))
+  } }, make('span', { class: 'words' }, turn.line), counts(turn), sign('\uE76C', 'turn'))
   const focused = el.firstChild === document.activeElement
   // All that was done to it in this turn, one after the other.
   const file = (each) => make('button', { class: 'line', title: each.path, 'aria-haspopup': 'dialog',

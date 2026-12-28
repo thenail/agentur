@@ -429,6 +429,18 @@
   <data name="EffortMax" xml:space="preserve">
     <value>최대</value>
   </data>
+  <data name="ModelForNew" xml:space="preserve">
+    <value>새 대화에 사용</value>
+  </data>
+  <data name="ModelsForNew" xml:space="preserve">
+    <value>새 대화의 모델</value>
+  </data>
+  <data name="ModelAsLast" xml:space="preserve">
+    <value>프로젝트에서 마지막으로 사용한 모델</value>
+  </data>
+  <data name="EffortOwn" xml:space="preserve">
+    <value>모델 기본값</value>
+  </data>
   <data name="EffortTitle" xml:space="preserve">
     <value>추론 수준</value>
   </data>

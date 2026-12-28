@@ -429,6 +429,18 @@
   <data name="EffortMax" xml:space="preserve">
     <value>Max</value>
   </data>
+  <data name="ModelForNew" xml:space="preserve">
+    <value>Gebruiken voor nieuwe gesprekken</value>
+  </data>
+  <data name="ModelsForNew" xml:space="preserve">
+    <value>Model voor nieuwe gesprekken</value>
+  </data>
+  <data name="ModelAsLast" xml:space="preserve">
+    <value>Laatst gebruikt in het project</value>
+  </data>
+  <data name="EffortOwn" xml:space="preserve">
+    <value>Standaard van het model</value>
+  </data>
   <data name="EffortTitle" xml:space="preserve">
     <value>Inspanning</value>
   </data>
