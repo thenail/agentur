@@ -456,6 +456,12 @@
   <data name="EffortTitle" xml:space="preserve">
     <value>Effort</value>
   </data>
+  <data name="ModelForChores" xml:space="preserve">
+    <value>Modèle pour Commiter et Synchroniser</value>
+  </data>
+  <data name="ChoreEffort" xml:space="preserve">
+    <value>Effort</value>
+  </data>
   <data name="NoticeNotStarted" xml:space="preserve">
     <value>Impossible de démarrer {0}</value>
   </data>
@@ -671,6 +677,9 @@
   </data>
   <data name="MenuTerminal" xml:space="preserve">
     <value>Ouvrir dans le terminal</value>
+  </data>
+  <data name="MenuHideOlder" xml:space="preserve">
+    <value>Masquer les plus anciennes</value>
   </data>
   <data name="MenuHide" xml:space="preserve">
     <value>Masquer</value>
@@ -903,6 +912,12 @@
   <data name="PlanFiveHours" xml:space="preserve">
     <value>Limite de 5 heures</value>
   </data>
+  <data name="PlanMonth" xml:space="preserve">
+    <value>Limite mensuelle</value>
+  </data>
+  <data name="PlanBudget" xml:space="preserve">
+    <value>Budget</value>
+  </data>
   <data name="PlanOf" xml:space="preserve">
     <value>Forfait {0}</value>
   </data>
@@ -1112,6 +1127,9 @@
   </data>
   <data name="PhoneLabel" xml:space="preserve">
     <value>Téléphone</value>
+  </data>
+  <data name="PhoneTag" xml:space="preserve">
+    <value>À distance</value>
   </data>
   <data name="PhoneOn" xml:space="preserve">
     <value>Disponible sur votre téléphone</value>
@@ -1671,6 +1689,12 @@
   <data name="TokensOutput" xml:space="preserve">
     <value>Sortie</value>
   </data>
+  <data name="TokensPerSecond" xml:space="preserve">
+    <value>{0}/s</value>
+  </data>
+  <data name="TokensNow" xml:space="preserve">
+    <value>Par seconde en ce moment</value>
+  </data>
   <data name="TokensModel" xml:space="preserve">
     <value>Modèle</value>
   </data>
@@ -1699,7 +1723,7 @@
     <value>Aucun jeton sur cette période</value>
   </data>
   <data name="TokensNote" xml:space="preserve">
-    <value>Compté à partir des fichiers de Claude sur ce PC, même lorsqu’un autre programme l’a exécuté. Copilot n’indique pas combien de jetons il utilise.</value>
+    <value>Compté à partir de ce que Claude et OpenCode conservent sur ce PC, même lorsqu’un autre programme les a exécutés. Copilot n’indique pas combien de jetons il utilise.</value>
   </data>
   <data name="TokensCounting" xml:space="preserve">
     <value>Comptage en cours : lecture des conversations plus anciennes.</value>

@@ -456,6 +456,12 @@
   <data name="EffortTitle" xml:space="preserve">
     <value>Effort</value>
   </data>
+  <data name="ModelForChores" xml:space="preserve">
+    <value>Model for Commit and Sync</value>
+  </data>
+  <data name="ChoreEffort" xml:space="preserve">
+    <value>Effort</value>
+  </data>
   <data name="NoticeNotStarted" xml:space="preserve">
     <value>{0} could not start</value>
   </data>
@@ -671,6 +677,9 @@
   </data>
   <data name="MenuTerminal" xml:space="preserve">
     <value>Open in terminal</value>
+  </data>
+  <data name="MenuHideOlder" xml:space="preserve">
+    <value>Hide older</value>
   </data>
   <data name="MenuHide" xml:space="preserve">
     <value>Hide</value>
@@ -903,6 +912,12 @@
   <data name="PlanFiveHours" xml:space="preserve">
     <value>5-hour limit</value>
   </data>
+  <data name="PlanMonth" xml:space="preserve">
+    <value>Monthly limit</value>
+  </data>
+  <data name="PlanBudget" xml:space="preserve">
+    <value>Budget</value>
+  </data>
   <data name="PlanOf" xml:space="preserve">
     <value>{0} plan</value>
   </data>
@@ -1112,6 +1127,9 @@
   </data>
   <data name="PhoneLabel" xml:space="preserve">
     <value>Phone</value>
+  </data>
+  <data name="PhoneTag" xml:space="preserve">
+    <value>Remote</value>
   </data>
   <data name="PhoneOn" xml:space="preserve">
     <value>Available on your phone</value>
@@ -1671,6 +1689,12 @@
   <data name="TokensOutput" xml:space="preserve">
     <value>Output</value>
   </data>
+  <data name="TokensPerSecond" xml:space="preserve">
+    <value>{0}/s</value>
+  </data>
+  <data name="TokensNow" xml:space="preserve">
+    <value>Per second now</value>
+  </data>
   <data name="TokensModel" xml:space="preserve">
     <value>Model</value>
   </data>
@@ -1699,7 +1723,7 @@
     <value>No tokens in this time</value>
   </data>
   <data name="TokensNote" xml:space="preserve">
-    <value>Counted from Claude’s own files on this PC, also when another program ran it. Copilot does not tell how many tokens it uses.</value>
+    <value>Counted from what Claude and OpenCode keep on this PC, also when another program ran them. Copilot does not tell how many tokens it uses.</value>
   </data>
   <data name="TokensCounting" xml:space="preserve">
     <value>Still counting: older conversations are being read.</value>

@@ -89,6 +89,11 @@ namespace Agentur::Core
         /// By the agent. One that is not here starts with what was last used in
         /// the project.
         std::map<std::wstring, ModelChoice> Models;
+        /// What Commit and Sync in Changes run Claude Code with (DESIGN.md
+        /// section 11). No model: ChoreDefault. No effort: the model's own.
+        ModelChoice ChoreModel;
+        static ModelChoice ChoreDefault() { return { L"sonnet", L"low" }; }
+        ModelChoice Chore() const { return ChoreModel.Model.empty() ? ChoreDefault() : ChoreModel; }
         /// By the agent; one that is not here has neither chosen.
         std::map<std::wstring, ModeChoice> Modes;
         /// The agent last started with, by its id.

@@ -168,6 +168,10 @@ namespace Agentur::Core::Ui
 
         static Showing StateOf(Json::Value const& conversation);
 
+        /// "Hide older": those of its project used before it, also those under
+        /// "More". Not those pinned, nor those that work or need the user.
+        std::vector<std::wstring> Older(std::wstring const& id) const;
+
     private:
         struct Sorted
         {

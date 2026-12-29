@@ -5,6 +5,7 @@
 #include "ChatPanel.g.h"
 #include "Agents/Agent.h"
 #include "Chat/Item.h"
+#include "Chat/Progress.h"
 #include "Chat/Runs.h"
 #include "Services.h"
 
@@ -138,6 +139,10 @@ namespace winrt::Agentur::implementation
         /// cannot be shown there.
         void OpenFile(std::wstring const& place);
         void ShowContext();
+        /// The Remote Control tag at the left of the bar under the message box.
+        void ShowRemote(::Agentur::Core::Json::Value const* status);
+        /// The tokens at the top: those written in all, and how fast now.
+        void ShowTokens(::Agentur::Core::Json::Value const* status);
         /// "" while nothing has been said in it: an empty chat's draft is the
         /// same wherever it is.
         std::wstring DraftKey() const { return Empty() ? std::wstring() : m_id; }
@@ -221,8 +226,14 @@ namespace winrt::Agentur::implementation
         bool m_older{ false }, m_newer{ false };
         Microsoft::UI::Dispatching::DispatcherQueueTimer m_written{ nullptr };
         Microsoft::UI::Dispatching::DispatcherQueueTimer m_minute{ nullptr };
+        /// While the agent works: the speed falls when nothing comes.
+        Microsoft::UI::Dispatching::DispatcherQueueTimer m_second{ nullptr };
+        ::Agentur::Core::Chat::Speed m_speed;
+        /// The conversation m_speed is of.
+        std::wstring m_speedOf;
         bool m_warm{ false };
         std::wstring m_sendIcon;
+        std::wstring m_remote;
         bool m_pageReady{ false };
         /// Of Look, that the page has.
         int m_look{ 0 };

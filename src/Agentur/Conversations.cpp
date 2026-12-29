@@ -481,13 +481,13 @@ namespace Agentur
             if (conversation.Who().RulesVariable.empty() || !Core::Central::WriteRules(rules, about)) rules.clear();
         }
         // Each project has its own list, and here there is none.
-        else if (auto with = conversation.Who().WithTodo; with && GetFileAttributesW(todo.c_str()) != INVALID_FILE_ATTRIBUTES)
+        else if (auto with = conversation.Who().WithTodo; with && !central && GetFileAttributesW(todo.c_str()) != INVALID_FILE_ATTRIBUTES)
         {
             // And who works beside it in the folder (Conversations.Others.cpp).
             auto others = Core::Json::Value::MakeObject();
             others.Set(Core::Others::ServerName, Core::Others::ServerEntry(todo, Core::AppSettings::DefaultDirectory(), conversation.Is.Id, conversation.Is.Folder));
             Introduce(conversation);
-            for (auto& each : with(Core::Todo::ServerSettings(todo, project, others))) launch.Arguments.push_back(std::move(each));
+            with(Core::Todo::ServerSettings(todo, project, others), launch);
             rules = Core::AppSettings::DefaultDirectory() + L"\\agent-rules";
             if (conversation.Who().RulesVariable.empty() || !Core::Todo::WriteRules(rules) || !Core::Others::WriteRules(rules)) rules.clear();
         }
@@ -1832,7 +1832,11 @@ namespace Agentur
         }
         if (!folders.empty()) m_library->Watch(std::move(folders));
         if (projects) TellProjects();
-        for (auto conversation : changed) Tell(*conversation);
+        for (auto conversation : changed)
+        {
+            Tell(*conversation);
+            CountReplies(*conversation);
+        }
         for (auto& each : m_all)
             if (each->Shown) LookInto(*each);
     }
@@ -2032,6 +2036,21 @@ namespace Agentur
         return all;
     }
 
+    void Conversations::CountReplies(Conversation const& conversation)
+    {
+        auto const& is = conversation.Is;
+        auto const& who = conversation.Who();
+        if (who.HasFiles || !who.RepliesArguments || is.SessionId.empty() || IsHidden(is.Project) || !m_recording.empty()) return;
+        auto tool = m_tools.find(who.Id);
+        if (tool == m_tools.end() || tool->second.Path.empty()) return;
+        // When something was last said in it.
+        auto to = (std::max)(is.FileTime, static_cast<long long>(is.Used));
+        auto key = who.Id + L":" + is.SessionId;
+        if (auto counted = m_counted.find(key); counted != m_counted.end() && counted->second >= to) return;
+        m_counted[key] = to;
+        m_library->Count(is.Id, key, to, tool->second.Path, who.RepliesArguments(is.SessionId), who.RepliesIn);
+    }
+
     void Conversations::IndexAll()
     {
         for (auto const& each : m_all)
@@ -2043,6 +2062,7 @@ namespace Agentur
             m_counted[is.File] = is.FileSize;
             m_library->Count(is.Id, is.File);
         }
+        for (auto const& each : m_all) CountReplies(*each);
         std::vector<Conversation*> all;
         for (auto& each : m_all) all.push_back(each.get());
         std::stable_sort(all.begin(), all.end(), [](auto a, auto b) { return a->Is.Used > b->Is.Used; });
@@ -2127,6 +2147,7 @@ namespace Agentur
                 conversation.Since = is.Used;
                 is.Context = Core::Json::WriteCompact(session.Context().ToJson());
                 Cover(conversation);
+                CountReplies(conversation);
                 for (auto const& [model, room] : session.Rooms())
                     if (std::exchange(m_rooms[model], room) != room) Safely([&] { m_store->PutRoom(model, room); });
             }

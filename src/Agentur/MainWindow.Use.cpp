@@ -69,7 +69,12 @@ namespace winrt::Agentur::implementation
         PlansEnd().Visibility(plans && meters ? Visibility::Visible : Visibility::Collapsed);
     }
 
-    void MainWindow::OnMeters(Windows::Foundation::IInspectable const&, RoutedEventArgs const&) { ShowUse(); }
+    void MainWindow::OnMeters(Windows::Foundation::IInspectable const&, RoutedEventArgs const&)
+    {
+        // A second click closes it again.
+        if (m_page == Shown::Use) return GoBack();
+        ShowUse();
+    }
 
     fire_and_forget MainWindow::MeasureAsync()
     {
@@ -86,14 +91,14 @@ namespace winrt::Agentur::implementation
         if (!m_seen) co_return;
         KeepPc(now);
         std::wstring all;
-        auto show = [&](StackPanel const& meter, ProgressRing const& ring, TextBlock const& number, double percent, std::wstring const& words)
+        auto show = [&](StackPanel const& meter, Shapes::Path const& ring, TextBlock const& number, double percent, std::wstring const& words)
         {
             // What Windows does not tell has no ring.
             meter.Visibility(percent < 0 ? Visibility::Collapsed : Visibility::Visible);
             if (percent < 0) return;
-            ring.Value((std::min)(percent, 100.0));
+            ::Agentur::Rings::Draw(ring, percent);
             number.Text(std::to_wstring(std::lround(percent)));
-            auto look = Look(percent >= 90 ? L"WideRingHigh" : L"WideRing");
+            auto look = Look(percent >= 90 ? L"RingArcHigh" : L"RingArc");
             if (ring.Style() != look) ring.Style(look);
             all += (all.empty() ? L"" : L"\n") + words;
         };
@@ -112,7 +117,7 @@ namespace winrt::Agentur::implementation
         {
             // The user asked for it, so its place is there, and the tip says what is missing.
             HeatMeter().Visibility(Visibility::Visible);
-            HeatRing().Value(0);
+            ::Agentur::Rings::Draw(HeatRing(), 0);
             HeatNumber().Text(L"\x2013");
         }
         if (had != wanted) PlaceMeters();

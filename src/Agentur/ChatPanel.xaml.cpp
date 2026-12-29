@@ -75,6 +75,9 @@ namespace winrt::Agentur::implementation
         m_minute.Interval(std::chrono::seconds(20));
         m_minute.Tick([this](auto&&, auto&&) { ShowContext(); });
         m_minute.Start();
+        m_second = queue.CreateTimer();
+        m_second.Interval(std::chrono::seconds(1));
+        m_second.Tick([this](auto&&, auto&&) { ShowTokens(Status()); });
         auto name = [](FrameworkElement const& element, wchar_t const* key)
         {
             ToolTipService::SetToolTip(element, box_value(Strings::Get(key)));
@@ -186,6 +189,7 @@ namespace winrt::Agentur::implementation
         KeepDraft();
         m_written.Stop();
         m_minute.Stop();
+        m_second.Stop();
         HideSuggestions();
         m_services->ItemsArrived.Remove(m_heard[0]);
         m_services->ConversationChanged.Remove(m_heard[1]);
@@ -591,7 +595,7 @@ namespace winrt::Agentur::implementation
             // Only while they grow; then they are in the total.
             auto tokens = status ? status->Find(L"writing") : nullptr;
             if (auto written = tokens ? tokens->AsNumber().value_or(0) : 0; written >= 1) told.Set(L"tokens", Core::Chat::TokensRounded(written, Words().Say));
-            told.Set(L"since", since);
+            told.Set(L"since", progress.Since);
         }
         if (auto item = Retry(); !item.empty()) told.Set(L"retry", item);
         auto text = Core::Json::ToUtf8(Core::Json::WriteCompact(told));
@@ -712,6 +716,45 @@ namespace winrt::Agentur::implementation
         return true;
     }
 
+    void ChatPanel::ShowTokens(Value const* status)
+    {
+        // Only while the agent here writes; another program's tells nothing of it.
+        bool working = status && TextOf(*status, L"state") == L"working";
+        if (!working || std::exchange(m_speedOf, m_id) != m_id) m_speed.Clear();
+        if (!working) m_speedOf.clear();
+        if (m_second) working ? m_second.Start() : m_second.Stop();
+        auto now = static_cast<double>(GetTickCount64()) / 1000;
+        if (working)
+        {
+            auto writing = status->Find(L"writing");
+            m_speed.Take(now, writing ? writing->AsNumber().value_or(0) : 0);
+        }
+        auto speed = std::round(m_speed.PerSecond(now));
+        auto input = status ? status->Find(L"input") : nullptr, output = status ? status->Find(L"output") : nullptr;
+        bool counted = input && output && output->AsNumber().value_or(0) > 0;
+        TokensButton().Visibility((counted || speed >= 1) && Tokens && !m_several ? Visibility::Visible : Visibility::Collapsed);
+        if (!counted && speed < 1) return;
+        auto words = Words();
+        std::wstring shown, told, named = Strings::Get(L"TokenUse");
+        if (counted)
+        {
+            auto written = Core::Chat::TokensText(output->AsNumber().value_or(0), words.Say);
+            shown = Core::Chat::TokensRounded(output->AsNumber().value_or(0), words.Say);
+            told = Strings::Get(L"TokensOutput") + L": " + written + L"\n" + Strings::Get(L"TokensInput") + L": " + Core::Chat::TokensText(input->AsNumber().value_or(0), words.Say);
+            named += L", " + written;
+        }
+        if (speed >= 1)
+        {
+            auto pace = Strings::Get(L"TokensNow") + L": " + Core::Chat::TokensText(speed, words.Say);
+            shown += (shown.empty() ? L"" : L" \x00B7 ") + Strings::Format(L"TokensPerSecond", { Core::Chat::Grouped(speed) });
+            told += (told.empty() ? L"" : L"\n") + pace;
+            named += L", " + pace;
+        }
+        TokensText().Text(shown);
+        ToolTipService::SetToolTip(TokensButton(), box_value(told));
+        Automation::AutomationProperties::SetName(TokensButton(), named);
+    }
+
     void ChatPanel::Refresh()
     {
         auto status = Status();
@@ -729,9 +772,10 @@ namespace winrt::Agentur::implementation
             Problem().IsOpen(ShowMissing(false));
             Composer().IsEnabled(true);
             ShowContext();
+            ShowRemote(nullptr);
             FillAgents({});
             TitleText().Text(Title());
-            TokensButton().Visibility(Visibility::Collapsed);
+            ShowTokens(nullptr);
             ShowWaits(nullptr);
             Arrange();
             UpdateButton();
@@ -741,18 +785,7 @@ namespace winrt::Agentur::implementation
         auto const& names = Who().Names;
         TitleText().Text(Title());
         ShowWaits(status);
-        auto input = status->Find(L"input"), output = status->Find(L"output");
-        bool counted = input && output && output->AsNumber().value_or(0) > 0;
-        TokensButton().Visibility(counted && Tokens && !m_several ? Visibility::Visible : Visibility::Collapsed);
-        if (counted)
-        {
-            auto words = Words();
-            auto written = Core::Chat::TokensText(output->AsNumber().value_or(0), words.Say);
-            TokensText().Text(Core::Chat::TokensRounded(output->AsNumber().value_or(0), words.Say));
-            auto both = Strings::Get(L"TokensOutput") + L": " + written + L"\n" + Strings::Get(L"TokensInput") + L": " + Core::Chat::TokensText(input->AsNumber().value_or(0), words.Say);
-            ToolTipService::SetToolTip(TokensButton(), box_value(both));
-            Automation::AutomationProperties::SetName(TokensButton(), Strings::Get(L"TokenUse") + L", " + written);
-        }
+        ShowTokens(status);
         // C:\ itself has no name.
         auto project = Strings::Project(folder);
         GreetingText().Text(folder.empty() ? Strings::Get(L"Greeting") : Strings::Format(L"GreetingIn", { project.empty() ? folder : project }));
@@ -805,6 +838,7 @@ namespace winrt::Agentur::implementation
         // Another program's mode is not known.
         ModeButton().Visibility(!ReadOnly() && m_modes.size() > 1 ? Visibility::Visible : Visibility::Collapsed);
         ShowContext();
+        ShowRemote(status);
 
         // Only when it differs: filling a list closes it in the user's hand.
         auto model = TextOf(*status, L"model");
@@ -1120,6 +1154,42 @@ namespace winrt::Agentur::implementation
             ContextUntilText().Visibility(words.Until.empty() ? Visibility::Collapsed : Visibility::Visible);
         }
         if (std::exchange(m_warm, words.Warm) != words.Warm && status) FillModels(*status);
+    }
+
+    void ChatPanel::ShowRemote(Value const* status)
+    {
+        auto phone = status ? TextOf(*status, L"phone") : std::wstring();
+        RemoteTag().Visibility(phone.empty() ? Visibility::Collapsed : Visibility::Visible);
+        if (phone.empty()) return;
+        auto url = TextOf(*status, L"phoneUrl");
+        // Only when it differs: filling a menu closes it in the user's hand.
+        auto fill = phone + L"|" + url;
+        if (std::exchange(m_remote, fill) == fill) return;
+        RemoteText().Text(Strings::Get(L"PhoneTag"));
+        RemoteTag().Opacity(phone == L"on" ? 1 : 0.6);
+        auto tip = Strings::Get(L"PhoneOn");
+        ToolTipService::SetToolTip(RemoteTag(), box_value(tip));
+        Automation::AutomationProperties::SetName(RemoteTag(), tip);
+        RemoteMenu().Items().Clear();
+        auto add = [&](wchar_t const* text, std::function<void()> what)
+        {
+            MenuFlyoutItem each;
+            each.Text(Strings::Get(text));
+            each.Click([what = std::move(what)](auto&&, auto&&) { what(); });
+            RemoteMenu().Items().Append(each);
+        };
+        if (!url.empty())
+        {
+            add(L"PhoneOpen", [url] { ::Agentur::Native::Editor::OpenLink(url); });
+            add(L"PhoneCopy", [url]
+            {
+                Windows::ApplicationModel::DataTransfer::DataPackage package;
+                package.SetText(url);
+                Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(package);
+            });
+            RemoteMenu().Items().Append(MenuFlyoutSeparator());
+        }
+        add(L"PhoneCommandOff", [this] { if (Reach) Reach(false); });
     }
 
     void ChatPanel::UpdateButton()

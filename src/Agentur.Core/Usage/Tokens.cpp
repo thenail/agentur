@@ -103,6 +103,27 @@ namespace Agentur::Core::Usage
 
     std::wstring ModelName(std::wstring_view model)
     {
+        // OpenCode's say whose they are: "opencode/big-pickle" as "Big Pickle",
+        // "anthropic/claude-sonnet-4-5" as Claude's.
+        if (auto slash = model.rfind(L'/'); slash != std::wstring_view::npos && slash + 1 < model.size())
+        {
+            auto own = model.substr(slash + 1);
+            if (own.starts_with(L"claude-")) return ModelName(own);
+            std::wstring name;
+            for (auto rest = own; !rest.empty();)
+            {
+                auto end = (std::min)(rest.find(L'-'), rest.size());
+                if (auto part = rest.substr(0, end); !part.empty())
+                {
+                    if (!name.empty()) name += L' ';
+                    auto at = name.size();
+                    name += part;
+                    if (name[at] >= L'a' && name[at] <= L'z') name[at] = static_cast<wchar_t>(name[at] - L'a' + L'A');
+                }
+                rest = rest.substr((std::min)(end + 1, rest.size()));
+            }
+            return name;
+        }
         if (!model.starts_with(L"claude-")) return std::wstring(model);
         std::wstring name;
         bool number = false;

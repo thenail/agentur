@@ -456,6 +456,12 @@
   <data name="EffortTitle" xml:space="preserve">
     <value>推理強度</value>
   </data>
+  <data name="ModelForChores" xml:space="preserve">
+    <value>提交和同步的模型</value>
+  </data>
+  <data name="ChoreEffort" xml:space="preserve">
+    <value>推理強度</value>
+  </data>
   <data name="NoticeNotStarted" xml:space="preserve">
     <value>{0} 無法啟動</value>
   </data>
@@ -671,6 +677,9 @@
   </data>
   <data name="MenuTerminal" xml:space="preserve">
     <value>在終端機中開啟</value>
+  </data>
+  <data name="MenuHideOlder" xml:space="preserve">
+    <value>隱藏較早的</value>
   </data>
   <data name="MenuHide" xml:space="preserve">
     <value>隱藏</value>
@@ -903,6 +912,12 @@
   <data name="PlanFiveHours" xml:space="preserve">
     <value>5 小時上限</value>
   </data>
+  <data name="PlanMonth" xml:space="preserve">
+    <value>每月上限</value>
+  </data>
+  <data name="PlanBudget" xml:space="preserve">
+    <value>預算</value>
+  </data>
   <data name="PlanOf" xml:space="preserve">
     <value>{0} 方案</value>
   </data>
@@ -1112,6 +1127,9 @@
   </data>
   <data name="PhoneLabel" xml:space="preserve">
     <value>手機</value>
+  </data>
+  <data name="PhoneTag" xml:space="preserve">
+    <value>遠端</value>
   </data>
   <data name="PhoneOn" xml:space="preserve">
     <value>可在手機上使用</value>
@@ -1671,6 +1689,12 @@
   <data name="TokensOutput" xml:space="preserve">
     <value>輸出</value>
   </data>
+  <data name="TokensPerSecond" xml:space="preserve">
+    <value>{0}/秒</value>
+  </data>
+  <data name="TokensNow" xml:space="preserve">
+    <value>目前每秒</value>
+  </data>
   <data name="TokensModel" xml:space="preserve">
     <value>模型</value>
   </data>
@@ -1699,7 +1723,7 @@
     <value>這段時間沒有 token</value>
   </data>
   <data name="TokensNote" xml:space="preserve">
-    <value>根據此電腦上 Claude 自己的檔案統計，其他程式執行時的用量也計算在內。Copilot 不提供其 token 用量。</value>
+    <value>根據 Claude 和 OpenCode 在此電腦上保存的記錄統計，其他程式執行時的用量也計算在內。Copilot 不提供其 token 用量。</value>
   </data>
   <data name="TokensCounting" xml:space="preserve">
     <value>仍在統計：正在讀取較早的對話。</value>

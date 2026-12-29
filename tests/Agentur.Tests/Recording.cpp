@@ -114,7 +114,8 @@ namespace Recording
                     CHECK(item != session.Items().end());
                     auto result = line.Message.Find(L"result");
                     auto answer = Value::MakeObject();
-                    if (auto outcome = result->Find(L"outcome")) answer.Set(L"choice", TextOf(*outcome, L"optionId") == L"allow_once" ? L"allow" : L"deny");
+                    // Copilot's id for it, and OpenCode's.
+                    if (auto outcome = result->Find(L"outcome")) answer.Set(L"choice", TextOf(*outcome, L"optionId") == L"allow_once" || TextOf(*outcome, L"optionId") == L"once" ? L"allow" : L"deny");
                     else
                     {
                         answer.Set(L"choice", TextOf(*result, L"action"));
@@ -126,6 +127,7 @@ namespace Recording
                 if (method == L"initialize") session.Start();
                 else if (method == L"session/prompt") session.Say(TextOf(params->Find(L"prompt")->Items()[0], L"text"));
                 else if (method == L"session/cancel") session.Stop();
+                else if (method == L"session/set_config_option" && TextOf(*params, L"configId") == L"model") session.SetModel(TextOf(*params, L"value"));
                 else if (method == L"session/set_config_option") session.SetMode(L"plan");
                 for (auto each = sent.rbegin(); each != sent.rend(); ++each)
                     if (auto ours = Json::Parse(Json::FromUtf8(*each)); TextOf(*ours, L"method") == method)

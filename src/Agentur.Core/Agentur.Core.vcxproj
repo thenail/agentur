@@ -114,6 +114,7 @@
     <ClInclude Include="Usage\Trail.h" />
     <ClInclude Include="Agents\Session.h" />
     <ClInclude Include="Agents\Acp\Listing.h" />
+    <ClInclude Include="Agents\Acp\OpenCode.h" />
     <ClInclude Include="Agents\Acp\Session.h" />
     <ClInclude Include="Agents\Acp\Tools.h" />
     <ClInclude Include="Chat\Form.h" />
@@ -180,6 +181,7 @@
       <ObjectFileName>$(IntDir)Agents\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Agents\Acp\Listing.cpp" />
+    <ClCompile Include="Agents\Acp\OpenCode.cpp" />
     <ClCompile Include="Agents\Acp\Session.cpp">
       <ObjectFileName>$(IntDir)Acp\</ObjectFileName>
     </ClCompile>

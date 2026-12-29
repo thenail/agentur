@@ -456,6 +456,12 @@
   <data name="EffortTitle" xml:space="preserve">
     <value>Innsats</value>
   </data>
+  <data name="ModelForChores" xml:space="preserve">
+    <value>Modell for Commit og Synkroniser</value>
+  </data>
+  <data name="ChoreEffort" xml:space="preserve">
+    <value>Innsats</value>
+  </data>
   <data name="NoticeNotStarted" xml:space="preserve">
     <value>{0} kunne ikke starte</value>
   </data>
@@ -671,6 +677,9 @@
   </data>
   <data name="MenuTerminal" xml:space="preserve">
     <value>Åpne i terminal</value>
+  </data>
+  <data name="MenuHideOlder" xml:space="preserve">
+    <value>Skjul eldre</value>
   </data>
   <data name="MenuHide" xml:space="preserve">
     <value>Skjul</value>
@@ -903,6 +912,12 @@
   <data name="PlanFiveHours" xml:space="preserve">
     <value>5-timersgrense</value>
   </data>
+  <data name="PlanMonth" xml:space="preserve">
+    <value>Månedsgrense</value>
+  </data>
+  <data name="PlanBudget" xml:space="preserve">
+    <value>Budsjett</value>
+  </data>
   <data name="PlanOf" xml:space="preserve">
     <value>{0}-abonnement</value>
   </data>
@@ -1112,6 +1127,9 @@
   </data>
   <data name="PhoneLabel" xml:space="preserve">
     <value>Telefon</value>
+  </data>
+  <data name="PhoneTag" xml:space="preserve">
+    <value>Fjern</value>
   </data>
   <data name="PhoneOn" xml:space="preserve">
     <value>Tilgjengelig på telefonen</value>
@@ -1671,6 +1689,12 @@
   <data name="TokensOutput" xml:space="preserve">
     <value>Utdata</value>
   </data>
+  <data name="TokensPerSecond" xml:space="preserve">
+    <value>{0}/s</value>
+  </data>
+  <data name="TokensNow" xml:space="preserve">
+    <value>Per sekund nå</value>
+  </data>
   <data name="TokensModel" xml:space="preserve">
     <value>Modell</value>
   </data>
@@ -1699,7 +1723,7 @@
     <value>Ingen tokener i denne perioden</value>
   </data>
   <data name="TokensNote" xml:space="preserve">
-    <value>Telt fra Claudes egne filer på denne PC-en, også når et annet program kjørte det. Copilot forteller ikke hvor mange tokener det bruker.</value>
+    <value>Telt fra det Claude og OpenCode lagrer på denne PC-en, også når et annet program kjørte dem. Copilot forteller ikke hvor mange tokener det bruker.</value>
   </data>
   <data name="TokensCounting" xml:space="preserve">
     <value>Teller fortsatt: eldre samtaler leses.</value>

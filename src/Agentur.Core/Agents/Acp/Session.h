@@ -115,5 +115,8 @@ namespace Agentur::Core::Agents::Acp
         std::map<std::wstring, std::wstring> m_agents;
         /// To be said when the turn is over.
         std::wstring m_after;
+        /// The user refused a call in this turn, which OpenCode ends then as
+        /// if it was stopped.
+        bool m_denied{ false };
     };
 }

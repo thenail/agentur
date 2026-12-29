@@ -106,9 +106,10 @@ namespace Agentur::Core::Agents::Claude::Control
     /// A piece of git work asked for in the Changes view, such as Commit or
     /// Sync (DESIGN.md section 11): a process in the project's folder that
     /// keeps no conversation, may run git and read, and is refused all else
-    /// without being asked. about: what it is told of where it runs. Tested
+    /// without being asked. about: what it is told of where it runs; model
+    /// and effort as chosen in Settings, none for Claude Code's own. Tested
     /// with 2.1.337.
-    std::vector<std::wstring> ChoreArguments(std::wstring_view about);
+    std::vector<std::wstring> ChoreArguments(std::wstring_view about, std::wstring_view model = {}, std::wstring_view effort = {});
     /// What it says that is shown: its words, a command it runs with what
     /// that is for, or that it is over.
     struct ChorePart

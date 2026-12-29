@@ -89,7 +89,9 @@ namespace Agentur::Core::Usage
             // It has begun again since, and nothing has told of it yet.
             bool over = limit.Resets > 0 && limit.Resets <= now;
             auto percent = over ? 0 : static_cast<int>(std::lround(std::clamp(limit.Percent, 0.0, 100.0)));
-            bool month = limit.Kind == L"premium_interactions" || limit.Kind == L"chat";
+            // OpenCode's: its month, and the budgets of its workspace.
+            bool budget = limit.Kind.starts_with(L"budget:");
+            bool month = limit.Kind == L"premium_interactions" || limit.Kind == L"chat" || limit.Kind == L"month" || budget;
             if (words.Percent < 0)
             {
                 words.Percent = percent;
@@ -97,7 +99,13 @@ namespace Agentur::Core::Usage
             }
             words.High = words.High || percent >= NearlyAll;
 
-            auto name = say(limit.Kind == L"five_hour" ? L"PlanFiveHours" : limit.Kind == L"chat" ? L"PlanChat" : month ? L"PlanPremium" : L"PlanWeek", {});
+            auto name = say(limit.Kind == L"five_hour" ? L"PlanFiveHours"
+                            : limit.Kind == L"chat"  ? L"PlanChat"
+                            : limit.Kind == L"month" ? L"PlanMonth"
+                            : budget                 ? L"PlanBudget"
+                            : month                  ? L"PlanPremium"
+                                                     : L"PlanWeek",
+                            {});
             if (!limit.Model.empty()) name += L" (" + limit.Model + L")";
             PlanLine line{ name, percent, percent >= NearlyAll };
             if (!over && limit.Resets > 0) line.Resets = say(L"PlanResets", { Time::Ahead(limit.Resets, now, language) });

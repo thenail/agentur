@@ -456,6 +456,12 @@
   <data name="EffortTitle" xml:space="preserve">
     <value>Impegno</value>
   </data>
+  <data name="ModelForChores" xml:space="preserve">
+    <value>Modello per Esegui commit e Sincronizza</value>
+  </data>
+  <data name="ChoreEffort" xml:space="preserve">
+    <value>Impegno</value>
+  </data>
   <data name="NoticeNotStarted" xml:space="preserve">
     <value>Non è stato possibile avviare {0}</value>
   </data>
@@ -671,6 +677,9 @@
   </data>
   <data name="MenuTerminal" xml:space="preserve">
     <value>Apri nel terminale</value>
+  </data>
+  <data name="MenuHideOlder" xml:space="preserve">
+    <value>Nascondi le precedenti</value>
   </data>
   <data name="MenuHide" xml:space="preserve">
     <value>Nascondi</value>
@@ -903,6 +912,12 @@
   <data name="PlanFiveHours" xml:space="preserve">
     <value>Limite di 5 ore</value>
   </data>
+  <data name="PlanMonth" xml:space="preserve">
+    <value>Limite mensile</value>
+  </data>
+  <data name="PlanBudget" xml:space="preserve">
+    <value>Budget</value>
+  </data>
   <data name="PlanOf" xml:space="preserve">
     <value>Piano {0}</value>
   </data>
@@ -1112,6 +1127,9 @@
   </data>
   <data name="PhoneLabel" xml:space="preserve">
     <value>Telefono</value>
+  </data>
+  <data name="PhoneTag" xml:space="preserve">
+    <value>Remoto</value>
   </data>
   <data name="PhoneOn" xml:space="preserve">
     <value>Disponibile sul telefono</value>
@@ -1671,6 +1689,12 @@
   <data name="TokensOutput" xml:space="preserve">
     <value>Output</value>
   </data>
+  <data name="TokensPerSecond" xml:space="preserve">
+    <value>{0}/s</value>
+  </data>
+  <data name="TokensNow" xml:space="preserve">
+    <value>Al secondo ora</value>
+  </data>
   <data name="TokensModel" xml:space="preserve">
     <value>Modello</value>
   </data>
@@ -1699,7 +1723,7 @@
     <value>Nessun token in questo periodo</value>
   </data>
   <data name="TokensNote" xml:space="preserve">
-    <value>Contati dai file di Claude su questo PC, anche quando lo ha eseguito un altro programma. Copilot non dice quanti token usa.</value>
+    <value>Contati da ciò che Claude e OpenCode conservano su questo PC, anche quando li ha eseguiti un altro programma. Copilot non dice quanti token usa.</value>
   </data>
   <data name="TokensCounting" xml:space="preserve">
     <value>Conteggio in corso: lettura delle conversazioni meno recenti.</value>

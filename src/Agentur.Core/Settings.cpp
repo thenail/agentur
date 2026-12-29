@@ -163,6 +163,8 @@ namespace Agentur::Core
         if (auto models = root.Find(L"models"))
             for (auto const& [agent, choice] : models->Members())
                 if (auto model = Json::TextOf(choice, L"model"); !model.empty()) s.Models[agent] = { model, Json::TextOf(choice, L"effort") };
+        if (auto chore = root.Find(L"choreModel"); chore && !Json::TextOf(*chore, L"model").empty())
+            s.ChoreModel = { Json::TextOf(*chore, L"model"), Json::TextOf(*chore, L"effort") };
         if (auto modes = root.Find(L"permissionModes"))
             for (auto const& [agent, choice] : modes->Members())
                 if (ModeChoice mode{ Json::TextOf(choice, L"new"), Json::TextOf(choice, L"continued") }; mode != ModeChoice{}) s.Modes[agent] = mode;
@@ -212,6 +214,13 @@ namespace Agentur::Core
             models.Set(agent, each);
         }
         root.Set(L"models", models);
+        if (!ChoreModel.Model.empty())
+        {
+            auto chore = Json::Value::MakeObject();
+            chore.Set(L"model", ChoreModel.Model);
+            chore.Set(L"effort", ChoreModel.Effort);
+            root.Set(L"choreModel", chore);
+        }
         auto modes = Json::Value::MakeObject();
         for (auto const& [agent, choice] : Modes)
         {

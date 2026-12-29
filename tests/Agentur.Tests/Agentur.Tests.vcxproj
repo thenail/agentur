@@ -75,6 +75,7 @@
     <ClCompile Include="WordsTests.cpp" />
     <ClCompile Include="SessionTests.cpp" />
     <ClCompile Include="AcpTests.cpp" />
+    <ClCompile Include="OpenCodeTests.cpp" />
     <ClCompile Include="FormTests.cpp" />
     <ClCompile Include="NoTechnicalTextTests.cpp" />
     <ClCompile Include="Recording.cpp" />

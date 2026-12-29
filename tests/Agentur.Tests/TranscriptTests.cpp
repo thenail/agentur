@@ -105,6 +105,21 @@ TEST(Transcript_ReadsAConversation)
     CHECK(summary->Time > 1.7e12);
 }
 
+TEST(Progress_CountsFromTheLastMessage)
+{
+    // A message given while the agent works goes into the turn under way.
+    Item asked, step, again, later;
+    asked.Kind = Kind::User; asked.Started = 1000;
+    step.Kind = Kind::Activity; step.Name = L"Read"; step.State = State::Done; step.Started = 2000;
+    again.Kind = Kind::User; again.Started = 60000;
+    later.Kind = Kind::Activity; later.Name = L"Read"; later.State = State::Done; later.Started = 61000;
+    std::vector<Item const*> all{ &asked, &step, &again, &later };
+    auto progress = Chat::ProgressOf(all, 1000, Recording::English());
+    CHECK_EQ(progress.Since, 60000.0);
+    CHECK_EQ(progress.Steps, std::wstring(L"1 step"));
+    CHECK_EQ(Chat::ProgressOf(all, 0, Recording::English()).Since, 0.0);
+}
+
 TEST(Transcript_FollowedInAnotherProgram)
 {
     auto usage = [](std::string const& why) { return R"({"input_tokens":3,"output_tokens":4},"stop_reason":")" + why + "\""; };

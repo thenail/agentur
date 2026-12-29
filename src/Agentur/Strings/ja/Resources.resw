@@ -456,6 +456,12 @@
   <data name="EffortTitle" xml:space="preserve">
     <value>推論レベル</value>
   </data>
+  <data name="ModelForChores" xml:space="preserve">
+    <value>コミットと同期のモデル</value>
+  </data>
+  <data name="ChoreEffort" xml:space="preserve">
+    <value>推論レベル</value>
+  </data>
   <data name="NoticeNotStarted" xml:space="preserve">
     <value>{0} を起動できませんでした</value>
   </data>
@@ -671,6 +677,9 @@
   </data>
   <data name="MenuTerminal" xml:space="preserve">
     <value>ターミナルで開く</value>
+  </data>
+  <data name="MenuHideOlder" xml:space="preserve">
+    <value>古いものを非表示</value>
   </data>
   <data name="MenuHide" xml:space="preserve">
     <value>非表示にする</value>
@@ -903,6 +912,12 @@
   <data name="PlanFiveHours" xml:space="preserve">
     <value>5 時間の上限</value>
   </data>
+  <data name="PlanMonth" xml:space="preserve">
+    <value>月の上限</value>
+  </data>
+  <data name="PlanBudget" xml:space="preserve">
+    <value>予算</value>
+  </data>
   <data name="PlanOf" xml:space="preserve">
     <value>{0} プラン</value>
   </data>
@@ -1112,6 +1127,9 @@
   </data>
   <data name="PhoneLabel" xml:space="preserve">
     <value>スマートフォン</value>
+  </data>
+  <data name="PhoneTag" xml:space="preserve">
+    <value>リモート</value>
   </data>
   <data name="PhoneOn" xml:space="preserve">
     <value>スマートフォンで利用可能</value>
@@ -1671,6 +1689,12 @@
   <data name="TokensOutput" xml:space="preserve">
     <value>出力</value>
   </data>
+  <data name="TokensPerSecond" xml:space="preserve">
+    <value>{0}/秒</value>
+  </data>
+  <data name="TokensNow" xml:space="preserve">
+    <value>現在の毎秒</value>
+  </data>
   <data name="TokensModel" xml:space="preserve">
     <value>モデル</value>
   </data>
@@ -1699,7 +1723,7 @@
     <value>この期間のトークンはありません</value>
   </data>
   <data name="TokensNote" xml:space="preserve">
-    <value>この PC にある Claude 自身のファイルから数えています。ほかのプログラムが実行した分も含みます。Copilot は使用トークン数を知らせません。</value>
+    <value>この PC に Claude と OpenCode が保存している記録から数えています。ほかのプログラムが実行した分も含みます。Copilot は使用トークン数を知らせません。</value>
   </data>
   <data name="TokensCounting" xml:space="preserve">
     <value>集計中です。以前の会話を読み込んでいます。</value>

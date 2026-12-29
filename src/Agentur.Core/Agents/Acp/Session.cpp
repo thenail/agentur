@@ -38,6 +38,14 @@ namespace Agentur::Core::Agents::Acp
 
         std::wstring Tail(std::wstring const& value) { return value.substr(value.find_last_of(L"#/") + 1); }
 
+        /// The mode that is neither planning nor anything else: Copilot's
+        /// "agent", OpenCode's "build".
+        bool IsUsual(std::wstring const& mode) { return mode == L"agent" || mode == L"build"; }
+
+        /// Under which the room of a model is kept, beside Claude's models.
+        /// OpenCode's say whose they are already: "opencode/big-pickle".
+        std::wstring RoomKey(std::wstring const& model) { return model.find(L'/') == std::wstring::npos ? L"copilot/" + model : model; }
+
         Value const* CopilotsOwn(Value const& from)
         {
             auto meta = from.Find(L"_meta");
@@ -50,7 +58,7 @@ namespace Agentur::Core::Agents::Acp
         bool IsSignIn(std::wstring text)
         {
             std::transform(text.begin(), text.end(), text.begin(), [](wchar_t c) { return static_cast<wchar_t>(towlower(c)); });
-            for (auto sign : { L"/login", L"copilot login", L"not logged in", L"not signed in", L"authentication required", L"no authentication", L"not authenticated" })
+            for (auto sign : { L"/login", L"copilot login", L"auth login", L"not logged in", L"not signed in", L"authentication required", L"no authentication", L"not authenticated" })
                 if (text.find(sign) != std::wstring::npos) return true;
             return false;
         }
@@ -149,7 +157,7 @@ namespace Agentur::Core::Agents::Acp
 
     void Session::Start()
     {
-        m_ready = m_broken = m_prompting = false;
+        m_ready = m_broken = m_prompting = m_denied = false;
         m_settling = m_asked = 0;
         m_waiting.clear();
         m_options.clear();
@@ -242,6 +250,7 @@ namespace Agentur::Core::Agents::Acp
             if (choice == L"deny")
             {
                 state = State::Denied;
+                m_denied = true;
                 // It has no way to be told why: Copilot ends the turn, and
                 // then this is what the user says next.
                 m_after = text;
@@ -319,7 +328,7 @@ namespace Agentur::Core::Agents::Acp
             {
                 auto name = Tail(each.Value);
                 if (name == L"plan") add({ L"plan", {} });
-                else if (name != L"agent" && name != L"autopilot") add({ each.Value, each.Name });
+                else if (!IsUsual(name) && name != L"autopilot") add({ each.Value, each.Name });
             }
         if (ask && std::any_of(ask->Values.begin(), ask->Values.end(), [](auto const& each) { return each.Value == L"auto"; })) add({ L"auto", {} });
         if (ask && std::any_of(ask->Values.begin(), ask->Values.end(), [](auto const& each) { return each.Value == L"on"; })) add({ L"bypassPermissions", {} });
@@ -356,7 +365,7 @@ namespace Agentur::Core::Agents::Acp
         if (auto model = Of(ModelCategory); model && !m_modelChosen)
         {
             if (std::exchange(m_model, model->Current) != model->Current) m_context.Forget();
-            m_context.Model = L"copilot/" + m_model;
+            m_context.Model = RoomKey(m_model);
         }
         if (!m_effortChosen)
         {
@@ -369,7 +378,7 @@ namespace Agentur::Core::Agents::Acp
             auto name = Tail(mode->Current);
             m_mode = name == L"autopilot" || (ask && ask->Current == L"on") ? L"bypassPermissions"
                      : name == L"plan"                                      ? L"plan"
-                     : name != L"agent"                                     ? mode->Current
+                     : !IsUsual(name)                                       ? mode->Current
                      : ask && ask->Current == L"auto"                       ? L"auto"
                                                                             : L"default";
         }
@@ -379,7 +388,10 @@ namespace Agentur::Core::Agents::Acp
     {
         auto option = Of(category);
         if (!option) return;
-        auto wanted = std::find_if(option->Values.begin(), option->Values.end(), [&](auto const& each) { return each.Value == value || Tail(each.Value) == value; });
+        auto wanted = std::find_if(option->Values.begin(), option->Values.end(), [&](auto const& each)
+        {
+            return each.Value == value || Tail(each.Value) == value || (IsUsual(value) && IsUsual(Tail(each.Value)));
+        });
         if (wanted == option->Values.end() || wanted->Value == option->Current) return;
         auto params = About();
         params.Set(L"configId", option->Id);
@@ -407,7 +419,7 @@ namespace Agentur::Core::Agents::Acp
     void Session::SetModel(std::wstring const& model)
     {
         if (std::exchange(m_model, model) != model) m_context.Forget();
-        m_context.Model = L"copilot/" + model;
+        m_context.Model = RoomKey(model);
         m_modelChosen = true;
         if (m_ready) SendChoices();
     }
@@ -525,7 +537,8 @@ namespace Agentur::Core::Agents::Acp
         m_prompting = false;
         auto result = message.Find(L"result"), error = message.Find(L"error");
         auto reason = result ? TextOf(*result, L"stopReason") : L"";
-        bool stopped = m_stopping || reason == L"cancelled";
+        bool denied = std::exchange(m_denied, false);
+        bool stopped = m_stopping || (reason == L"cancelled" && !denied);
         if (stopped) Notice(L"stopped");
         else if (error)
         {
@@ -605,6 +618,9 @@ namespace Agentur::Core::Agents::Acp
                     for (auto const& each : value.Items())
                         if (auto command = each.AsString()) commands.push_back(*command);
                 }
+                // OpenCode's: the folder, said above the command already, and
+                // the file from its folder, which is there in full.
+                else if (name == L"cwd" || (name == L"path" && item.Input.Find(L"file_path"))) continue;
                 // It is what the user answers for: nothing in it is left out.
                 else if (name == L"command" || !item.Input.Find(name))
                 {

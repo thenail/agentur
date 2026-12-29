@@ -105,35 +105,40 @@
                     <StackPanel Orientation="Horizontal" Spacing="14">
                         <StackPanel x:Name="CpuMeter" Orientation="Horizontal" Spacing="6" Background="Transparent">
                             <Grid>
-                                <ProgressRing x:Name="CpuRing" Style="{StaticResource WideRing}" />
+                                <Ellipse Style="{StaticResource RingTrack}" />
+                                <Path x:Name="CpuRing" Style="{StaticResource RingArc}" />
                                 <TextBlock x:Name="CpuNumber" Style="{StaticResource RingNumber}" AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
                             <TextBlock x:Name="CpuLabel" Text="CPU" Style="{StaticResource SecondaryCaption}" VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel x:Name="HeatMeter" Orientation="Horizontal" Spacing="6" Background="Transparent" Visibility="Collapsed">
                             <Grid>
-                                <ProgressRing x:Name="HeatRing" Style="{StaticResource WideRing}" />
+                                <Ellipse Style="{StaticResource RingTrack}" />
+                                <Path x:Name="HeatRing" Style="{StaticResource RingArc}" />
                                 <TextBlock x:Name="HeatNumber" Style="{StaticResource RingNumber}" AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
                             <TextBlock x:Name="HeatLabel" Style="{StaticResource SecondaryCaption}" VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel x:Name="MemoryMeter" Orientation="Horizontal" Spacing="6" Background="Transparent">
                             <Grid>
-                                <ProgressRing x:Name="MemoryRing" Style="{StaticResource WideRing}" />
+                                <Ellipse Style="{StaticResource RingTrack}" />
+                                <Path x:Name="MemoryRing" Style="{StaticResource RingArc}" />
                                 <TextBlock x:Name="MemoryNumber" Style="{StaticResource RingNumber}" AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
                             <TextBlock x:Name="MemoryLabel" Style="{StaticResource SecondaryCaption}" VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel x:Name="DiskMeter" Orientation="Horizontal" Spacing="6" Background="Transparent">
                             <Grid>
-                                <ProgressRing x:Name="DiskRing" Style="{StaticResource WideRing}" />
+                                <Ellipse Style="{StaticResource RingTrack}" />
+                                <Path x:Name="DiskRing" Style="{StaticResource RingArc}" />
                                 <TextBlock x:Name="DiskNumber" Style="{StaticResource RingNumber}" AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
                             <TextBlock x:Name="DiskLabel" Style="{StaticResource SecondaryCaption}" VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel x:Name="GpuMeter" Orientation="Horizontal" Spacing="6" Background="Transparent">
                             <Grid>
-                                <ProgressRing x:Name="GpuRing" Style="{StaticResource WideRing}" />
+                                <Ellipse Style="{StaticResource RingTrack}" />
+                                <Path x:Name="GpuRing" Style="{StaticResource RingArc}" />
                                 <TextBlock x:Name="GpuNumber" Style="{StaticResource RingNumber}" AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
                             <TextBlock x:Name="GpuLabel" Text="GPU" Style="{StaticResource SecondaryCaption}" VerticalAlignment="Center" />

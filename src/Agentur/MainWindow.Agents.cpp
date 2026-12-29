@@ -50,6 +50,7 @@ namespace winrt::Agentur::implementation
             each.Set(L"plan", Value{});
             if (auto chosen = m_services->Settings.Models.find(TextOf(each, L"id")); chosen != m_services->Settings.Models.end()) each.Set(L"chosen", chosen->second.Model + L"|" + chosen->second.Effort);
             if (auto chosen = m_services->Settings.Modes.find(TextOf(each, L"id")); chosen != m_services->Settings.Modes.end()) each.Set(L"chosenModes", chosen->second.New + L"|" + chosen->second.Continued);
+            if (auto chore = m_services->Settings.ChoreModel; !chore.Model.empty()) each.Set(L"chosenChore", chore.Model + L"|" + chore.Effort);
             all.Append(each);
         }
         if (auto now = ::Agentur::Core::Json::WriteCompact(all); std::exchange(m_agentsDrawn, now) == now) return;
@@ -117,6 +118,8 @@ namespace winrt::Agentur::implementation
             if (there)
             {
                 AddModels(words, each);
+                // Commit and Sync are always Claude Code's.
+                if (agent.Id == L"claude") AddChoreModel(words, each);
                 AddModes(words, each);
             }
             AgentList().Children().Append(row);
@@ -154,6 +157,57 @@ namespace winrt::Agentur::implementation
         if (levels.size() > 1) both.Children().Append(ChoiceBox(id, L"EffortTitle", levels, chosen->second.Effort, [this, id](std::wstring const& level)
         {
             if (auto its = m_services->Settings.Models.find(id); its != m_services->Settings.Models.end()) its->second.Effort = level;
+        }));
+        where.Children().Append(both);
+    }
+
+    void MainWindow::AddChoreModel(StackPanel const& where, Value const& agent)
+    {
+        auto id = TextOf(agent, L"id");
+        auto models = agent.Find(L"models");
+        if (!models || models->Items().empty()) return;
+        // Nothing chosen is Sonnet at low effort, and shown as that.
+        auto now = m_services->Settings.Chore();
+        // Claude Code does not list Sonnet, though it takes it: it has the
+        // levels of the first one that has any.
+        auto levelsOf = [models](std::wstring const& model)
+        {
+            std::vector<std::wstring> levels;
+            for (auto const& each : models->Items())
+                if (TextOf(each, L"value") == model || (model == L"sonnet" && levels.empty()))
+                    if (auto efforts = each.Find(L"efforts"))
+                    {
+                        levels.clear();
+                        for (auto const& level : efforts->Items()) levels.push_back(level.AsString().value_or(L""));
+                        if (TextOf(each, L"value") == model) break;
+                    }
+            return levels;
+        };
+        std::vector<std::pair<std::wstring, std::wstring>> names, levels{ { L"", Strings::Get(L"EffortOwn") } };
+        for (auto const& each : models->Items()) names.push_back({ TextOf(each, L"value"), TextOf(each, L"name") });
+        if (std::none_of(names.begin(), names.end(), [](auto const& each) { return each.first == L"sonnet"; })) names.push_back({ L"sonnet", L"Sonnet" });
+        for (auto const& level : levelsOf(now.Model)) levels.push_back({ level, Strings::Effort(level) });
+
+        StackPanel both;
+        both.Orientation(Orientation::Horizontal);
+        both.Spacing(12);
+        both.Margin(Thickness{ 0, 8, 0, 0 });
+        // Another model keeps the effort if it has it.
+        both.Children().Append(ChoiceBox(id, L"ModelForChores", names, now.Model, [this, levelsOf](std::wstring const& model)
+        {
+            auto effort = m_services->Settings.Chore().Effort;
+            auto has = levelsOf(model);
+            if (std::find(has.begin(), has.end(), effort) == has.end()) effort.clear();
+            auto& chosen = m_services->Settings.ChoreModel;
+            chosen = { model, effort };
+            if (chosen == ::Agentur::Core::AppSettings::ChoreDefault()) chosen = {};
+        }));
+        // A key of its own: the focus comes back to this one, not the one above.
+        if (levels.size() > 1) both.Children().Append(ChoiceBox(id, L"ChoreEffort", levels, now.Effort, [this](std::wstring const& level)
+        {
+            auto& chosen = m_services->Settings.ChoreModel;
+            chosen = { m_services->Settings.Chore().Model, level };
+            if (chosen == ::Agentur::Core::AppSettings::ChoreDefault()) chosen = {};
         }));
         where.Children().Append(both);
     }

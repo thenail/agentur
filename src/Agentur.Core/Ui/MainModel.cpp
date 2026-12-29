@@ -89,6 +89,24 @@ namespace Agentur::Core::Ui
         }
     }
 
+    std::vector<std::wstring> MainModel::Older(std::wstring const& id) const
+    {
+        std::vector<std::wstring> older;
+        if (!m_conversations) return older;
+        auto it = std::find_if(m_conversations->begin(), m_conversations->end(), [&](auto const& each) { return TextOf(each, L"id") == id; });
+        if (it == m_conversations->end()) return older;
+        auto project = Number(*it, L"project");
+        auto used = Number(*it, L"used");
+        for (auto const& each : *m_conversations)
+        {
+            if (Number(each, L"project") != project || Number(each, L"used") >= used) continue;
+            if (IsSet(each, L"hidden") || IsSet(each, L"pinned") || TextOf(each, L"title").empty()) continue;
+            if (auto state = StateOf(each); state != Showing::Idle && state != Showing::Failed) continue;
+            older.push_back(TextOf(each, L"id"));
+        }
+        return older;
+    }
+
     std::vector<MainModel::Sorted> MainModel::Sort(double now) const
     {
         std::vector<Sorted> all;

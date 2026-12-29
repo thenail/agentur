@@ -11,6 +11,7 @@
 #include "Agents/Servers.h"
 #include "Agents/Session.h"
 #include "Chat/Describe.h"
+#include "Usage/Tokens.h"
 
 namespace Agentur::Core::Agents
 {
@@ -95,9 +96,10 @@ namespace Agentur::Core::Agents
         /// one can be chosen before it runs. Empty when only it can tell.
         std::vector<std::wstring> Modes;
 
-        /// More arguments for Start, that give it the tools for the to-do
-        /// list and let it use them without asking (Todo/TodoServer.h).
-        std::vector<std::wstring> (*WithTodo)(std::wstring const& settings){ nullptr };
+        /// Adds to what Start made, so that it has the tools for the to-do
+        /// list and uses them without asking (Todo/TodoServer.h): settings
+        /// is what Claude Code reads with --mcp-config.
+        void (*WithTodo)(std::wstring const& settings, Launch& launch){ nullptr };
         /// More arguments for Start, for a conversation about all projects
         /// (Central.h): lets it read in their folders without asking, and
         /// tells it about them. One with a RulesVariable reads that there.
@@ -116,6 +118,12 @@ namespace Agentur::Core::Agents
         std::vector<std::string> (*ServersQuestion)(std::wstring_view server, bool on){ nullptr };
         void (*ServersAnswer)(std::string& heard, Servers& into){ nullptr };
         std::string (*ServersAgain)(){ nullptr };
+
+        /// To count the tokens of a conversation, for an agent without files
+        /// (Usage/Tokens.h): what to start it with, and the replies in all it
+        /// answers. Empty for an agent that cannot tell.
+        std::vector<std::wstring> (*RepliesArguments)(std::wstring const& session){ nullptr };
+        std::vector<Usage::Reply> (*RepliesIn)(std::string_view answer){ nullptr };
     };
 
     std::vector<Agent> const& All();

@@ -255,13 +255,23 @@
                 <Setter Property="FontSize" Value="{ThemeResource SubtitleSize}" />
             </Style>
             <!-- With the percentage in it, in the title bar -->
-            <Style x:Key="WideRing" TargetType="ProgressRing" BasedOn="{StaticResource Ring}">
+            <!-- Drawn by Rings::Draw on a RingTrack, not a ProgressRing, which could stay full (Rings.h) -->
+            <Style x:Key="RingTrack" TargetType="Ellipse">
                 <Setter Property="Width" Value="22" />
                 <Setter Property="Height" Value="22" />
+                <Setter Property="StrokeThickness" Value="2" />
+                <Setter Property="Stroke" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
             </Style>
-            <Style x:Key="WideRingHigh" TargetType="ProgressRing" BasedOn="{StaticResource RingHigh}">
+            <Style x:Key="RingArc" TargetType="Path">
                 <Setter Property="Width" Value="22" />
                 <Setter Property="Height" Value="22" />
+                <Setter Property="StrokeThickness" Value="2" />
+                <Setter Property="StrokeStartLineCap" Value="Round" />
+                <Setter Property="StrokeEndLineCap" Value="Round" />
+                <Setter Property="Stroke" Value="{ThemeResource DotOrange}" />
+            </Style>
+            <Style x:Key="RingArcHigh" TargetType="Path" BasedOn="{StaticResource RingArc}">
+                <Setter Property="Stroke" Value="{ThemeResource SystemFillColorCriticalBrush}" />
             </Style>
             <Style x:Key="RingNumber" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
                 <Setter Property="FontSize" Value="9" />

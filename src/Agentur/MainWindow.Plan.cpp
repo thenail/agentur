@@ -129,13 +129,16 @@ namespace winrt::Agentur::implementation
                 meter.Whole.Background(Media::SolidColorBrush(Windows::UI::Color{}));
                 meter.Tip = ToolTip();
                 ToolTipService::SetToolTip(meter.Whole, meter.Tip);
-                meter.Ring = ProgressRing();
-                ::Agentur::Rings::Heed(meter.Ring);
+                Shapes::Ellipse track;
+                track.Style(Look(L"RingTrack"));
+                meter.Ring = Shapes::Path();
+                meter.Ring.Style(Look(L"RingArc"));
                 meter.Number = TextBlock();
                 meter.Number.Style(Look(L"RingNumber"));
                 Automation::AutomationProperties::SetAccessibilityView(meter.Number, Automation::Peers::AccessibilityView::Raw);
                 Grid round;
                 round.VerticalAlignment(VerticalAlignment::Center);
+                round.Children().Append(track);
                 round.Children().Append(meter.Ring);
                 round.Children().Append(meter.Number);
                 meter.Label = TextBlock();
@@ -151,9 +154,9 @@ namespace winrt::Agentur::implementation
                 PlanRings().Children().InsertAt(at, meter.Whole);
                 PlanList().Children().InsertAt(at, meter.Section);
             }
-            meter.Ring.Value(words.Percent);
+            ::Agentur::Rings::Draw(meter.Ring, words.Percent);
             meter.Number.Text(std::to_wstring(std::lround(words.Percent)));
-            auto look = Look(words.High ? L"WideRingHigh" : L"WideRing");
+            auto look = Look(words.High ? L"RingArcHigh" : L"RingArc");
             if (meter.Ring.Style() != look) meter.Ring.Style(look);
             meter.Label.Text(its.Short + L" " + words.Label);
             bool other = std::exchange(meter.Told, words.Tip) != words.Tip;
@@ -205,7 +208,12 @@ namespace winrt::Agentur::implementation
         if (m_page == Shown::Plans) FillPlan(id);
     }
 
-    void MainWindow::OnPlans(Windows::Foundation::IInspectable const&, RoutedEventArgs const&) { ShowPlansPage(); }
+    void MainWindow::OnPlans(Windows::Foundation::IInspectable const&, RoutedEventArgs const&)
+    {
+        // A second click closes it again.
+        if (m_page == Shown::Plans) return GoBack();
+        ShowPlansPage();
+    }
 
     void MainWindow::OnPlansSize(Windows::Foundation::IInspectable const&, SizeChangedEventArgs const& e)
     {

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Library.h"
+#include "Native/Tools.h"
 #include "Agents/Agent.h"
 #include "Store/Store.h"
 #include "Trace.h"
@@ -105,10 +106,47 @@ namespace Agentur
     {
         std::lock_guard guard(m_lock);
         for (auto const& each : m_toCount)
-            if (each.second == file) return;
-        m_toCount.emplace_back(conversation, file);
+            if (each.File == file) return;
+        m_toCount.push_back({ conversation, file });
         m_counting = true;
         SetEvent(m_wake);
+    }
+
+    void Library::Count(std::wstring const& conversation, std::wstring const& key, long long to, std::wstring const& program, std::vector<std::wstring> const& arguments,
+                        std::vector<Core::Usage::Reply> (*replies)(std::string_view))
+    {
+        std::lock_guard guard(m_lock);
+        for (auto& each : m_toCount)
+            if (each.File == key)
+            {
+                each.To = (std::max)(each.To, to);
+                return;
+            }
+        m_toCount.push_back({ conversation, key, to, program, arguments, replies });
+        m_counting = true;
+        SetEvent(m_wake);
+    }
+
+    bool Library::CountAsked(ToCount const& next)
+    {
+        try
+        {
+            thread_local std::unique_ptr<Core::Store::Store> store;
+            if (!store) store = std::make_unique<Core::Store::Store>(Core::Store::Store::DefaultPath());
+            if (store->Counted(next.File) >= next.To) return true;
+            auto answer = Native::Tools::Output(next.Program, next.Arguments);
+            // Not now: again when it has changed.
+            if (!answer) return true;
+            auto replies = next.Replies(*answer);
+            store->Count(next.Conversation, next.File, next.To, replies);
+            if (!replies.empty())
+                for (auto const& [id, total] : store->Totals(next.Conversation)) m_events.Counted(id, total.first, total.second);
+        }
+        catch (Core::Store::StoreError const& e)
+        {
+            Trace::Log(L"library: " + e.Message);
+        }
+        return true;
     }
 
     void Library::Run()
@@ -263,13 +301,22 @@ namespace Agentur
 
     void Library::CountNext()
     {
-        std::pair<std::wstring, std::wstring> next;
+        ToCount next;
         {
             std::lock_guard guard(m_lock);
             if (m_toCount.empty()) return;
             next = m_toCount.front();
         }
-        auto const& [conversation, main] = next;
+        if (!next.Program.empty())
+        {
+            CountAsked(next);
+            std::lock_guard guard(m_lock);
+            m_toCount.pop_front();
+            m_counting = !m_toCount.empty();
+            return;
+        }
+        auto const& conversation = next.Conversation;
+        auto const& main = next.File;
         std::vector<std::wstring> files{ main };
         // Its sub-agents write beside it, some of them in folders of their own.
         std::function<void(std::wstring const&)> below = [&](std::wstring const& folder)

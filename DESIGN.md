@@ -87,6 +87,7 @@ Minimum OS: Windows 10 1809, which is also Claude Code's minimum.
 | --- | --- | --- | --- |
 | Claude | The user's installed **Claude Code** CLI, newline-delimited JSON over stdio | Anthropic's terms | Brings its own tools, permissions, MCP and sign-in |
 | Copilot | The user's installed **Copilot CLI**, [Agent Client Protocol](https://agentclientprotocol.com/protocol/overview) over stdio | GitHub's terms | GitHub's documented way in. In public preview. |
+| OpenCode | The user's installed **OpenCode** (`opencode acp`), Agent Client Protocol over stdio | MIT | Open source, needs no registration with anyone to be integrated, and has free models that need no account |
 | JSON | Kabelpost's `Json.h/.cpp` | Own | Already exists |
 | Storage and search | **SQLite** with FTS5 | Public domain | As in Kabelpost |
 | Chat display | **WebView2**, one per open chat, showing Agentur's own page | Windows | Long formatted text, code and diffs, with selection and find |
@@ -195,7 +196,7 @@ src/
   Agentur.Core/              no window, no processes; fully unit-tested
     Agents/                  the base of a conversation (Session), and each agent and what is different about it (Agent)
     Agents/Claude/           stream-json reader and writer, transcript reader
-    Agents/Acp/              JSON-RPC and ACP, used by Copilot
+    Agents/Acp/              JSON-RPC and ACP, used by Copilot and OpenCode
     Projects/                folders, worktree naming, conversation discovery
     Git/                     reads what git prints: status, counts, commits
     Tasks/                   reads a project's task files (Backlog.md)
@@ -233,7 +234,7 @@ CLI, an account or a network.
 
 | Concept | What it is | Example |
 | --- | --- | --- |
-| **Agent** | A command-line tool Agentur can run | Claude Agent, GitHub Copilot |
+| **Agent** | A command-line tool Agentur can run | Claude Agent, GitHub Copilot, OpenCode |
 | **Project** | A folder on the PC | `C:\Dev\Kabelpost` |
 | **Conversation** | One session with one agent in one project | "Fix the tray badge" |
 
@@ -439,6 +440,31 @@ Recorded from Copilot CLI 1.0.129.
 - **Not known:** what it answers when nobody is signed in. Agentur looks for the likely words, and shows how to
   sign in.
 
+### OpenCode
+
+Started as `opencode acp` in the project's folder, through the same ACP code as Copilot (`Agents/Acp/`), with
+what is its own in `Agents/Acp/OpenCode.cpp`. Recorded from OpenCode 2.7.0 with its free model
+(`tests/transcripts/opencode`).
+
+- It asks before nothing unless it is told to. Agentur tells it in its settings, which it reads from
+  `OPENCODE_CONFIG_CONTENT` (so nothing is written into the project): `edit` and `bash` are `ask`, or `allow` when
+  the conversation starts in Bypass. `OPENCODE_DISABLE_AUTOUPDATE` is set as for Copilot.
+- Agentur's MCP servers (to-do list, others in the folder) go in the same settings, under `mcp`. It calls them through
+  a code tool of its own (`tools["agentur-todo"].list()`), shown as **Execute** with its code and answer. It follows
+  what the servers say of themselves, so it needs no rule files.
+- **Settings** come as `configOptions`: model (`opencode/big-pickle` and others, named with whose they are) and mode,
+  where its usual mode is called `build` (Copilot: `agent`) and `plan` reads only. It has no Bypass of its own.
+- **Permissions:** its first request has the id 0. The choices are `once`, `always` and `reject`. "Always" for edits
+  is all edits in this conversation; for a command it is not offered, since what it covers was not tested. Refusing
+  ends the turn as `cancelled`, which Agentur does not show as stopped.
+- Its tools: `read` (the lines come numbered, which Agentur takes off), `glob`, `grep`, `edit` (`oldString`), `write`,
+  `shell` (its exit code in `rawOutput.metadata.exit`), `todowrite`, `task`. Paths are from the folder; Agentur shows
+  the full one from `locations`.
+- Its conversations are in a database of its own, so it is asked for them (`session/list`, without a folder: all of
+  them). Whether one is open elsewhere, and when it last changed, is not known (`Open` and `Changed` are empty).
+- Its token use and plan are counted and shown as Claude's (§8, **Token use** and **Plan usage**).
+- **Not yet:** the conversation about all projects (§5) does not tell it of the projects.
+
 ### Remote Control
 
 [Remote Control](https://code.claude.com/docs/en/remote-control) lets the user follow
@@ -448,7 +474,9 @@ Agentur uses Claude Code's own and adds no server, protocol or phone app.
 - **Available on your phone** is a switch in a Claude conversation's **…** menu, off by
   default. Typing `/rc` or `/remote-control` does the same, as in Anthropic's VS Code
   extension. While on, the left side shows a **Phone** label (§8), and the menu
-  has **Open in browser** and **Copy link**.
+  has **Open in browser** and **Copy link**. The bar under the message box starts
+  with a **Remote** tag in the accent color, as VS Code shows a remote at the left of its
+  status bar; it opens the same two and a way to turn it off.
 - **Turning it on** is a control request to the running process,
   `{"subtype": "remote_control", "enabled": true, "name": "<title>"}`, so nothing
   restarts. Whether it can be sent in the middle of a turn is tested in M0. This is what
@@ -583,7 +611,8 @@ It is Agentur's own drawing, not the Segoe glyph it resembles. Conversations on 
   project's conversations use both, the tooltip ends with it and Narrator says it after the state.
 - A project keeps to one line.
 - The five latest conversations show under each project, the rest under "More".
-- Right-click a conversation: rename, pin, pin to the board, open in terminal, hide.
+- Right-click a conversation: rename, pin, pin to the board, open in terminal, hide older, hide. "Hide older" hides those of
+  its project used before it, also those under "More", but not those pinned, nor those that work or need the user.
 - Pointing at a conversation shows a cross in the place of its age. It hides the conversation at once, without a question, since the
   project's page has it and can show it again. An agent at work in it goes on. When it is the one on show, hidden or deleted, the chat
   goes to the conversation below it on the left, or above it; to a new conversation only when there is no other.
@@ -936,7 +965,10 @@ top and the effort levels of the chosen model below.
 - For Narrator it is a button named "2 agents running".
 
 **Above the messages**, at the right, are all tokens that the models have written in the conversation, rounded: "51.9k tokens",
-"3.5M tokens". The tip has the exact figure and what they read too, and a click opens its **Token use**.
+"3.5M tokens". The tip has the exact figure and what they read too, and a click opens its **Token use**. While the agent works,
+how fast it writes now follows: "51.9k tokens · 42/s", over the last five seconds, from the reply's own count as it grows (about
+four letters a token until the service has counted), and falling to nothing when nothing comes. The tip says "Per second now: 42
+tokens". Another program's conversation has no such count.
 
 **The question stays.** When what the user wrote has gone out of sight above, its first line stays at the top until the next
 one comes. A click goes back to it.
@@ -961,6 +993,12 @@ project and conversation in it is a link to its own page, and the path at the to
   database, by the service's own id, so that a copy of a conversation is not counted twice, and stay when Claude Code deletes
   its file. Only the figures are kept there, no words. Only projects on the left side are counted.
 - A file is read once, and then only what is new in it (`counted`). The page says so while older ones are being read.
+- **OpenCode** keeps its conversations in a database of its own, and `opencode session export <id>` writes one with each
+  reply's model, variant (as the effort; "default" is none) and figures: `input`, `cache.write`, `cache.read`, and `output`
+  with `reasoning` as written. It is asked on the Library's thread, for a conversation in a project on the left, after each
+  turn and when its list says it changed since, and the replies go in `reply` as Claude's do (`counted` keeps
+  `opencode:<id>` and when it was last changed). Its model names say whose they are: "opencode/big-pickle" is shown as "Big Pickle".
+  Sub-agents' conversations of their own are not counted yet.
 - **Copilot** does not tell what it uses, only how full its context is, and the page says that.
 - "Delete what Agentur has stored" takes the figures too; those still in Claude Code's files are counted again. Those of a
   single deleted conversation stay, since the project has used them, and are together in one line, "Deleted conversations".
@@ -1003,6 +1041,10 @@ Claude Code lists it (`model_scoped`), under the name it gives. It is red when a
 - With an API key there is no plan, and no ring.
 - Copilot does not tell of its plan over ACP. It is asked through its other protocol (`--headless`, `account.getQuota`), and its ring is
   for the month, "Copilot 1mo": premium requests, or chat for a plan without them.
+- OpenCode is asked through its own server, `opencode api GET /api/experimental/usage/limits` (experimental): OpenCode Go's limits for
+  5 hours, a week and a month, and the dollar budgets of the user's OpenCode workspace, each as spent of its limit. Read from the
+  schema in its program (`UsageLimits.Info`), not yet seen with a real plan. Its free models need no account, and then the answer is
+  empty and there is no ring.
 - The tip of each ring has its own limits and nothing more. The rings are one button, as the PC's are. It opens a page with all the plans, side by side where there is room: whose account and plan it is, a link to the page where it is managed, and what the limits went to in
   the last 24 hours or 7 days - habits, each with what to do about it, and skills, sub-agents, plugins and MCP servers with their shares.
   **Start a conversation to fix it** puts Claude Code's own request about them in the message box, in a new conversation where the user chooses: a menu has **All projects** first, since the figures are for
@@ -1525,7 +1567,10 @@ view, which an agent does without a conversation, and worktrees, below.
   and does not push; Sync fetches, pulls (rebasing if git asks how), and pushes, setting an upstream on origin if
   there is none. On a conflict it aborts, so that all is as it was, and names the files.
   - It keeps no conversation (`--no-session-persistence`), is told that nobody can answer, and may run git and
-    read files and nothing else (`--permission-mode dontAsk --allowedTools "Bash(git:*),Read,Grep,Glob"`): all else
+    read files and nothing else (`--permission-mode dontAsk --allowedTools "Bash(git:*),Read,Grep,Glob"`), with
+    the model and effort in **Settings**, under Claude, **Model for Commit and Sync** (Sonnet at low effort when
+    nothing is chosen there, whatever the user's own default is; Claude Code does not list Sonnet, so Agentur adds it,
+    with the levels of the others; another model keeps the effort if it has it): all else
     is refused without asking. It is told never to force, skip hooks or discard changes. None of the user's MCP
     servers are started.
   - What it says, and each command with what it is for, is shown below the buttons while it works, in the language
@@ -1612,6 +1657,7 @@ visible terminal after a click. An empty chat with that agent has **Set up…**,
 | --- | --- | --- |
 | Claude | `winget install Anthropic.ClaudeCode` | Git for Windows is recommended, not required |
 | Copilot | `winget install GitHub.Copilot` | The npm package needs Node.js 22 or later |
+| OpenCode | `winget install Anomaly.OpenCode` | Also found where `npm install -g @opencode/cli` puts it. Free models need no sign-in |
 
 Agentur does not bundle, change or update either tool.
 

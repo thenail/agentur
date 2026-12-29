@@ -439,3 +439,17 @@ TEST(Main_GoesBackTheWayItCame)
     }
     CHECK_EQ(50, steps);
 }
+
+TEST(Main_HidesOlderButNotWhatIsPinnedOrBusy)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"b", 1, 2), Conversation(L"c", 1, 3), Conversation(L"d", 1, 4, L"working"),
+                            Conversation(L"e", 1, 5), Conversation(L"f", 1, 6), Conversation(L"g", 2, 7) };
+    given.Conversations[4].Set(L"pinned", true);
+    given.Conversations[5].Set(L"hidden", true);
+    given.Whole();
+    CHECK(given.Model.Older(L"b") == std::vector<std::wstring>{ L"c" });
+    CHECK(given.Model.Older(L"a") == (std::vector<std::wstring>{ L"b", L"c" }));
+    CHECK(given.Model.Older(L"c").empty());
+    CHECK(given.Model.Older(L"nobody").empty());
+}

@@ -112,6 +112,14 @@ namespace Agentur::Core::Agents::Acp::Tools
             Move(input, L"description", given, L"description");
             return as(L"PowerShell");
         }
+        // Where it is in full, when the path is from the folder.
+        auto path = [&]
+        {
+            auto locations = call.Find(L"locations");
+            if (locations && locations->Items().size() == 1)
+                if (auto full = TextOf(locations->Items()[0], L"path"); !full.empty()) return input.Set(L"file_path", full);
+            Move(input, L"file_path", given, L"path");
+        };
         if (has(L"old_str") && has(L"path"))
         {
             Move(input, L"file_path", given, L"path");
@@ -119,10 +127,24 @@ namespace Agentur::Core::Agents::Acp::Tools
             Move(input, L"new_string", given, L"new_str");
             return as(L"Edit");
         }
+        // OpenCode's.
+        if (has(L"oldString") && has(L"path"))
+        {
+            path();
+            Move(input, L"old_string", given, L"oldString");
+            Move(input, L"new_string", given, L"newString");
+            return as(L"Edit");
+        }
         if (has(L"file_text") && has(L"path"))
         {
             Move(input, L"file_path", given, L"path");
             Move(input, L"content", given, L"file_text");
+            return as(L"Write");
+        }
+        if (kind == L"edit" && has(L"content") && has(L"path"))
+        {
+            path();
+            Move(input, L"content", given, L"content");
             return as(L"Write");
         }
         if (auto changes = Changes(call); !changes.empty())
@@ -144,7 +166,7 @@ namespace Agentur::Core::Agents::Acp::Tools
             Move(input, L"pattern", given, L"pattern");
             if (auto paths = given.Find(L"paths"))
                 if (auto one = paths->AsString()) input.Set(L"path", *one);
-            return as(title.starts_with(L"Finding") ? L"Glob" : L"Grep");
+            return as(title.starts_with(L"Finding") || title == L"glob" ? L"Glob" : L"Grep");
         }
         if (has(L"url"))
         {
@@ -163,7 +185,7 @@ namespace Agentur::Core::Agents::Acp::Tools
             Move(input, L"query", given, L"query");
             return as(L"WebSearch");
         }
-        if (has(L"agent_type") && has(L"prompt"))
+        if ((has(L"agent_type") || has(L"subagent_type")) && has(L"prompt"))
         {
             Move(input, L"description", given, L"description");
             Move(input, L"prompt", given, L"prompt");
@@ -179,12 +201,12 @@ namespace Agentur::Core::Agents::Acp::Tools
             input = given;
             return as(L"AskUserQuestion");
         }
-        if (title == L"report_intent" || (has(L"intent") && given.Members().size() == 1)) return as(L"TodoWrite");
+        if (title == L"report_intent" || title == L"todowrite" || (has(L"intent") && given.Members().size() == 1)) return as(L"TodoWrite");
         if (title == L"Stopping shell session") return as(L"KillShell");
         if (title == L"Reading shell output" || title == L"Listing shell sessions") return as(L"BashOutput");
         if (has(L"path") && kind == L"read")
         {
-            Move(input, L"file_path", given, L"path");
+            path();
             if (auto range = given.Find(L"view_range"); range && range->Items().size() == 2)
             {
                 input.Set(L"offset", range->Items()[0]);
@@ -224,20 +246,28 @@ namespace Agentur::Core::Agents::Acp::Tools
 
         item.Output = {};
         item.State = State::Done;
+        // OpenCode's: what it found out about the call.
+        Value const none;
+        auto meta = raw ? raw->Find(L"metadata") : nullptr;
+        auto const& about = meta ? *meta : none;
         if (TextOf(update, L"status") == L"failed")
         {
-            bool rejected = raw && TextOf(*raw, L"code") == L"rejected";
+            auto error = raw ? TextOf(*raw, L"error") : L"";
+            bool rejected = raw && (TextOf(*raw, L"code") == L"rejected" || error == L"The user declined this tool call");
             item.State = rejected ? State::Denied : State::Failed;
-            item.Text = rejected ? L"" : raw && !TextOf(*raw, L"message").empty() ? TextOf(*raw, L"message") : text;
+            item.Text = rejected ? L"" : raw && !TextOf(*raw, L"message").empty() ? TextOf(*raw, L"message") : !error.empty() ? error : text;
             return;
         }
         auto detailed = raw ? TextOf(*raw, L"detailedContent") : L"";
+        if (auto files = about.Find(L"files"); files && detailed.empty())
+            for (auto const& each : files->Items()) detailed += TextOf(each, L"patch");
         auto output = Value::MakeObject();
         auto const& name = item.Name;
 
         if (name == L"PowerShell")
         {
             auto ran = WithoutShell(text);
+            if (auto code = about.Find(L"exit"); code && !ran.Code) ran.Code = code->AsInt().value_or(0);
             if (ran.Code)
             {
                 item.State = State::Failed;
@@ -273,6 +303,43 @@ namespace Agentur::Core::Agents::Acp::Tools
             file.Set(L"totalLines", from ? lines + 1 : lines);
             output.Set(L"file", file);
             text.clear();
+        }
+        else if (name == L"Read" && text.starts_with(L"Read file "))
+        {
+            // OpenCode's: "Read file a.cpp, lines 3-9", then "3: " before each.
+            auto lines = Render::SplitLines(text);
+            auto header = lines.front();
+            lines.erase(lines.begin());
+            int first = 0;
+            std::wstring content;
+            for (auto const& line : lines)
+            {
+                auto colon = line.find(L": ");
+                bool numbered = colon != std::wstring::npos && colon > 0 && std::all_of(line.begin(), line.begin() + colon, [](wchar_t c) { return iswdigit(c) != 0; });
+                if (line.empty()) continue;
+                if (!numbered)
+                {
+                    // Not as was thought: as it came.
+                    first = -1;
+                    break;
+                }
+                if (!first) first = _wtoi(line.c_str());
+                if (!content.empty()) content += L'\n';
+                content += line.substr(colon + 2);
+            }
+            if (first > 0)
+            {
+                auto count = static_cast<int>(Render::SplitLines(content).size());
+                auto file = Value::MakeObject();
+                file.Set(L"content", content);
+                file.Set(L"startLine", first);
+                file.Set(L"numLines", count);
+                // Whole, unless a part was asked for or it says there is more.
+                bool part = item.Input.Find(L"offset") || header.find(L"lines 1-") == std::wstring::npos || Json::IsSet(about, L"truncated");
+                file.Set(L"totalLines", part ? first + count : count);
+                output.Set(L"file", file);
+                text.clear();
+            }
         }
         else if (name == L"Grep" || name == L"Glob")
         {

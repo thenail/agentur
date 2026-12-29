@@ -133,7 +133,7 @@ TEST(Control_ASwitchIsReadAndOtherLinesAreNot)
 
 TEST(Control_AChoreMayOnlyRunGitAndRead)
 {
-    auto arguments = Control::ChoreArguments(L"about");
+    auto arguments = Control::ChoreArguments(L"about", L"sonnet", L"low");
     auto after = [&](wchar_t const* name)
     {
         auto at = std::find(arguments.begin(), arguments.end(), name);
@@ -142,6 +142,11 @@ TEST(Control_AChoreMayOnlyRunGitAndRead)
     CHECK_EQ(std::wstring(L"dontAsk"), after(L"--permission-mode"));
     CHECK_EQ(std::wstring(L"Bash(git:*),Read,Grep,Glob"), after(L"--allowedTools"));
     CHECK_EQ(std::wstring(L"about"), after(L"--append-system-prompt"));
+    CHECK_EQ(std::wstring(L"sonnet"), after(L"--model"));
+    CHECK_EQ(std::wstring(L"low"), after(L"--effort"));
+    // The model's own effort: none is given.
+    auto own = Control::ChoreArguments(L"about", L"opus", L"");
+    CHECK(std::find(own.begin(), own.end(), L"--effort") == own.end());
     for (auto kept : { L"--no-session-persistence", L"--strict-mcp-config" })
         CHECK(std::find(arguments.begin(), arguments.end(), kept) != arguments.end());
     // Nobody is there to be asked, and nothing is let through unasked.

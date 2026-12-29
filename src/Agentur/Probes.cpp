@@ -34,8 +34,13 @@ namespace Agentur::Probes
         auto took = [](double since) { return std::to_wstring(static_cast<int>(Trace::NowMs() - since)) + L" ms"; };
 
         auto start = Trace::NowMs();
-        auto copilot = Native::Tools::Find(Core::Agents::Of(L"copilot").Program, Core::Agents::Of(L"copilot").Folders);
-        line(L"copilot: " + (copilot ? copilot->Version + L"  " + copilot->Path : L"not found") + L"  (" + took(start) + L")");
+        for (auto const& agent : Core::Agents::All())
+        {
+            if (agent.Id == L"claude") continue;
+            start = Trace::NowMs();
+            auto found = Native::Tools::Find(agent.Program, agent.Folders);
+            line(agent.Id + L": " + (found ? found->Version + L"  " + found->Path : L"not found") + L"  (" + took(start) + L")");
+        }
 
         start = Trace::NowMs();
         auto claude = Native::Tools::Find(Core::Agents::Of(L"claude").Program, Core::Agents::Of(L"claude").Folders);

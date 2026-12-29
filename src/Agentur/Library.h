@@ -69,6 +69,11 @@ namespace Agentur
         /// To have the tokens in it and in its sub-agents' files counted
         /// (Usage/Tokens). What has been counted is not read again.
         void Count(std::wstring const& conversation, std::wstring const& file);
+        /// The same for an agent without files, which is asked with program:
+        /// key stands for the conversation's file, and once it is counted to
+        /// at least to, it is not asked again (Agents::Agent::RepliesIn).
+        void Count(std::wstring const& conversation, std::wstring const& key, long long to, std::wstring const& program, std::vector<std::wstring> const& arguments,
+                   std::vector<Core::Usage::Reply> (*replies)(std::string_view));
         bool Counting() const { return m_counting; }
 
         /// Where Claude Code keeps its files.
@@ -93,7 +98,18 @@ namespace Agentur
         std::mutex m_lock;
         std::set<std::wstring> m_moreFolders;
         std::vector<ToIndex> m_toIndex; // the next one last
-        std::deque<std::pair<std::wstring, std::wstring>> m_toCount; // conversation, file
+        struct ToCount
+        {
+            std::wstring Conversation, File;
+            /// For one that is asked.
+            long long To{ 0 };
+            std::wstring Program;
+            std::vector<std::wstring> Arguments;
+            std::vector<Core::Usage::Reply> (*Replies)(std::string_view){ nullptr };
+        };
+        std::deque<ToCount> m_toCount;
+        /// Asks next for one that is asked for.
+        bool CountAsked(ToCount const& next);
         std::atomic<bool> m_look{ true }, m_stopping{ false }, m_counting{ false };
         HANDLE m_wake{};
         std::thread m_thread;

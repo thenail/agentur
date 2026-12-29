@@ -216,13 +216,20 @@ namespace Agentur::Core::Agents::Claude::Control
         }
     }
 
-    std::vector<std::wstring> ChoreArguments(std::wstring_view about)
+    std::vector<std::wstring> ChoreArguments(std::wstring_view about, std::wstring_view model, std::wstring_view effort)
     {
         // No --permission-prompt-tool: what is not allowed is refused, and
         // nobody is asked. None of the user's MCP servers are started.
-        return { L"-p", L"--input-format", L"stream-json", L"--output-format", L"stream-json", L"--verbose", L"--no-session-persistence",
+        std::vector<std::wstring> arguments{ L"-p", L"--input-format", L"stream-json", L"--output-format", L"stream-json", L"--verbose", L"--no-session-persistence",
                  L"--strict-mcp-config", L"--permission-mode", L"dontAsk", L"--append-system-prompt", std::wstring(about),
                  L"--allowedTools", L"Bash(git:*),Read,Grep,Glob" };
+        for (auto [name, value] : { std::pair{ L"--model", model }, std::pair{ L"--effort", effort } })
+            if (!value.empty())
+            {
+                arguments.push_back(name);
+                arguments.emplace_back(value);
+            }
+        return arguments;
     }
 
     std::vector<ChorePart> ReadChore(std::string_view line)

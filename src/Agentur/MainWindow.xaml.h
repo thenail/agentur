@@ -375,7 +375,7 @@ namespace winrt::Agentur::implementation
         struct PlanMeter
         {
             Microsoft::UI::Xaml::Controls::StackPanel Whole{ nullptr };
-            Microsoft::UI::Xaml::Controls::ProgressRing Ring{ nullptr };
+            Microsoft::UI::Xaml::Shapes::Path Ring{ nullptr };
             Microsoft::UI::Xaml::Controls::TextBlock Number{ nullptr }, Label{ nullptr };
             Microsoft::UI::Xaml::Controls::ToolTip Tip{ nullptr };
             /// On the page: the limits, whose plan it is and what they went to.
@@ -455,6 +455,8 @@ namespace winrt::Agentur::implementation
         std::wstring m_modelsFocus;
         /// Under an agent in Settings: what its new conversations start with.
         void AddModels(Microsoft::UI::Xaml::Controls::StackPanel const& where, ::Agentur::Core::Json::Value const& agent);
+        /// What Commit and Sync in Changes run with: Claude Code's only.
+        void AddChoreModel(Microsoft::UI::Xaml::Controls::StackPanel const& where, ::Agentur::Core::Json::Value const& agent);
         /// And what they ask about, new and taken up again.
         void AddModes(Microsoft::UI::Xaml::Controls::StackPanel const& where, ::Agentur::Core::Json::Value const& agent);
         /// One of those choices: values and names, what is chosen now, and what to do with another.

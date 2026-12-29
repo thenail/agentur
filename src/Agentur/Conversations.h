@@ -332,6 +332,9 @@ namespace Agentur
         void OnLooked(Library::Seen const& seen);
         void OnRunning(std::map<std::wstring, unsigned long> const& running);
         void IndexAll();
+        /// Has the tokens counted of one whose agent has no files, when it
+        /// may have more than was counted.
+        void CountReplies(Conversation const& conversation);
 
         void Later();
         void Flush();

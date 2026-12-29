@@ -297,7 +297,9 @@ namespace Agentur
         Agents::Message prompt;
         prompt.Text = Core::Git::ChorePrompt(what, language, leave);
         // Pushing can take a while; nothing it may do takes longer.
-        AskIn(agent, Control::ChoreArguments(Core::Git::ChoreAbout()), folder, { Control::UserMessage(prompt) }, 600,
+        // As chosen in Settings; Sonnet at low effort when nothing is.
+        auto model = m_settings.Chore();
+        AskIn(agent, Control::ChoreArguments(Core::Git::ChoreAbout(), model.Model, model.Effort), folder, { Control::UserMessage(prompt) }, 600,
             [heard, pass](std::string& text, std::string&)
             {
                 std::vector<Control::ChorePart> parts;

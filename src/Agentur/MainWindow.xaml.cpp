@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "MainWindow.xaml.h"
 #include "Central.h"
-#include "Rings.h"
 #if __has_include("MainWindow.g.cpp")
 #include "MainWindow.g.cpp"
 #endif
@@ -46,7 +45,6 @@ namespace winrt::Agentur::implementation
             AppWindow().TitleBar().PreferredTheme(_wcsicmp(theme->c_str(), L"dark") == 0 ? TitleBarTheme::Dark : TitleBarTheme::Light);
         SetTitleBar(AppTitleBar());
         AppTitleBar().LayoutUpdated([this](auto&&, auto&&) { HoldBar(); });
-        for (auto const& ring : { CpuRing(), HeatRing(), MemoryRing(), DiskRing(), GpuRing() }) ::Agentur::Rings::Heed(ring);
 
         // The window owns its icon; Windows frees a shared one itself.
         auto icon = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, 0, 0,
@@ -1367,6 +1365,9 @@ namespace winrt::Agentur::implementation
                 add(L"RemoveCopy", [this, row] { RemoveCopyAsync(row.Id); }, idle);
             }
             menu.Items().Append(MenuFlyoutSeparator());
+            auto older = m_model.Older(row.Id);
+            bool any = !older.empty();
+            add(L"MenuHideOlder", [this, older = std::move(older)] { for (auto const& each : older) Hide(each); }, any);
             add(L"MenuHide", [this, row] { Hide(row.Id); });
         }
         else
@@ -1913,23 +1914,25 @@ namespace winrt::Agentur::implementation
     void MainWindow::GoBack()
     {
         auto to = m_visited.Back();
-        if (!to) return;
         m_returning = true;
-        switch (to->Page)
+        if (to)
         {
-        case Shown::Settings: return ShowSettings();
-        case Shown::Use: return ShowUse();
-        case Shown::Plans: return ShowPlansPage();
-        case Shown::Todo: return ShowTodo();
-        case Shown::Permissions: return ShowPermissions();
-        case Shown::Tokens:
-            ShowTokens(to->Of, to->Project, to->Tab == ProjectTab::Tasks);
-            if (to->Tab != m_projectTab) ShowProjectTab(to->Tab);
-            return;
-        case Shown::Chat: break;
+            switch (to->Page)
+            {
+            case Shown::Settings: return ShowSettings();
+            case Shown::Use: return ShowUse();
+            case Shown::Plans: return ShowPlansPage();
+            case Shown::Todo: return ShowTodo();
+            case Shown::Permissions: return ShowPermissions();
+            case Shown::Tokens:
+                ShowTokens(to->Of, to->Project, to->Tab == ProjectTab::Tasks);
+                if (to->Tab != m_projectTab) ShowProjectTab(to->Tab);
+                return;
+            case Shown::Chat: break;
+            }
+            if (to->Of == New) return NewConversation();
+            if (!to->Of.empty() && Panel()->Id() != to->Of) return Open(to->Of);
         }
-        if (to->Of == New) return NewConversation();
-        if (!to->Of.empty() && Panel()->Id() != to->Of) return Open(to->Of);
         // The chats are as they were left.
         ShowPage(Shown::Chat);
         Select();

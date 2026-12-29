@@ -1,6 +1,8 @@
 /* Pages of lines that open: Tasks and the permission history. The lines are
    those of the Changes page. */
-main { max-width: 860px; margin: 0; padding: 0 28px 24px; }
+/* Not the Changes page's two lists side by side: one below the other, and
+   the whole page scrolls. */
+main { display: block; overflow-y: auto; max-width: 860px; margin: 0; padding: 0 28px 24px; }
 h2 { margin: 20px 0 4px; padding: 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; }
 h2:first-child { margin-top: 4px; }
 .row { cursor: default; gap: 8px; }

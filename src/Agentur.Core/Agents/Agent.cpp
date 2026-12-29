@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Agents/Agent.h"
 #include "Agents/Acp/Listing.h"
+#include "Agents/Acp/OpenCode.h"
 #include "Agents/Acp/Session.h"
 #include "Agents/Claude/Session.h"
 #include "Others/Others.h"
@@ -49,7 +50,7 @@ namespace Agentur::Core::Agents
               },
               L"https://claude.ai/settings/usage",
               { L"default", L"acceptEdits", L"plan", L"bypassPermissions" },
-              [](std::wstring const& settings) { return std::vector<std::wstring>{ L"--mcp-config", settings, L"--allowedTools", std::wstring(L"mcp__") + Todo::ServerName + L",mcp__" + Others::ServerName }; },
+              [](std::wstring const& settings, Launch& launch) { launch.Arguments.insert(launch.Arguments.end(), { L"--mcp-config", settings, L"--allowedTools", std::wstring(L"mcp__") + Todo::ServerName + L",mcp__" + Others::ServerName }); },
               [](std::vector<std::wstring> const& folders, std::wstring const& about)
               {
                   std::vector<std::wstring> arguments;
@@ -76,7 +77,7 @@ namespace Agentur::Core::Agents
               [] { return Acp::Marks(); }, [](std::wstring const& session) { return Acp::Changed(session); },
               [](std::wstring const& session) { return std::vector<std::wstring>{ L"--resume=" + session }; },
               Acp::PlanArguments(), Acp::PlanQuestion, Acp::PlanAnswer, nullptr, nullptr, L"https://github.com/settings/copilot", {},
-              [](std::wstring const& settings) { return std::vector<std::wstring>{ L"--additional-mcp-config", settings, std::wstring(L"--allow-tool=") + Todo::ServerName, std::wstring(L"--allow-tool=") + Others::ServerName }; },
+              [](std::wstring const& settings, Launch& launch) { launch.Arguments.insert(launch.Arguments.end(), { L"--additional-mcp-config", settings, std::wstring(L"--allow-tool=") + Todo::ServerName, std::wstring(L"--allow-tool=") + Others::ServerName }); },
               [](std::vector<std::wstring> const& folders, std::wstring const&)
               {
                   std::vector<std::wstring> arguments;
@@ -84,6 +85,20 @@ namespace Agentur::Core::Agents
                   return arguments;
               },
               L"COPILOT_CUSTOM_INSTRUCTIONS_DIRS" },
+            // It has its own model for free, and asks for no account; one
+            // signs in only to use another's (DESIGN.md section 6).
+            { L"opencode", { L"OpenCode", L"OpenCode" }, L"OpenCode",
+              L"opencode.exe", { LR"(%LOCALAPPDATA%\Microsoft\WinGet\Links)", LR"(%APPDATA%\npm\node_modules\@opencode\cli\bin)" }, L"Anomaly.OpenCode",
+              { L"auth", L"login" }, {}, nullptr, {}, false, false,
+              [](Session::Sender send) { return std::make_unique<Acp::Session>(std::move(send)); },
+              [](Session const& session, std::wstring const&) { return Acp::OpenCode::Start(session.Mode()); },
+              // Its conversations are in a database of its own.
+              [] { return std::vector<Mark>{}; }, [](std::wstring const&) { return 0.0; },
+              [](std::wstring const& session) { return std::vector<std::wstring>{ L"--session", session }; },
+              Acp::OpenCode::PlanArguments(), Acp::OpenCode::PlanQuestion, Acp::OpenCode::PlanAnswer, nullptr, nullptr, {}, { L"default", L"plan" },
+              [](std::wstring const& settings, Launch& launch) { Acp::OpenCode::WithServers(settings, launch); },
+              nullptr, {}, {}, nullptr, nullptr, nullptr,
+              Acp::OpenCode::RepliesArguments, Acp::OpenCode::RepliesIn },
         };
         return all;
     }

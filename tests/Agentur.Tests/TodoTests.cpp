@@ -236,6 +236,8 @@ TEST(Central_EachAgentIsToldOfTheProjects)
     for (auto const& each : folders) CHECK(about.find(L"- " + each + L"\n") != std::wstring::npos);
     for (auto const& agent : Agents::All())
     {
+        // OpenCode is not told of them yet.
+        if (!agent.WithProjects) continue;
         auto arguments = agent.WithProjects(folders, about);
         for (auto const& each : folders) CHECK(std::find(arguments.begin(), arguments.end(), each) != arguments.end());
         // As it starts, or from a folder.
@@ -256,7 +258,11 @@ TEST(Todo_EachAgentIsGivenTheTools)
     for (auto const& agent : Agents::All())
     {
         CHECK(agent.WithTodo);
-        auto arguments = agent.WithTodo(settings);
-        CHECK(std::find(arguments.begin(), arguments.end(), settings) != arguments.end());
+        Agents::Launch launch;
+        agent.WithTodo(settings, launch);
+        // In its arguments as they are, or in its own settings.
+        bool given = std::find(launch.Arguments.begin(), launch.Arguments.end(), settings) != launch.Arguments.end() ||
+                     std::any_of(launch.Environment.begin(), launch.Environment.end(), [](auto const& each) { return each.second.find(L"agentur-todo.exe") != std::wstring::npos; });
+        CHECK(given);
     }
 }

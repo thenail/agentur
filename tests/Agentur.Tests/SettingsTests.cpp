@@ -104,6 +104,19 @@ TEST(Settings_KeepsTheModesToStartWith)
     CHECK(AppSettings::FromJson(*Json::Parse(L"{\"permissionModes\":{\"claude\":{\"new\":\"\"}}}")).Modes.empty());
 }
 
+TEST(Settings_KeepsTheModelForCommitAndSync)
+{
+    AppSettings settings;
+    // Nothing chosen: Sonnet at low effort.
+    CHECK(settings.Chore() == AppSettings::ChoreDefault());
+    CHECK(AppSettings::FromJson(settings.ToJson()).ChoreModel == AppSettings::ModelChoice{});
+    settings.ChoreModel = { L"haiku", L"" };
+    auto again = AppSettings::FromJson(settings.ToJson());
+    CHECK(again == settings);
+    CHECK_EQ(std::wstring(L"haiku"), again.Chore().Model);
+    CHECK(again.Chore().Effort.empty());
+}
+
 TEST(Settings_KeepsWhereProgramsAre)
 {
     AppSettings settings;

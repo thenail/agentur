@@ -1,6 +1,7 @@
 #include "Test.h"
 #include "Recording.h"
 #include "Chat/Words.h"
+#include "Chat/Progress.h"
 
 using namespace Agentur::Core::Chat;
 
@@ -78,4 +79,29 @@ TEST(Words_TokensRounded)
     CHECK_EQ(round(999'600), std::wstring(L"1M"));
     CHECK_EQ(round(3'469'510), std::wstring(L"3.5M"));
     CHECK_EQ(round(355'685'040), std::wstring(L"356M"));
+}
+
+TEST(Words_TokensPerSecond)
+{
+    Speed speed;
+    CHECK_EQ(0.0, speed.PerSecond(10));
+    speed.Take(10, 0);
+    // Not before a second has passed.
+    CHECK_EQ(0.0, speed.PerSecond(10.5));
+    speed.Take(11, 40);
+    speed.Take(12, 80);
+    CHECK_NEAR(40.0, speed.PerSecond(12), 0.001);
+    // The next reply begins at 0 again; what was written before counts.
+    speed.Take(13, 20);
+    CHECK_NEAR(100.0 / 3, speed.PerSecond(13), 0.001);
+    // Over the last five seconds only.
+    CHECK_NEAR(12.0, speed.PerSecond(16), 0.001);
+    // Nothing came for that long.
+    CHECK_EQ(0.0, speed.PerSecond(19));
+    speed.Take(20, 20);
+    CHECK_EQ(0.0, speed.PerSecond(20));
+    speed.Take(22, 70);
+    CHECK_NEAR(10.0, speed.PerSecond(22), 0.001);
+    speed.Clear();
+    CHECK_EQ(0.0, speed.PerSecond(22));
 }

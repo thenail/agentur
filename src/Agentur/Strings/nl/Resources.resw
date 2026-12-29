@@ -456,6 +456,12 @@
   <data name="EffortTitle" xml:space="preserve">
     <value>Inspanning</value>
   </data>
+  <data name="ModelForChores" xml:space="preserve">
+    <value>Model voor Committen en Synchroniseren</value>
+  </data>
+  <data name="ChoreEffort" xml:space="preserve">
+    <value>Inspanning</value>
+  </data>
   <data name="NoticeNotStarted" xml:space="preserve">
     <value>{0} kan niet worden gestart</value>
   </data>
@@ -671,6 +677,9 @@
   </data>
   <data name="MenuTerminal" xml:space="preserve">
     <value>Openen in terminal</value>
+  </data>
+  <data name="MenuHideOlder" xml:space="preserve">
+    <value>Oudere verbergen</value>
   </data>
   <data name="MenuHide" xml:space="preserve">
     <value>Verbergen</value>
@@ -903,6 +912,12 @@
   <data name="PlanFiveHours" xml:space="preserve">
     <value>Limiet van 5 uur</value>
   </data>
+  <data name="PlanMonth" xml:space="preserve">
+    <value>Maandlimiet</value>
+  </data>
+  <data name="PlanBudget" xml:space="preserve">
+    <value>Budget</value>
+  </data>
   <data name="PlanOf" xml:space="preserve">
     <value>{0}-abonnement</value>
   </data>
@@ -1112,6 +1127,9 @@
   </data>
   <data name="PhoneLabel" xml:space="preserve">
     <value>Telefoon</value>
+  </data>
+  <data name="PhoneTag" xml:space="preserve">
+    <value>Op afstand</value>
   </data>
   <data name="PhoneOn" xml:space="preserve">
     <value>Beschikbaar op je telefoon</value>
@@ -1671,6 +1689,12 @@
   <data name="TokensOutput" xml:space="preserve">
     <value>Uitvoer</value>
   </data>
+  <data name="TokensPerSecond" xml:space="preserve">
+    <value>{0}/s</value>
+  </data>
+  <data name="TokensNow" xml:space="preserve">
+    <value>Per seconde nu</value>
+  </data>
   <data name="TokensModel" xml:space="preserve">
     <value>Model</value>
   </data>
@@ -1699,7 +1723,7 @@
     <value>Geen tokens in deze periode</value>
   </data>
   <data name="TokensNote" xml:space="preserve">
-    <value>Geteld uit Claudes eigen bestanden op deze pc, ook als een ander programma het uitvoerde. Copilot vertelt niet hoeveel tokens het gebruikt.</value>
+    <value>Geteld uit wat Claude en OpenCode op deze pc bewaren, ook als een ander programma ze uitvoerde. Copilot vertelt niet hoeveel tokens het gebruikt.</value>
   </data>
   <data name="TokensCounting" xml:space="preserve">
     <value>Er wordt nog geteld: oudere gesprekken worden gelezen.</value>
