@@ -194,6 +194,8 @@ namespace winrt::Agentur::implementation
         /// The conversation the host has been told that they write in.
         std::wstring m_typedIn;
         std::string m_waitsShown;
+        /// The waiting messages opened by a click, whole and on several lines.
+        std::set<std::wstring> m_waitsOpen;
         std::vector<int> m_heard;
         bool m_missing{ false };
         bool m_begun{ false };

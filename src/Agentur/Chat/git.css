@@ -4,7 +4,8 @@
    window's shows through. Too narrow for both, one is above the other. */
 body { height: calc(100vh / var(--zoom, 1)); }
 main { flex: 1 1 0; min-height: 0; display: flex; max-width: none; padding: 0; }
-.pane { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* Nothing of one goes over the other, however little room it is given. */
+.pane { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .pane[hidden], #divider[hidden], .head[hidden], .top[hidden] { display: none; }
 /* The line is dragged, or moved with the arrow keys, to give one list more
    room; it is easier to catch than it is wide. */
@@ -15,11 +16,14 @@ main { flex: 1 1 0; min-height: 0; display: flex; max-width: none; padding: 0; }
 body.resizing { cursor: col-resize; user-select: none; }
 body.resizing.stacked { cursor: row-resize; }
 .head { flex: none; margin: 0; padding: 8px 24px 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--second); }
-.top { flex: none; padding: 4px 16px 0; }
+.top { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 4px 16px 0; }
+.top > * { flex: none; }
 .list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4px 16px 24px; }
 main:not(.split) .list { padding-top: 8px; }
-/* What the agent says may be long: it scrolls, and the files stay in view. */
-.top .log { max-height: 40vh; overflow-y: auto; }
+/* What the agent says may be long: it scrolls, and the files stay in view.
+   With little room it is what gives way, down to a few lines. */
+.top .log { flex: 0 1 auto; min-height: 56px; max-height: 40vh; overflow-y: auto; }
+.top:not([hidden]) + .list { min-height: 64px; }
 @media (max-width: 520px) {
   main.split { flex-direction: column; }
   main.split #divider { width: auto; height: 1px; margin: 0 16px; cursor: row-resize; }

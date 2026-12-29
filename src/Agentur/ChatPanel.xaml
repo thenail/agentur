@@ -30,30 +30,30 @@
         </Grid>
 
         <!-- All that the models have written in the conversation. Never together with the heading -->
-        <Grid x:Name="Above" Margin="24,0,24,0" MaxWidth="812">
+        <Grid x:Name="Above" Margin="32,0,32,0" MaxWidth="812">
             <Button x:Name="TokensButton" HorizontalAlignment="Right" Style="{StaticResource SubtleButton}" Width="Auto" MinWidth="28" Height="Auto" MinHeight="28" Padding="8,0,8,0" Click="OnTokens" Visibility="Collapsed">
                 <TextBlock x:Name="TokensText" Style="{StaticResource SecondaryCaption}" />
             </Button>
         </Grid>
 
-        <InfoBar x:Name="Problem" Grid.Row="1" Severity="Warning" IsClosable="False" Margin="24,8,24,8" />
+        <InfoBar x:Name="Problem" Grid.Row="1" Severity="Warning" IsClosable="False" Margin="32,8,32,8" />
 
         <WebView2 x:Name="Page" Grid.Row="2" />
 
-        <StackPanel x:Name="Greeting" Grid.Row="2" VerticalAlignment="Bottom" Margin="24,0,24,20" Spacing="4" Visibility="Collapsed" IsHitTestVisible="False">
+        <StackPanel x:Name="Greeting" Grid.Row="2" VerticalAlignment="Bottom" Margin="32,0,32,20" Spacing="4" Visibility="Collapsed" IsHitTestVisible="False">
             <TextBlock x:Name="GreetingText" Style="{StaticResource Welcome}" TextAlignment="Center" TextWrapping="Wrap"
                        AutomationProperties.HeadingLevel="Level1" />
         </StackPanel>
 
         <!-- Said, and waiting for their turn -->
-        <StackPanel x:Name="Waits" Grid.Row="3" Margin="24,0,24,8" MaxWidth="812" Spacing="4" Visibility="Collapsed">
+        <StackPanel x:Name="Waits" Grid.Row="3" Margin="32,0,32,8" MaxWidth="812" Spacing="4" Visibility="Collapsed">
             <TextBlock x:Name="WaitsText" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" Margin="4,0,4,0" />
         </StackPanel>
 
         <!-- A soft edge round the box while it is written in: 3 more on each side -->
-        <Border x:Name="Glow" Grid.Row="4" Margin="21,-3,21,9" MaxWidth="818" CornerRadius="11" BorderThickness="3" Opacity="0.12"
+        <Border x:Name="Glow" Grid.Row="4" Margin="29,-3,29,9" MaxWidth="818" CornerRadius="11" BorderThickness="3" Opacity="0.12"
                 Visibility="Collapsed" IsHitTestVisible="False" Style="{StaticResource BoxEdge}" />
-        <Border x:Name="Box" Grid.Row="4" Margin="24,0,24,12" MaxWidth="812" CornerRadius="8" BorderThickness="1"
+        <Border x:Name="Box" Grid.Row="4" Margin="32,0,32,12" MaxWidth="812" CornerRadius="8" BorderThickness="1"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Style="{StaticResource BoxEdge}">
             <Grid>
                 <Grid.RowDefinitions>

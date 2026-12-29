@@ -109,6 +109,9 @@ namespace Agentur
             std::set<std::wstring> Unfinished;
             ULONGLONG Kept{ 0 };
             bool WasWorking{ false };
+            /// It has had a session since Agentur started: its mode is the one
+            /// chosen since, Bypass too, also once an idle process has ended.
+            bool Begun{ false };
             ULONGLONG TurnBegan{ 0 };
             /// The same by the clock, in ms since 1970.
             double Since1970{ 0 };

@@ -29,9 +29,9 @@ body {
   font: 14px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif;
 }
 /* The space at the end keeps what is being written clear of the message box. */
-main { flex: 1 0 auto; width: 100%; max-width: 860px; margin: 0 auto; padding: 8px 24px 56px; }
+main { flex: 1 0 auto; width: 100%; max-width: 876px; margin: 0 auto; padding: 8px 32px 56px; }
 #list { display: flex; flex-direction: column; gap: 10px; }
-.calm main { max-width: 728px; padding-top: 24px; }
+.calm main { max-width: 744px; padding-top: 24px; }
 /* The last line for as long as the agent works. */
 #pending { color: var(--second); padding-top: 12px; animation: arrive .25s ease-out; }
 #pending:not([hidden]) { display: flex; align-items: center; gap: 8px; }
@@ -231,7 +231,7 @@ select option { background: var(--menu); color: var(--text); }
 /* The task list, above the message box */
 /* The task list as it is now, standing on the message box: as wide as it (24 on each side, as ChatPanel has it),
    and when they touch the box's top edge is the line under it (joined) */
-#todo { position: sticky; z-index: 1; bottom: 0; width: calc(100% - 48px / var(--zoom, 1)); max-width: 812px; margin: 0 auto; overflow: hidden; background: linear-gradient(var(--card), var(--card)), var(--ground); border: 1px solid var(--edge); border-radius: 8px; }
+#todo { position: sticky; z-index: 1; bottom: 0; width: calc(100% - 64px / var(--zoom, 1)); max-width: 812px; margin: 0 auto; overflow: hidden; background: linear-gradient(var(--card), var(--card)), var(--ground); border: 1px solid var(--edge); border-radius: 8px; }
 #todo.joined { border-bottom: 0; border-radius: 8px 8px 0 0; }
 .calm #todo { max-width: 680px; }
 #todo > button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; color: var(--text); font: inherit; text-align: left; padding: 7px 12px; }

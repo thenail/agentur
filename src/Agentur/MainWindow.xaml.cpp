@@ -185,6 +185,23 @@ namespace winrt::Agentur::implementation
         return std::nullopt;
     }
 
+    std::wstring MainWindow::NextTo(std::wstring const& id) const
+    {
+        // The rows as drawn before it went: its place in its project, not
+        // among what is unread.
+        auto fits = [&](Row const& row)
+        {
+            if (row.Is != RowKind::Conversation || row.Unread || row.Blank || row.Id == id || PanelOf(row.Id)) return false;
+            auto status = Status(row.Id);
+            return status && !IsSet(*status, L"hidden");
+        };
+        auto at = std::find_if(m_rows.begin(), m_rows.end(), [&](Row const& row) { return row.Is == RowKind::Conversation && !row.Unread && row.Id == id; });
+        if (at == m_rows.end()) return {};
+        if (auto below = std::find_if(at, m_rows.end(), fits); below != m_rows.end()) return below->Id;
+        auto above = std::find_if(std::make_reverse_iterator(at), m_rows.rend(), fits);
+        return above != m_rows.rend() ? above->Id : std::wstring{};
+    }
+
     void MainWindow::PinToBoard(std::wstring const& id, std::optional<size_t> at)
     {
         if (!m_services || id.empty()) return;
@@ -914,7 +931,12 @@ namespace winrt::Agentur::implementation
         if (auto there = PanelOf(id); there && IsSet(*status, L"hidden"))
         {
             if (*there + 1 < m_panels.size()) ClosePanel(*there);
-            else if (m_page == Shown::Chat && m_active == *there) NewConversation();
+            // The one beside it on the left; a new one only when there is none.
+            else if (m_page == Shown::Chat && m_active == *there)
+            {
+                if (auto next = NextTo(id); !next.empty()) Open(next);
+                else NewConversation();
+            }
             // Behind the page that is on show, or beside the one in use.
             else m_panels.back()->Show(m_empty, {}, false);
         }

@@ -33,13 +33,18 @@ namespace Agentur
 
         /// What a conversation asks about as it starts: as the user has chosen
         /// in Settings for a new one or one taken up again, or else as it was
-        /// left. Asking about nothing, when not chosen there, ends with
-        /// Agentur: it is chosen each time.
-        std::wstring ModeOf(Core::Store::ConversationRecord const& is, bool fresh, Core::AppSettings const& settings)
+        /// left. Asking about nothing ends with Agentur, not with a process
+        /// that was idle (begun: since Agentur started), unless the user has
+        /// chosen it in Settings for either.
+        std::wstring ModeOf(Core::Store::ConversationRecord const& is, bool fresh, bool begun, Core::AppSettings const& settings)
         {
-            if (auto chosen = settings.Modes.find(is.Agent); chosen != settings.Modes.end())
+            constexpr auto bypass = L"bypassPermissions";
+            auto chosen = settings.Modes.find(is.Agent);
+            if (chosen != settings.Modes.end())
                 if (auto const& mode = fresh ? chosen->second.New : chosen->second.Continued; !mode.empty()) return mode;
-            return fresh || is.Mode == L"bypassPermissions" ? std::wstring{} : is.Mode;
+            if (fresh) return {};
+            bool kept = begun || (chosen != settings.Modes.end() && (chosen->second.New == bypass || chosen->second.Continued == bypass));
+            return is.Mode == bypass && !kept ? std::wstring{} : is.Mode;
         }
 
         constexpr auto Rounds = 1s;
@@ -431,7 +436,8 @@ namespace Agentur
         session.SetRooms(m_rooms);
         if (!is.Model.empty()) session.SetModel(is.Model);
         if (!is.Effort.empty()) session.SetEffort(is.Effort);
-        if (auto mode = ModeOf(is, conversation.Empty(), m_settings); !mode.empty()) session.SetMode(mode);
+        if (auto mode = ModeOf(is, conversation.Empty(), conversation.Begun, m_settings); !mode.empty()) session.SetMode(mode);
+        conversation.Begun = true;
         if (auto context = Core::Json::Parse(is.Context)) session.SetContext(Core::Chat::Context::FromJson(*context));
         conversation.WasWorking = false;
     }
@@ -1093,7 +1099,7 @@ namespace Agentur
         }
         if (session && session->Remote().Refused) status.Set(L"phoneRefused", true);
         status.Set(L"canFollow", conversation.Who().HasFiles);
-        status.Set(L"mode", session ? session->Mode() : ModeOf(is, conversation.Empty(), m_settings));
+        status.Set(L"mode", session ? session->Mode() : ModeOf(is, conversation.Empty(), conversation.Begun, m_settings));
         status.Set(L"model", session ? session->Model() : is.Model);
         status.Set(L"effort", session && !session->EffortInUse().empty() ? session->EffortInUse() : is.Effort);
 

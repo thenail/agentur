@@ -162,6 +162,9 @@ namespace winrt::Agentur::implementation
         com_ptr<implementation::ChatPanel> AddPanel(size_t at);
         /// The chat that has this conversation; "" is the empty chat.
         std::optional<size_t> PanelOf(std::wstring const& id) const;
+        /// The conversation below this one on the left, or above it: where
+        /// the chat goes when this one is hidden or deleted. "" when none.
+        std::wstring NextTo(std::wstring const& id) const;
         /// Where they stand, for the room there is.
         void PlaceChats();
         /// Which conversations are on show changed: for the host, and for

@@ -585,7 +585,8 @@ It is Agentur's own drawing, not the Segoe glyph it resembles. Conversations on 
 - The five latest conversations show under each project, the rest under "More".
 - Right-click a conversation: rename, pin, pin to the board, open in terminal, hide.
 - Pointing at a conversation shows a cross in the place of its age. It hides the conversation at once, without a question, since the
-  project's page has it and can show it again. An agent at work in it goes on.
+  project's page has it and can show it again. An agent at work in it goes on. When it is the one on show, hidden or deleted, the chat
+  goes to the conversation below it on the left, or above it; to a new conversation only when there is no other.
   Right-click a project: new conversation, open folder, open in editor, add to or remove from the favorites, move a favorite up or down, remove from Agentur (the folder stays, and it comes back when it is added). In a git
   project also a new conversation in a worktree, and its changes (§11).
 - **Order.** Projects stand by name, as the user's Windows region sorts: å, ä and ö are last in Swedish, and 2 is before 10.
@@ -670,7 +671,8 @@ the button then opens the left side over the chat for a moment.
 - One waiting for its turn stands above the message box, where it can be changed or taken back, and is sent
   when the turn ends. When several wait, they are sent together as one message, in order, with an empty line between
   them and all their files, so that the agent reads them in one turn. After **Stop**, a failure or a restart they are
-  kept there until the user sends them.
+  kept there until the user sends them. Each is one line; a click on it shows all of it, with its line breaks, its
+  pictures and the name of every other file, and another click makes it one line again.
 - Text appears as it is written. The view follows the end only while the user is
   at the end. Anywhere else a **Latest messages** button at the bottom goes there. It takes the accent colour and says **New messages** when
   something has been written meanwhile.
@@ -1439,7 +1441,8 @@ chosen one has a check mark:
   model to the left; the context ring, the mode and the send button to the right. Under 600 px the mode has only its icon.
 - **Shift+Tab** in the message box goes to the next one, but never to Bypass, which has to be picked in the menu. Narrator
   says the new one. F6 is the way out of the box backwards.
-- A new conversation begins in Manual. A resumed one keeps its mode, except Bypass: that ends when Agentur is closed.
+- A new conversation begins in Manual. A resumed one keeps its mode, except Bypass: that ends when Agentur is closed, not
+  when the agent's program ends because it was idle.
 - **In Settings**, under each agent, the user can choose otherwise: **Permission mode for new conversations** (Manual, or the
   agent's default when it has no Manual, is as above) and **Permission mode when continuing** (As it was left, as above, or a
   mode). "Continuing" is whenever the agent's program is started again for a conversation that has been written in: after Agentur

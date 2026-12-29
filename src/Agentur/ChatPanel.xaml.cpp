@@ -1510,13 +1510,24 @@ namespace winrt::Agentur::implementation
                          : working ? Strings::Format(working == 1 ? L"QueuedOne" : L"QueuedMany", { std::to_wstring(working) })
                                    : Strings::Get(L"WaitsAfter"));
         auto look = [](wchar_t const* name) { return Application::Current().Resources().Lookup(box_value(name)).as<Microsoft::UI::Xaml::Style>(); };
+        // Those sent meanwhile are not opened again.
+        std::erase_if(m_waitsOpen, [&](std::wstring const& id)
+        {
+            return std::none_of(waits->Items().begin(), waits->Items().end(), [&](auto const& each) { return Core::Agents::Message::FromJson(each).Id == id; });
+        });
         for (auto const& each : waits->Items())
         {
             auto message = Core::Agents::Message::FromJson(each);
+            // Closed: one line. Open: all of it, as written, with its pictures
+            // and the names of its other files.
             auto text = message.Text;
             std::replace_if(text.begin(), text.end(), [](wchar_t c) { return c == L'\n' || c == L'\r' || c == L'\t'; }, L' ');
             if (message.Files.size() == 1) text += (text.empty() ? L"" : L" \x00B7 ") + message.Files[0].Name;
             else if (!message.Files.empty()) text += (text.empty() ? L"" : L" \x00B7 ") + Strings::Format(L"WaitFiles", { std::to_wstring(message.Files.size()) });
+            auto whole = message.Text;
+            std::replace(whole.begin(), whole.end(), L'\r', L'\n');
+            for (auto const& file : message.Files)
+                if (!file.Picture) whole += (whole.empty() ? L"" : L"\n") + file.Name;
             Border card;
             card.Style(look(L"AttachedCard"));
             Grid line;
@@ -1525,14 +1536,60 @@ namespace winrt::Agentur::implementation
             narrow.Width(GridLength{ 0, GridUnitType::Auto });
             line.ColumnDefinitions().Append(wide);
             line.ColumnDefinitions().Append(narrow);
+            StackPanel left;
             TextBlock words;
-            words.Text(text);
-            words.TextTrimming(TextTrimming::CharacterEllipsis);
-            words.VerticalAlignment(VerticalAlignment::Center);
-            ToolTipService::SetToolTip(words, box_value(message.Text));
-            line.Children().Append(words);
+            left.Children().Append(words);
+            // Made when it is first opened, not for each one that waits.
+            StackPanel pictures;
+            pictures.Spacing(8);
+            pictures.Margin(Thickness{ 0, 4, 0, 8 });
+            pictures.Visibility(Visibility::Collapsed);
+            left.Children().Append(pictures);
             StackPanel buttons;
             buttons.Orientation(Orientation::Horizontal);
+            std::vector<std::wstring> shown;
+            for (auto const& file : message.Files)
+                if (file.Picture && !file.Path.empty()) shown.push_back(file.Path);
+            auto show = [left, words, pictures, buttons, text, whole, shown, tip = message.Text](bool open)
+            {
+                left.VerticalAlignment(open ? VerticalAlignment::Top : VerticalAlignment::Center);
+                if (open && pictures.Children().Size() == 0)
+                    for (auto const& path : shown)
+                    {
+                        Media::Imaging::BitmapImage source;
+                        source.DecodePixelHeight(320);
+                        // The file may be taken away while it is shown.
+                        source.CreateOptions(Media::Imaging::BitmapCreateOptions::IgnoreImageCache);
+                        source.UriSource(Windows::Foundation::Uri(L"file:///" + path));
+                        Image picture;
+                        picture.Source(source);
+                        picture.MaxHeight(160);
+                        picture.Stretch(Media::Stretch::Uniform);
+                        picture.HorizontalAlignment(HorizontalAlignment::Left);
+                        pictures.Children().Append(picture);
+                    }
+                pictures.Visibility(open && !shown.empty() ? Visibility::Visible : Visibility::Collapsed);
+                words.Visibility(open && whole.empty() ? Visibility::Collapsed : Visibility::Visible);
+                words.Text(open ? whole : text);
+                words.TextWrapping(open ? TextWrapping::Wrap : TextWrapping::NoWrap);
+                words.TextTrimming(open ? TextTrimming::None : TextTrimming::CharacterEllipsis);
+                words.Margin(open ? Thickness{ 0, 4, 0, 4 } : Thickness{});
+                words.VerticalAlignment(open ? VerticalAlignment::Top : VerticalAlignment::Center);
+                buttons.VerticalAlignment(open ? VerticalAlignment::Top : VerticalAlignment::Center);
+                ToolTipService::SetToolTip(words, open ? nullptr : box_value(tip));
+            };
+            show(m_waitsOpen.contains(message.Id));
+            // A click on it opens it, and another closes it; the buttons keep
+            // their own clicks.
+            card.Tapped([this, show, id = message.Id](auto&&, Input::TappedRoutedEventArgs const& e)
+            {
+                bool open = !m_waitsOpen.contains(id);
+                if (open) m_waitsOpen.insert(id);
+                else m_waitsOpen.erase(id);
+                show(open);
+                e.Handled(true);
+            });
+            line.Children().Append(left);
             if (held || gives) buttons.Children().Append(Small(L"\xE724", Strings::Get(L"WaitSendNow"), [this, id = message.Id] { Tell(Link::Type::SendWaiting, { { L"message", id } }); }));
             buttons.Children().Append(Small(L"\xE70F", Strings::Get(L"WaitEdit"), [this, message]
             {
