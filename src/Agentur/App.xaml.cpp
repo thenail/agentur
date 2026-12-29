@@ -238,6 +238,7 @@ namespace winrt::Agentur::implementation
             {
                 chore.Running = false;
                 chore.Failed = Json::IsSet(message, L"failed");
+                chore.Ended = GetTickCount64();
             }
             m_services.ChoreChanged(folder);
         }

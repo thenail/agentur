@@ -49,6 +49,7 @@ namespace Agentur
         /// Commit or Sync in the Changes view, by folder (DESIGN.md section
         /// 11): what the agent has said, as the host passed it on. Kept until
         /// the next one there, or until the user closes it, and never stored.
+        /// One that went well also goes once the files change after it.
         struct Chore
         {
             std::wstring What;
@@ -57,6 +58,8 @@ namespace Agentur
             bool Running{ false }, Failed{ false };
             /// noAgent or busy, when it did not begin.
             std::wstring Problem;
+            /// GetTickCount64 when it was over; 0 while it runs.
+            ULONGLONG Ended{ 0 };
         };
         std::map<std::wstring, Chore> Chores;
 

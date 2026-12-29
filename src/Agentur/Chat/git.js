@@ -161,9 +161,12 @@ function choreRows(chore) {
   if (!chore) return []
   const rows = [make('div', { class: 'chores' }, ...chore.buttons.map((button) => {
     const commit = button.id === 'commit'
+    // Sync with the commits it would push and pull: "Sync 3↑ 1↓".
+    const counts = [button.ahead > 0 && `${button.ahead}↑`, button.behind > 0 && `${button.behind}↓`].filter(Boolean)
     return make('button', {
       class: commit ? 'button main' : 'button', disabled: button.off || (commit && noneTicked()), title: button.tip, 'data-key': 'b' + button.id,
-      onclick: () => post('chore', commit ? { id: button.id, leave: [...left] } : { id: button.id }) }, button.text)
+      'aria-label': button.said, onclick: () => post('chore', commit ? { id: button.id, leave: [...left] } : { id: button.id }) },
+      button.text, counts.length > 0 && make('span', { class: 'count', 'aria-hidden': 'true' }, counts.join(' ')))
   }))]
   if (!chore.log) return rows
   const lines = chore.log.map((line) => {

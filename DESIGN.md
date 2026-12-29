@@ -1515,7 +1515,8 @@ view, which an agent does without a conversation, and worktrees, below.
   lines, then each file with its state (new, modified, deleted, renamed, or **!** for in conflict) and lines.
   Files already staged are marked. New files are counted one by one; ignored files are left out.
 - **Commit and Sync** are above the list in **Not committed**, and what the agent says below them; those stay in
-  place while the files scroll.
+  place while the files scroll. Sync shows the commits it would push and pull, as of the last fetch: "Sync 3↑ 1↓",
+  with nothing after it when there are none. Its tooltip and Narrator say it in words.
 - **Each file has a box**, ticked: a file unticked is left out of Commit, and the agent is told to leave it as it is
   and unstage it if it is staged. The box on the line with the number ticks or unticks all. Commit is off when
   nothing is ticked. What is unticked is kept while the view is open on that project, and is not stored.
@@ -1529,7 +1530,9 @@ view, which an agent does without a conversation, and worktrees, below.
     servers are started.
   - What it says, and each command with what it is for, is shown below the buttons while it works, in the language
     of Agentur. That stays until it is closed with its cross or the next one begins, in the UI process only: it is
-    never stored, and is gone when the window closes. The host runs it, so it goes on without the window.
+    never stored, and is gone when the window closes. One that went well also goes by itself once the files that are
+    not committed change after it (as git read them after it was over, lines counted), since what it said is then
+    about what was there before. One that failed or did not begin stays until it is closed. The host runs it, so it goes on without the window.
   - One at a time per project; the buttons are off meanwhile, and Commit when nothing has changed. It is ended after
     ten minutes. It needs Claude Code, also in a project whose conversations are Copilot's: only it can be told to
     refuse all else without asking.

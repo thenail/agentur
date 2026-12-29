@@ -55,8 +55,15 @@ namespace winrt::Agentur::implementation
         void OnEdits(Value const& message);
         /// The Commit and Sync buttons, and what the agent said below them.
         /// changed: there is something to commit; sync: how far it is behind
-        /// or ahead.
-        Value ChoreView(bool changed, std::wstring const& sync) const;
+        /// or ahead, in words; ahead and behind: the commits Sync would push
+        /// and pull, shown on the button.
+        Value ChoreView(bool changed, std::wstring const& sync, int ahead, int behind) const;
+        /// A Commit or Sync that went well is over once the files change
+        /// after it: what it said is about what was there before.
+        void ForgetOldChore(::Agentur::Repositories::Repository const& repository);
+        /// The files as first read after it was over (Ended), to see when
+        /// they change.
+        std::optional<std::pair<ULONGLONG, std::vector<File>>> m_choreLeft;
         std::wstring ViewKey() const { return m_folder + L"\n" + m_conversation; }
         Value const* Status() const;
         /// The commit that its working copy began from, if it has one.

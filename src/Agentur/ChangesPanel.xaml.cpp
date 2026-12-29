@@ -300,11 +300,12 @@ namespace winrt::Agentur::implementation
         auto view = Value::MakeObject();
         if (git)
         {
+            ForgetOldChore(*repository);
             auto const& now = repository->Now;
             view = Core::Git::FileRows(now.Files, now.Total, repository->Within, say);
             view.Set(L"counting", !repository->Counted);
             if (now.Files.empty()) view.Set(L"nothing", Strings::Get(L"NothingChanged"));
-            view.Set(L"chore", ChoreView(!now.Files.empty(), Core::Git::SyncText(now, say)));
+            view.Set(L"chore", ChoreView(!now.Files.empty(), Core::Git::SyncText(now, say), now.Ahead, now.Behind));
             view.Set(L"pick", true);
             auto commits = Value::MakeObject();
             commits.Set(L"commits", Core::Git::CommitRows(m_commits, Core::Time::Now(), say, Strings::Language()));
@@ -328,7 +329,32 @@ namespace winrt::Agentur::implementation
         Post(view);
     }
 
-    Core::Json::Value ChangesPanel::ChoreView(bool changed, std::wstring const& sync) const
+    void ChangesPanel::ForgetOldChore(::Agentur::Repositories::Repository const& repository)
+    {
+        auto found = m_services->Chores.find(m_folder);
+        if (found == m_services->Chores.end())
+        {
+            m_choreLeft.reset();
+            return;
+        }
+        auto const& chore = found->second;
+        // One that failed or did not begin waits for the user to close it.
+        if (chore.Running || chore.Failed || !chore.Problem.empty() || !chore.Ended) return;
+        // Only what was read wholly after it: a read that began before may
+        // still have the files it committed.
+        // Nor halfway, before the lines are counted.
+        if (repository.Reading || !repository.ReadAt || repository.ReadAt - repository.Took <= chore.Ended) return;
+        if (!m_choreLeft || m_choreLeft->first != chore.Ended)
+        {
+            m_choreLeft = std::pair{ chore.Ended, repository.Now.Files };
+            return;
+        }
+        if (m_choreLeft->second == repository.Now.Files) return;
+        m_choreLeft.reset();
+        m_services->Chores.erase(found);
+    }
+
+    Core::Json::Value ChangesPanel::ChoreView(bool changed, std::wstring const& sync, int ahead, int behind) const
     {
         auto found = m_services->Chores.find(m_folder);
         auto const* chore = found == m_services->Chores.end() ? nullptr : &found->second;
@@ -341,7 +367,14 @@ namespace winrt::Agentur::implementation
             button.Set(L"id", id);
             button.Set(L"text", Strings::Get(text));
             auto told = Strings::Get(tip);
-            if (std::wstring_view(id) == L"sync" && !sync.empty()) told += L"\n" + sync;
+            if (std::wstring_view(id) == L"sync" && !sync.empty())
+            {
+                told += L"\n" + sync;
+                // Short on the button; Narrator says the words.
+                button.Set(L"ahead", ahead);
+                button.Set(L"behind", behind);
+                button.Set(L"said", Strings::Get(text) + L", " + sync);
+            }
             button.Set(L"tip", told);
             button.Set(L"off", running || !on);
             buttons.Append(button);
