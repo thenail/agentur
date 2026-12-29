@@ -1,6 +1,9 @@
 #include "pch.h"
 #include "Conversations.h"
+#include <algorithm>
+#include "Agents/Claude/Control.h"
 #include "Chat/HandOver.h"
+#include "Git/Chores.h"
 #include "Git/View.h"
 #include "Link.h"
 #include "Strings.h"
@@ -9,7 +12,9 @@
 #include "Native/Git.h"
 
 // What the host has to do with git (DESIGN.md section 11): working copies of
-// their own for conversations, and what a conversation says it has changed.
+// their own for conversations, what a conversation says it has changed, and
+// the Changes view's Commit and Sync, which an agent does without a
+// conversation.
 // What has changed in a project is read in the window's process.
 
 namespace Agentur
@@ -235,6 +240,86 @@ namespace Agentur
             }
             m_send(message);
         });
+    }
+
+    void Conversations::DoChore(std::wstring const& folder, std::wstring const& what, std::wstring const& language, std::vector<std::wstring> const& leave)
+    {
+        if (!Core::Git::IsChore(what) || folder.empty() || !m_settings.Trusts(folder)) return;
+        auto tell = [this, folder, what](std::function<void(Value&)> const& more)
+        {
+            auto message = Link::Make(Link::Type::Chore);
+            message.Set(L"folder", folder);
+            message.Set(L"what", what);
+            more(message);
+            m_send(message);
+        };
+        auto refuse = [&](wchar_t const* problem)
+        {
+            tell([problem](Value& message) { message.Set(L"over", true); message.Set(L"failed", true); message.Set(L"problem", problem); });
+        };
+        // Claude Code alone can be told to refuse all else without asking.
+        constexpr wchar_t agent[] = L"claude";
+        if (auto tool = m_tools.find(agent); tool == m_tools.end() || tool->second.Path.empty()) return refuse(L"noAgent");
+        if (!m_chores.insert(folder).second) return refuse(L"busy");
+        Trace::Log(L"chore: " + what + L" in " + folder);
+        tell([](Value& message) { message.Set(L"begun", true); });
+
+        namespace Control = Agents::Claude::Control;
+        struct Heard
+        {
+            bool Over{ false };
+        };
+        auto heard = std::make_shared<Heard>();
+        auto alive = std::weak_ptr(m_alive);
+        auto dispatcher = m_dispatcher;
+        auto pass = [alive, dispatcher, tell](std::vector<Control::ChorePart> parts)
+        {
+            dispatcher.TryEnqueue([alive, tell, parts = std::move(parts)]
+            {
+                if (!alive.lock()) return;
+                for (auto const& part : parts)
+                    tell([&](Value& message)
+                    {
+                        if (part.Over)
+                        {
+                            message.Set(L"over", true);
+                            message.Set(L"failed", part.Failed);
+                        }
+                        if (part.Text.empty() && part.Step.empty() && part.Command.empty()) return;
+                        auto said = Value::MakeObject();
+                        if (!part.Text.empty()) said.Set(L"text", part.Text);
+                        if (!part.Step.empty()) said.Set(L"step", part.Step);
+                        if (!part.Command.empty()) said.Set(L"command", part.Command);
+                        message.Set(L"part", said);
+                    });
+            });
+        };
+        Agents::Message prompt;
+        prompt.Text = Core::Git::ChorePrompt(what, language, leave);
+        // Pushing can take a while; nothing it may do takes longer.
+        AskIn(agent, Control::ChoreArguments(Core::Git::ChoreAbout()), folder, { Control::UserMessage(prompt) }, 600,
+            [heard, pass](std::string& text, std::string&)
+            {
+                std::vector<Control::ChorePart> parts;
+                for (size_t end; (end = text.find('\n')) != std::string::npos;)
+                {
+                    for (auto& part : Control::ReadChore(std::string_view(text).substr(0, end))) parts.push_back(std::move(part));
+                    text.erase(0, end + 1);
+                }
+                bool over = std::any_of(parts.begin(), parts.end(), [](auto const& each) { return each.Over; });
+                if (!parts.empty()) pass(std::move(parts));
+                return heard->Over = over;
+            },
+            [this, heard, alive, dispatcher, tell, folder]
+            {
+                dispatcher.TryEnqueue([this, heard, alive, tell, folder]
+                {
+                    if (!alive.lock()) return;
+                    m_chores.erase(folder);
+                    // It ended, or took too long, without saying that it was done.
+                    if (!heard->Over) tell([](Value& message) { message.Set(L"over", true); message.Set(L"failed", true); });
+                });
+            });
     }
 
     void Conversations::TellHandOver(Conversation& conversation, std::wstring const& agent)

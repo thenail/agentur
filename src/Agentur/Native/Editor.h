@@ -17,6 +17,10 @@ namespace Agentur::Native::Editor
     /// asks another computer.
     bool IsThere(std::wstring const& place, std::wstring const& folder);
 
+    /// The file that Open would open, and the line in it; empty when there is
+    /// none.
+    std::wstring Find(std::wstring const& place, std::wstring const& folder, std::wstring& line);
+
     /// A project's folder, in Explorer or in Visual Studio Code.
     bool OpenFolder(std::wstring const& folder);
     bool EditFolder(std::wstring const& folder);

@@ -92,8 +92,9 @@ namespace Agentur
         m_timer.Start();
     }
 
-    winrt::Windows::Foundation::IAsyncAction ChatProbe::Photograph(std::wstring what)
+    winrt::Windows::Foundation::IAsyncAction ChatProbe::Photograph(std::wstring what, bool list)
     {
+        if (list && !m_window.List()) co_return;
         // There is nothing to photograph in a minimized window, and asking
         // for it never ends.
         if (auto root = m_panel->XamlRoot())
@@ -104,7 +105,7 @@ namespace Agentur
         auto folder = co_await StorageFolder::GetFolderFromPathAsync(m_out);
         auto file = co_await folder.CreateFileAsync(name + what + L".png", CreationCollisionOption::ReplaceExisting);
         auto stream = co_await file.OpenAsync(FileAccessMode::ReadWrite);
-        co_await m_panel->View().CoreWebView2().CapturePreviewAsync(
+        co_await (list ? m_window.List()->View() : m_panel->View()).CoreWebView2().CapturePreviewAsync(
             winrt::Microsoft::Web::WebView2::Core::CoreWebView2CapturePreviewImageFormat::Png, stream);
         stream.Close();
     }
@@ -209,11 +210,6 @@ namespace Agentur
                     m_window.ToggleChanges(step.starts_with(L"*") ? step.substr(1) : std::wstring());
                     m_wait = step.starts_with(L"*") ? 6 : 2 * _wtoi(step.c_str());
                 }
-                else if (is(L"tab:"))
-                {
-                    if (m_window.Changes()) m_window.Changes()->Choose(step);
-                    m_wait = 6;
-                }
                 else if (is(L"change:"))
                 {
                     // change:<number> of the chat's changes, opened as in an editor.
@@ -227,6 +223,14 @@ namespace Agentur
                         co_await m_window.Changes()->View().CoreWebView2().ExecuteScriptAsync(L"[...document.querySelectorAll('.row')].find((r) => r.innerText.includes(" + Core::Json::WriteCompact(Core::Json::Value(step)) + L"))?.querySelector('button').click()");
                     m_wait = 6;
                 }
+                else if (is(L"tick:"))
+                {
+                    // The box of the file with this in it, or of all with *.
+                    if (m_window.Changes())
+                        co_await m_window.Changes()->View().CoreWebView2().ExecuteScriptAsync(step == L"*" ? std::wstring(L"document.querySelector('.sum .pick')?.click()")
+                            : L"[...document.querySelectorAll('.row')].find((r) => r.innerText.includes(" + Core::Json::WriteCompact(Core::Json::Value(step)) + L"))?.querySelector('.pick')?.click()");
+                    m_wait = 2;
+                }
                 else if (is(L"whole:"))
                 {
                     // whole:<name of a file on the list>, opened as with a click on it.
@@ -239,6 +243,31 @@ namespace Agentur
                     if (m_window.Changes())
                         co_await m_window.Changes()->View().CoreWebView2().ExecuteScriptAsync(L"document.querySelector('.viewer .shut')?.click()");
                     m_wait = 4;
+                }
+                else if (is(L"chore:"))
+                {
+                    // chore:<commit or sync>,<seconds> presses that button in Changes, and waits.
+                    auto comma = step.find(L',');
+                    auto what = step.substr(0, comma);
+                    if (m_window.Changes())
+                        co_await m_window.Changes()->View().CoreWebView2().ExecuteScriptAsync(L"document.querySelector('[data-key=\"b" + what + L"\"]')?.click()");
+                    m_wait = comma == std::wstring::npos ? 6 : 2 * _wtoi(step.c_str() + comma + 1);
+                }
+                else if (is(L"changesshot:"))
+                {
+                    // changesshot:<name> writes <name>.png and <name>.txt of the Changes page.
+                    if (auto changes = m_window.Changes())
+                    {
+                        using namespace winrt::Windows::Storage;
+                        auto folder = co_await StorageFolder::GetFolderFromPathAsync(m_out);
+                        auto file = co_await folder.CreateFileAsync(step + L".png", CreationCollisionOption::ReplaceExisting);
+                        auto stream = co_await file.OpenAsync(FileAccessMode::ReadWrite);
+                        co_await changes->View().CoreWebView2().CapturePreviewAsync(winrt::Microsoft::Web::WebView2::Core::CoreWebView2CapturePreviewImageFormat::Png, stream);
+                        stream.Close();
+                        auto text = Core::Json::Parse(std::wstring(co_await changes->View().CoreWebView2().ExecuteScriptAsync(L"document.body.innerText")));
+                        WriteText(m_out + L"\\" + step + L".txt", Core::Json::ToUtf8(text ? text->AsString().value_or(L"") : L""));
+                    }
+                    m_wait = 2;
                 }
                 else if (is(L"back:"))
                 {
@@ -450,6 +479,22 @@ namespace Agentur
                     message.Set(L"memoryLimit", _wtoi(step.c_str() + step.find(L',') + 1));
                     message.Set(L"fullSpeed", step.ends_with(L",full"));
                     m_services.Send(message);
+                    m_wait = 2;
+                }
+                else if (bool one = step.starts_with(L"server:"); is(L"servers:") || is(L"server:"))
+                {
+                    // servers: shows the MCP servers of the project on show,
+                    // servers:state writes how they are to the log, and
+                    // server:<0 or 1>,<name> turns one off or on.
+                    long long project = 0;
+                    for (auto const& each : m_services.Conversations)
+                        if (auto number = each.Find(L"project"); number && Core::Json::TextOf(each, L"id") == m_panel->Id()) project = static_cast<long long>(number->AsNumber().value_or(0));
+                    m_window.ProbeServers(project, one ? step : step == L"state" ? L"state" : L"");
+                    m_wait = 4;
+                }
+                else if (is(L"look:"))
+                {
+                    co_await Photograph(step, true);
                     m_wait = 2;
                 }
                 else if (is(L"takes:"))

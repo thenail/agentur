@@ -1,5 +1,7 @@
 #include "Test.h"
+#include "Agents/Agent.h"
 #include "Agents/Claude/Control.h"
+#include "Agents/Claude/Session.h"
 #include <algorithm>
 
 namespace Control = Agentur::Core::Agents::Claude::Control;
@@ -62,4 +64,125 @@ TEST(Control_SignedInIsRead)
     CHECK(Control::SignedIn("{\n  \"loggedIn\": true,\n  \"authMethod\": \"claude.ai\",\n  \"email\": \"a@example.invalid\"\n}") == std::optional(true));
     CHECK(Control::SignedIn("{\"loggedIn\":false,\"authMethod\":\"none\"}") == std::optional(false));
     for (auto other : { "", "not json", "[]", "{}", "{\"loggedIn\":\"yes\"}" }) CHECK(!Control::SignedIn(other));
+}
+
+TEST(Control_ServersAreAskedForInTheFolderWithTheUsersServers)
+{
+    auto arguments = Control::ServerArguments();
+    // Its own servers are what is asked about.
+    CHECK(std::find(arguments.begin(), arguments.end(), L"--strict-mcp-config") == arguments.end());
+    CHECK(std::find(arguments.begin(), arguments.end(), L"--no-session-persistence") != arguments.end());
+    auto asked = Control::ServersQuestion(L"", false);
+    CHECK_EQ(size_t{ 2 }, asked.size());
+    CHECK_EQ(std::string(R"({"type":"control_request","request_id":"servers","request":{"subtype":"mcp_status"}})"), asked[1]);
+    CHECK_EQ(asked[1], Control::ServersAgain());
+    // The change comes first, so that what is told is after it.
+    auto changed = Control::ServersQuestion(L"claude.ai Docs", false);
+    CHECK_EQ(size_t{ 3 }, changed.size());
+    CHECK_EQ(std::string(R"({"type":"control_request","request_id":"switch","request":{"subtype":"mcp_toggle","serverName":"claude.ai Docs","enabled":false}})"), changed[1]);
+    CHECK_EQ(asked[1], changed[2]);
+}
+
+TEST(Control_ServersAreRead)
+{
+    // As version 2.1.337 answered, cut down: tools while a server is
+    // connected, and an older form's count.
+    Agentur::Core::Agents::Servers heard;
+    Control::ServersAnswer(R"({"type":"control_response","response":{"subtype":"success","request_id":"servers","response":{"mcpServers":[)"
+        R"({"name":"blender","status":"pending","scope":"user","source":"user","transport":"stdio","config":{"command":"x"}},)"
+        R"({"name":"shapeword","status":"connected","scope":"user","tools":[{"name":"a"},{"name":"b"}]},)"
+        R"({"name":"docs","status":"disabled","scope":"claudeai","toolCount":9},)"
+        R"({"status":"connected"}]}}})", heard);
+    CHECK(heard.Told && heard.Starting && !heard.More);
+    CHECK_EQ(size_t{ 3 }, heard.All.size());
+    CHECK_EQ(std::wstring(L"user"), heard.All[0].Source);
+    CHECK_EQ(-1, heard.All[0].Tools);
+    CHECK_EQ(2, heard.All[1].Tools);
+    CHECK_EQ(std::wstring(L"user"), heard.All[1].Source);
+    CHECK(heard.All[2].Off() && !heard.All[1].Off());
+    CHECK_EQ(9, heard.All[2].Tools);
+    CHECK_EQ(std::wstring(L"claudeai"), heard.All[2].Source);
+
+    // Asked again: the new list is the list.
+    Control::ServersAnswer(R"({"type":"control_response","response":{"subtype":"success","request_id":"servers","response":{"mcpServers":[{"name":"blender","status":"connected","tools":[]}]}}})", heard);
+    CHECK(heard.Told && !heard.Starting && !heard.More);
+    CHECK_EQ(size_t{ 1 }, heard.All.size());
+    CHECK_EQ(0, heard.All[0].Tools);
+
+    // The claude.ai connectors may still come.
+    Control::ServersAnswer(R"({"type":"control_response","response":{"subtype":"success","request_id":"servers","response":{"mcpServers":[],"connectorsPending":true}}})", heard);
+    CHECK(heard.More && !heard.Starting && heard.All.empty());
+}
+
+TEST(Control_ASwitchIsReadAndOtherLinesAreNot)
+{
+    Agentur::Core::Agents::Servers heard;
+    for (auto other : { R"({"type":"system","subtype":"init"})", R"({"type":"control_response","response":{"subtype":"success","request_id":"start","response":{}}})", "not json" })
+        Control::ServersAnswer(other, heard);
+    CHECK(!heard.Told && !heard.Switched && heard.Refused.empty());
+    Control::ServersAnswer(R"({"type":"control_response","response":{"subtype":"success","request_id":"switch"}})", heard);
+    CHECK(heard.Switched && !heard.Told);
+    Agentur::Core::Agents::Servers refused;
+    Control::ServersAnswer(R"({"type":"control_response","response":{"subtype":"error","request_id":"switch","error":"Server not found: x"}})", refused);
+    CHECK(!refused.Switched);
+    CHECK_EQ(std::wstring(L"Server not found: x"), refused.Refused);
+    // One that cannot tell has said all it will.
+    Control::ServersAnswer(R"({"type":"control_response","response":{"subtype":"error","request_id":"servers","error":"Unknown subtype"}})", refused);
+    CHECK(refused.Told && !refused.Starting && !refused.More && refused.All.empty());
+}
+
+TEST(Control_AChoreMayOnlyRunGitAndRead)
+{
+    auto arguments = Control::ChoreArguments(L"about");
+    auto after = [&](wchar_t const* name)
+    {
+        auto at = std::find(arguments.begin(), arguments.end(), name);
+        return at != arguments.end() && at + 1 != arguments.end() ? *(at + 1) : std::wstring();
+    };
+    CHECK_EQ(std::wstring(L"dontAsk"), after(L"--permission-mode"));
+    CHECK_EQ(std::wstring(L"Bash(git:*),Read,Grep,Glob"), after(L"--allowedTools"));
+    CHECK_EQ(std::wstring(L"about"), after(L"--append-system-prompt"));
+    for (auto kept : { L"--no-session-persistence", L"--strict-mcp-config" })
+        CHECK(std::find(arguments.begin(), arguments.end(), kept) != arguments.end());
+    // Nobody is there to be asked, and nothing is let through unasked.
+    for (auto never : { L"--permission-prompt-tool", L"--allow-dangerously-skip-permissions", L"--dangerously-skip-permissions", L"--resume" })
+        CHECK(std::find(arguments.begin(), arguments.end(), never) == arguments.end());
+}
+
+TEST(Control_WhatAChoreSays)
+{
+    auto parts = Control::ReadChore(R"({"type":"assistant","message":{"content":[{"type":"thinking","thinking":"hm"},)"
+                                    R"({"type":"tool_use","name":"Bash","input":{"command":"git status","description":"Show status"}},)"
+                                    R"({"type":"text","text":"Committed."}]}})");
+    CHECK_EQ(size_t(2), parts.size());
+    CHECK_EQ(std::wstring(L"Show status"), parts[0].Step);
+    CHECK_EQ(std::wstring(L"git status"), parts[0].Command);
+    CHECK_EQ(std::wstring(L"Committed."), parts[1].Text);
+    CHECK(!parts[1].Over);
+
+    // Its last words are there already.
+    auto done = Control::ReadChore(R"({"type":"result","subtype":"success","is_error":false,"result":"Committed."})");
+    CHECK_EQ(size_t(1), done.size());
+    CHECK(done[0].Over && !done[0].Failed && done[0].Text.empty());
+    auto failed = Control::ReadChore(R"({"type":"result","subtype":"error_during_execution","is_error":true,"result":"No credit."})");
+    CHECK(failed[0].Over && failed[0].Failed);
+    CHECK_EQ(std::wstring(L"No credit."), failed[0].Text);
+
+    auto moved = Control::ReadChore(R"({"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cd \"C:/a b\" && git log -3"}}]}})");
+    CHECK_EQ(std::wstring(L"git log -3"), moved[0].Command);
+
+    CHECK(Control::ReadChore(R"({"type":"system","subtype":"init"})").empty());
+    CHECK(Control::ReadChore("not json").empty());
+}
+
+TEST(Control_ClaudeIsToldToSuggestWithoutATerminal)
+{
+    Agentur::Core::Agents::Claude::Session session([](std::string const&) { return true; });
+    auto launch = Agentur::Core::Agents::Of(L"claude").Start(session, L"");
+    auto has = [&](wchar_t const* name)
+    {
+        return std::any_of(launch.Environment.begin(), launch.Environment.end(), [&](auto const& each) { return each.first == name && each.second == L"1"; });
+    };
+    CHECK(has(Control::TaskListVariable));
+    CHECK(has(Control::SuggestionVariable));
 }

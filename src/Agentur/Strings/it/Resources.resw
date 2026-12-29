@@ -441,6 +441,18 @@
   <data name="EffortOwn" xml:space="preserve">
     <value>Predefinito del modello</value>
   </data>
+  <data name="ModesForNew" xml:space="preserve">
+    <value>Modalità autorizzazioni per le nuove conversazioni</value>
+  </data>
+  <data name="ModesContinued" xml:space="preserve">
+    <value>Modalità autorizzazioni alla ripresa</value>
+  </data>
+  <data name="ModeAsLeft" xml:space="preserve">
+    <value>Come è stata lasciata</value>
+  </data>
+  <data name="ModeAgentDefault" xml:space="preserve">
+    <value>Predefinito dell&apos;agente</value>
+  </data>
   <data name="EffortTitle" xml:space="preserve">
     <value>Impegno</value>
   </data>
@@ -999,6 +1011,57 @@
   <data name="LimitsChange" xml:space="preserve">
     <value>Modifica</value>
   </data>
+  <data name="ServersTitle" xml:space="preserve">
+    <value>Server MCP per {0}</value>
+  </data>
+  <data name="ServersNote" xml:space="preserve">
+    <value>Un server disattivato qui è disattivato per {0} solo in questo progetto, anche in un terminale e in VS Code. I suoi strumenti non vengono più inviati con ogni messaggio. Le conversazioni aperte applicano la modifica al messaggio successivo.</value>
+  </data>
+  <data name="ServersAsking" xml:space="preserve">
+    <value>Chiedo a {0} quali server MCP ci sono…</value>
+  </data>
+  <data name="ServersNone" xml:space="preserve">
+    <value>{0} non ha server MCP in questo progetto.</value>
+  </data>
+  <data name="ServersRefused" xml:space="preserve">
+    <value>{0} non ha applicato la modifica.</value>
+  </data>
+  <data name="ServersSwitching" xml:space="preserve">
+    <value>Applicazione della modifica in {0}…</value>
+  </data>
+  <data name="ServersFromUser" xml:space="preserve">
+    <value>Tuo, in tutti i progetti</value>
+  </data>
+  <data name="ServersFromProject" xml:space="preserve">
+    <value>Dal file .mcp.json del progetto</value>
+  </data>
+  <data name="ServersFromLocal" xml:space="preserve">
+    <value>Solo in questo progetto, su questo PC</value>
+  </data>
+  <data name="ServersFromPlugin" xml:space="preserve">
+    <value>Da un plugin</value>
+  </data>
+  <data name="ServersFromClaudeAi" xml:space="preserve">
+    <value>Connettore da claude.ai</value>
+  </data>
+  <data name="ServersFromManaged" xml:space="preserve">
+    <value>Impostato dalla tua organizzazione</value>
+  </data>
+  <data name="ServersTools" xml:space="preserve">
+    <value>{0} strumenti</value>
+  </data>
+  <data name="ServersTool" xml:space="preserve">
+    <value>1 strumento</value>
+  </data>
+  <data name="ServersStarting" xml:space="preserve">
+    <value>in avvio</value>
+  </data>
+  <data name="ServersFailed" xml:space="preserve">
+    <value>impossibile avviare</value>
+  </data>
+  <data name="ServersSignIn" xml:space="preserve">
+    <value>richiede l’accesso</value>
+  </data>
   <data name="PanelTitle" xml:space="preserve">
     <value>Agenti</value>
   </data>
@@ -1176,11 +1239,32 @@
   <data name="GitTab_now" xml:space="preserve">
     <value>Senza commit</value>
   </data>
-  <data name="GitTab_conversation" xml:space="preserve">
-    <value>Questa conversazione</value>
-  </data>
   <data name="GitTab_commits" xml:space="preserve">
     <value>Commit</value>
+  </data>
+  <data name="ChoreCommit" xml:space="preserve">
+    <value>Esegui commit</value>
+  </data>
+  <data name="ChoreSync" xml:space="preserve">
+    <value>Sincronizza</value>
+  </data>
+  <data name="ChoreCommitTip" xml:space="preserve">
+    <value>Un agente esegue il commit delle modifiche, con un messaggio come quelli degli ultimi commit</value>
+  </data>
+  <data name="ChoreSyncTip" xml:space="preserve">
+    <value>Un agente scarica i nuovi commit ed esegue il push di quelli di questo branch</value>
+  </data>
+  <data name="ChoreCommitting" xml:space="preserve">
+    <value>Commit in corso</value>
+  </data>
+  <data name="ChoreSyncing" xml:space="preserve">
+    <value>Sincronizzazione in corso</value>
+  </data>
+  <data name="ChoreNoAgent" xml:space="preserve">
+    <value>Esegui commit e Sincronizza richiedono Claude Agent, che non è installato.</value>
+  </data>
+  <data name="ChoreStopped" xml:space="preserve">
+    <value>L&apos;agente si è fermato prima di finire.</value>
   </data>
   <data name="GitNew" xml:space="preserve">
     <value>Nuovo</value>
@@ -1203,6 +1287,9 @@
   <data name="GitStaged" xml:space="preserve">
     <value>Farà parte del prossimo commit</value>
   </data>
+  <data name="GitInCommit" xml:space="preserve">
+    <value>Includi nel commit</value>
+  </data>
   <data name="GitOpenFile" xml:space="preserve">
     <value>Apri nell&apos;editor</value>
   </data>
@@ -1214,6 +1301,9 @@
   </data>
   <data name="GitCut" xml:space="preserve">
     <value>C&apos;è dell&apos;altro. Apri il file per vedere tutto.</value>
+  </data>
+  <data name="FileNotShown" xml:space="preserve">
+    <value>Questo file non può essere mostrato in Agentur. Aprilo nell&apos;editor per vederlo.</value>
   </data>
   <data name="GitSizeWas" xml:space="preserve">
     <value>Prima: {0}</value>
@@ -1271,12 +1361,6 @@
   </data>
   <data name="NewInCopy" xml:space="preserve">
     <value>Nuova conversazione in un worktree…</value>
-  </data>
-  <data name="WorktreeSuggest" xml:space="preserve">
-    <value>Un altro agente sta lavorando in questa cartella. In un worktree tutto suo, questo non lo intralcia.</value>
-  </data>
-  <data name="WorktreeSuggestYes" xml:space="preserve">
-    <value>Usa un worktree…</value>
   </data>
   <data name="WorktreeTitle" xml:space="preserve">
     <value>Nuovo worktree</value>
@@ -1799,5 +1883,17 @@
   </data>
   <data name="MarkRead" xml:space="preserve">
     <value>Segna come letta</value>
+  </data>
+  <data name="PaneSplitter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Larghezza del lato sinistro</value>
+  </data>
+  <data name="ChangesSplitter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Larghezza di Modifiche</value>
+  </data>
+  <data name="SplitterColumns" xml:space="preserve">
+    <value>Larghezza delle chat</value>
+  </data>
+  <data name="SplitterRows" xml:space="preserve">
+    <value>Altezza delle chat</value>
   </data>
 </root>

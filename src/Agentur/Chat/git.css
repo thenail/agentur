@@ -1,11 +1,35 @@
 /* The Changes page, beside the chat; the rest of its looks are the chat's. */
-/* The list scrolls below the tabs, and not the page under them: they have no
-   background, so that the window's shows through. */
+/* What is not committed beside the commits, a line between them; each list
+   scrolls by itself, and not the page. They have no background, so that the
+   window's shows through. Too narrow for both, one is above the other. */
 body { height: calc(100vh / var(--zoom, 1)); }
-#tabs { flex: none; padding: 0 16px 4px; flex-wrap: nowrap; }
-#tabs button { white-space: nowrap; }
-main { flex: 1 1 0; min-height: 0; overflow-y: auto; max-width: none; padding: 8px 16px 24px; }
-.sum { display: flex; gap: 8px; padding: 4px 8px; color: var(--second); }
+main { flex: 1 1 0; min-height: 0; display: flex; max-width: none; padding: 0; }
+.pane { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.pane[hidden], #divider[hidden], .head[hidden], .top[hidden] { display: none; }
+/* The line is dragged, or moved with the arrow keys, to give one list more
+   room; it is easier to catch than it is wide. */
+#divider { position: relative; z-index: 2; flex: none; width: 1px; margin: 8px 0 16px; background: var(--edge); cursor: col-resize; touch-action: none; }
+#divider::before { content: ""; position: absolute; inset: 0 -4px; }
+#divider:hover, #divider.dragging { background: var(--accent); }
+#divider:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing.stacked { cursor: row-resize; }
+.head { flex: none; margin: 0; padding: 8px 24px 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--second); }
+.top { flex: none; padding: 4px 16px 0; }
+.list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4px 16px 24px; }
+main:not(.split) .list { padding-top: 8px; }
+/* What the agent says may be long: it scrolls, and the files stay in view. */
+.top .log { max-height: 40vh; overflow-y: auto; }
+@media (max-width: 520px) {
+  main.split { flex-direction: column; }
+  main.split #divider { width: auto; height: 1px; margin: 0 16px; cursor: row-resize; }
+  main.split #divider::before { inset: -4px 0; }
+  main.split .list { padding-bottom: 12px; }
+}
+.sum { display: flex; align-items: center; gap: 8px; padding: 4px 8px; color: var(--second); }
+/* Whether a file goes with Commit: above the line that opens the row. */
+.pick { position: relative; z-index: 1; align-self: center; margin: 0; }
+.row.out .name, .row.out .letter { opacity: .55; }
 .sum .size, .row .size { margin-left: auto; white-space: nowrap; color: var(--third); font-variant-numeric: tabular-nums; }
 .counting .size { opacity: .5; }
 .row { position: relative; display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; border-radius: 4px; min-width: 0; }
@@ -33,3 +57,21 @@ main { flex: 1 1 0; min-height: 0; overflow-y: auto; max-width: none; padding: 8
 @media (prefers-reduced-motion: reduce) { .row > button > span { transition: none; } }
 /* The list scrolls, and not each file in it. */
 .under > .box { max-height: none; }
+/* Commit and Sync, and what the agent says below them. */
+.chores { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 8px 8px; }
+.chores .button { text-align: center; min-width: 64px; min-height: 24px; padding: 1px 12px; font-size: 13px; line-height: 20px; }
+.log { position: relative; margin: 0 8px 12px; padding: 10px 40px 10px 12px; border: 1px solid var(--edge); border-radius: 6px; background: var(--subtle); display: flex; flex-direction: column; gap: 6px; }
+.log.failed { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.log .shut { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; border: 0; border-radius: 4px; background: none; color: var(--second); font: 10px/28px "Segoe Fluent Icons", "Segoe MDL2 Assets"; }
+.log .shut:hover { background: var(--subtle); color: var(--text); }
+.log .step { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12px; line-height: 16px; color: var(--second); }
+.log .step span { flex: none; max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log .step code { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--third); font: 12px/16px "Cascadia Mono", Consolas, monospace; }
+.log .problem { color: var(--bad); }
+.log .working { display: flex; align-items: center; gap: 8px; color: var(--second); }
+.log .working .dots { display: flex; gap: 4px; flex: none; }
+.log .working .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--busy); animation: wave 1.2s ease-in-out infinite; }
+.log .working .dots i:nth-child(2) { animation-delay: .15s; }
+.log .working .dots i:nth-child(3) { animation-delay: .3s; }
+@media (prefers-reduced-motion: reduce) { .log .working .dots i { animation: none; opacity: .5; } }
+@media (forced-colors: active) { .log .working .dots i { background: CanvasText; } }

@@ -98,10 +98,13 @@ namespace Agentur::Core::Ui
             Sorted sorted{ &project };
             if (m_conversations)
                 for (auto const& each : *m_conversations)
-                    if (static_cast<long long>(Number(each, L"project")) == project.Id && !IsSet(each, L"hidden") && !TextOf(each, L"title").empty())
+                    if (static_cast<long long>(Number(each, L"project")) == project.Id && !IsSet(each, L"hidden"))
                     {
+                        // The new one only while it is on show.
+                        bool blank = TextOf(each, L"title").empty();
+                        if (blank && (m_selected.empty() || TextOf(each, L"id") != m_selected)) continue;
                         sorted.Conversations.push_back(&each);
-                        sorted.Latest = (std::max)(sorted.Latest, Number(each, L"used"));
+                        if (!blank) sorted.Latest = (std::max)(sorted.Latest, Number(each, L"used"));
                     }
             bool selected = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return TextOf(*c, L"id") == m_selected; });
             bool busy = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return StateOf(*c) != Showing::Idle || IsSet(*c, L"pinned"); });
@@ -110,7 +113,7 @@ namespace Agentur::Core::Ui
             if (sorted.Conversations.empty() && !project.Position) continue;
             std::stable_sort(sorted.Conversations.begin(), sorted.Conversations.end(), [](auto a, auto b)
             {
-                auto order = [](Value const& c) { return StateOf(c) == Showing::Waiting ? 0 : IsSet(c, L"pinned") ? 1 : 2; };
+                auto order = [](Value const& c) { return TextOf(c, L"title").empty() ? -1 : StateOf(c) == Showing::Waiting ? 0 : IsSet(c, L"pinned") ? 1 : 2; };
                 if (order(*a) != order(*b)) return order(*a) < order(*b);
                 return Number(*a, L"used") > Number(*b, L"used");
             });
@@ -135,6 +138,13 @@ namespace Agentur::Core::Ui
             row.Id = TextOf(each, L"id");
             row.Under = under;
             row.Title = TextOf(each, L"title");
+            if (row.Title.empty())
+            {
+                // Nothing said yet: no time, no state, nothing to hide.
+                row.Blank = true;
+                row.Title = row.Tip = row.Spoken = say(L"NewConversation", {});
+                return row;
+            }
             row.State = StateOf(each);
             row.Pinned = IsSet(each, L"pinned");
             row.Bold = IsSet(each, L"unread") && row.State != Showing::Working && row.State != Showing::Waiting && row.State != Showing::Queued;
@@ -151,12 +161,14 @@ namespace Agentur::Core::Ui
                 row.Second = IsSet(each, L"elsewhere") ? say(L"StateElsewhere", {}) : Time::Ago(Number(each, L"used"), now, say, language);
                 break;
             }
-            if (several) row.Labels.push_back(Agents::Of(TextOf(each, L"agent")).Short);
+            // Which agent is not on the row, where the title needs the room: only in the tip and for Narrator.
+            auto agent = several ? Agents::Of(TextOf(each, L"agent")).Short : std::wstring();
             if (!TextOf(each, L"worktree").empty()) row.Labels.push_back(say(L"WorktreeLabel", {}));
             if (!TextOf(each, L"phone").empty()) row.Labels.push_back(say(L"PhoneLabel", {}));
             row.When = Time::Short(Number(each, L"used"), now, say);
-            row.Tip = row.Title + L"\n" + (row.Bold ? say(L"UnreadAnswer", {}) + L" \x00B7 " : L"") + row.Second;
+            row.Tip = row.Title + L"\n" + (row.Bold ? say(L"UnreadAnswer", {}) + L" \x00B7 " : L"") + row.Second + (agent.empty() ? L"" : L" \x00B7 " + agent);
             row.Spoken = row.Title + L", " + (row.Bold ? say(L"SpokenUnread", {}) + L", " : L"") + row.Second;
+            if (!agent.empty()) row.Spoken += L", " + agent;
             for (auto const& label : row.Labels) row.Spoken += L", " + label;
             return row;
         };
@@ -280,17 +292,25 @@ namespace Agentur::Core::Ui
                 }
                 if (!row.Open)
                 {
-                    for (auto each : project.Conversations) row.Shows = (std::min)(row.Shows, SignOf(*each));
+                    for (auto each : project.Conversations)
+                        if (!TextOf(*each, L"title").empty()) row.Shows = (std::min)(row.Shows, SignOf(*each));
                     // How many need the user is said below.
                     if (auto word = row.Shows == Sign::Waiting ? nullptr : WordFor(row.Shows)) row.Spoken += L", " + say(word, {});
                 }
                 if (row.Waiting) row.Spoken += L", " + say(row.Waiting == 1 ? L"NeedOne" : L"NeedMany", { std::to_wstring(row.Waiting) });
                 rows.push_back(row);
-                if (!row.Open) continue;
+                if (!row.Open)
+                {
+                    // The new one on show is there all the same, so that the user sees where they are.
+                    if (!project.Conversations.empty() && TextOf(*project.Conversations.front(), L"title").empty())
+                        rows.push_back(make(*project.Conversations.front(), project.Project->Id, false));
+                    continue;
+                }
 
                 auto more = m_more.find(project.Project->Id);
-                bool several = std::any_of(project.Conversations.begin(), project.Conversations.end(),
-                                           [&](auto c) { return TextOf(*c, L"agent") != TextOf(*project.Conversations.front(), L"agent"); });
+                auto said = std::find_if(project.Conversations.begin(), project.Conversations.end(), [](auto c) { return !TextOf(*c, L"title").empty(); });
+                bool several = std::any_of(said, project.Conversations.end(),
+                                           [&](auto c) { return !TextOf(*c, L"title").empty() && TextOf(*c, L"agent") != TextOf(**said, L"agent"); });
                 int most = First + (more == m_more.end() ? 0 : more->second), shown = 0, left = 0;
                 for (auto each : project.Conversations)
                 {

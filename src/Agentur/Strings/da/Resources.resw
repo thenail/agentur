@@ -441,6 +441,18 @@
   <data name="EffortOwn" xml:space="preserve">
     <value>Modellens standard</value>
   </data>
+  <data name="ModesForNew" xml:space="preserve">
+    <value>Tilladelsestilstand for nye samtaler</value>
+  </data>
+  <data name="ModesContinued" xml:space="preserve">
+    <value>Tilladelsestilstand ved fortsættelse</value>
+  </data>
+  <data name="ModeAsLeft" xml:space="preserve">
+    <value>Som den blev forladt</value>
+  </data>
+  <data name="ModeAgentDefault" xml:space="preserve">
+    <value>Agentens standard</value>
+  </data>
   <data name="EffortTitle" xml:space="preserve">
     <value>Indsats</value>
   </data>
@@ -999,6 +1011,57 @@
   <data name="LimitsChange" xml:space="preserve">
     <value>Rediger</value>
   </data>
+  <data name="ServersTitle" xml:space="preserve">
+    <value>MCP-servere til {0}</value>
+  </data>
+  <data name="ServersNote" xml:space="preserve">
+    <value>En server, der slås fra her, er slået fra for {0} kun i dette projekt, også i en terminal og i VS Code. Dens værktøjer sendes så ikke længere med hver besked. Åbne samtaler får ændringen med deres næste besked.</value>
+  </data>
+  <data name="ServersAsking" xml:space="preserve">
+    <value>Spørger {0}, hvilke MCP-servere der er…</value>
+  </data>
+  <data name="ServersNone" xml:space="preserve">
+    <value>{0} har ingen MCP-servere i dette projekt.</value>
+  </data>
+  <data name="ServersRefused" xml:space="preserve">
+    <value>{0} foretog ikke ændringen.</value>
+  </data>
+  <data name="ServersSwitching" xml:space="preserve">
+    <value>Foretager ændringen i {0}…</value>
+  </data>
+  <data name="ServersFromUser" xml:space="preserve">
+    <value>Din egen, i alle projekter</value>
+  </data>
+  <data name="ServersFromProject" xml:space="preserve">
+    <value>Fra projektets .mcp.json</value>
+  </data>
+  <data name="ServersFromLocal" xml:space="preserve">
+    <value>Kun i dette projekt, på denne pc</value>
+  </data>
+  <data name="ServersFromPlugin" xml:space="preserve">
+    <value>Fra et plugin</value>
+  </data>
+  <data name="ServersFromClaudeAi" xml:space="preserve">
+    <value>Connector fra claude.ai</value>
+  </data>
+  <data name="ServersFromManaged" xml:space="preserve">
+    <value>Angivet af din organisation</value>
+  </data>
+  <data name="ServersTools" xml:space="preserve">
+    <value>{0} værktøjer</value>
+  </data>
+  <data name="ServersTool" xml:space="preserve">
+    <value>1 værktøj</value>
+  </data>
+  <data name="ServersStarting" xml:space="preserve">
+    <value>starter</value>
+  </data>
+  <data name="ServersFailed" xml:space="preserve">
+    <value>kunne ikke starte</value>
+  </data>
+  <data name="ServersSignIn" xml:space="preserve">
+    <value>kræver login</value>
+  </data>
   <data name="PanelTitle" xml:space="preserve">
     <value>Agenter</value>
   </data>
@@ -1176,11 +1239,32 @@
   <data name="GitTab_now" xml:space="preserve">
     <value>Ikke committet</value>
   </data>
-  <data name="GitTab_conversation" xml:space="preserve">
-    <value>Denne samtale</value>
-  </data>
   <data name="GitTab_commits" xml:space="preserve">
     <value>Commits</value>
+  </data>
+  <data name="ChoreCommit" xml:space="preserve">
+    <value>Commit</value>
+  </data>
+  <data name="ChoreSync" xml:space="preserve">
+    <value>Synkroniser</value>
+  </data>
+  <data name="ChoreCommitTip" xml:space="preserve">
+    <value>En agent committer ændringerne med en besked som de seneste commits</value>
+  </data>
+  <data name="ChoreSyncTip" xml:space="preserve">
+    <value>En agent henter nye commits og pusher denne branchs egne</value>
+  </data>
+  <data name="ChoreCommitting" xml:space="preserve">
+    <value>Committer</value>
+  </data>
+  <data name="ChoreSyncing" xml:space="preserve">
+    <value>Synkroniserer</value>
+  </data>
+  <data name="ChoreNoAgent" xml:space="preserve">
+    <value>Commit og Synkroniser kræver Claude Agent, som ikke er installeret.</value>
+  </data>
+  <data name="ChoreStopped" xml:space="preserve">
+    <value>Agenten stoppede, før den var færdig.</value>
   </data>
   <data name="GitNew" xml:space="preserve">
     <value>Ny</value>
@@ -1203,6 +1287,9 @@
   <data name="GitStaged" xml:space="preserve">
     <value>Kommer med i næste commit</value>
   </data>
+  <data name="GitInCommit" xml:space="preserve">
+    <value>Medtag i committet</value>
+  </data>
   <data name="GitOpenFile" xml:space="preserve">
     <value>Åbn i editoren</value>
   </data>
@@ -1214,6 +1301,9 @@
   </data>
   <data name="GitCut" xml:space="preserve">
     <value>Der er mere. Åbn filen for at se det hele.</value>
+  </data>
+  <data name="FileNotShown" xml:space="preserve">
+    <value>Denne fil kan ikke vises i Agentur. Åbn den i editoren for at se den.</value>
   </data>
   <data name="GitSizeWas" xml:space="preserve">
     <value>Var {0}</value>
@@ -1271,12 +1361,6 @@
   </data>
   <data name="NewInCopy" xml:space="preserve">
     <value>Ny samtale i et worktree…</value>
-  </data>
-  <data name="WorktreeSuggest" xml:space="preserve">
-    <value>En anden agent arbejder i denne mappe. I sit eget worktree kommer denne ikke i vejen for den.</value>
-  </data>
-  <data name="WorktreeSuggestYes" xml:space="preserve">
-    <value>Brug et worktree…</value>
   </data>
   <data name="WorktreeTitle" xml:space="preserve">
     <value>Nyt worktree</value>
@@ -1799,5 +1883,17 @@
   </data>
   <data name="MarkRead" xml:space="preserve">
     <value>Markér som læst</value>
+  </data>
+  <data name="PaneSplitter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Bredde af venstre side</value>
+  </data>
+  <data name="ChangesSplitter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Bredde af Ændringer</value>
+  </data>
+  <data name="SplitterColumns" xml:space="preserve">
+    <value>Chattenes bredde</value>
+  </data>
+  <data name="SplitterRows" xml:space="preserve">
+    <value>Chattenes højde</value>
   </data>
 </root>

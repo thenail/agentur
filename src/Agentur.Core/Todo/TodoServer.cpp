@@ -140,10 +140,11 @@ namespace Agentur::Core::Todo
         constexpr wchar_t NotWritten[] = L"The list could not be read or written. Nothing was changed.";
     }
 
-    std::wstring ServerSettings(std::wstring const& program, std::wstring const& project)
+    std::wstring ServerSettings(std::wstring const& program, std::wstring const& project, Value const& more)
     {
-        return Json::WriteCompact(Object({ { L"mcpServers", Object({ { ServerName, Object({ { L"type", L"stdio" }, { L"command", program },
-            { L"args", Array({ L"--project", project }) } }) } }) } }));
+        auto servers = Object({ { ServerName, Object({ { L"type", L"stdio" }, { L"command", program }, { L"args", Array({ L"--project", project }) } }) } });
+        for (auto const& [name, server] : more.Members()) servers.Set(name, server);
+        return Json::WriteCompact(Object({ { L"mcpServers", servers } }));
     }
 
     bool WriteRules(std::wstring const& folder)

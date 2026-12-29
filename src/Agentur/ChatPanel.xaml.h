@@ -47,8 +47,6 @@ namespace winrt::Agentur::implementation
         std::function<void()> Changes;
         /// The tokens of this conversation are wanted.
         std::function<void()> Tokens;
-        /// A working copy of the project is to be made for it.
-        std::function<void(std::wstring const& project)> InCopy;
         /// A project's limits are to be changed.
         std::function<void(long long)> Limits;
         /// To where agents are installed and signed in to.
@@ -78,8 +76,6 @@ namespace winrt::Agentur::implementation
 
         void OnClose(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Close) Close(); }
         void OnChanges(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Changes) Changes(); }
-        void OnSuggestionClosed(Microsoft::UI::Xaml::Controls::InfoBar const&, IInspectable const&);
-        void OnSuggestionTaken(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnAttach(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnDraggedOver(IInspectable const&, Microsoft::UI::Xaml::DragEventArgs const&);
         fire_and_forget OnDropped(IInspectable const&, Microsoft::UI::Xaml::DragEventArgs const&);
@@ -130,8 +126,6 @@ namespace winrt::Agentur::implementation
         void FillAgents(std::wstring const& folder);
         ::Agentur::Core::Chat::Setting Words() const;
         void UpdateButton();
-        /// The button for what has changed, and the bar that suggests a copy.
-        void ShowGit();
         void Arrange();
         /// What the page's end says while the agent works.
         void TellProgress();
@@ -140,6 +134,9 @@ namespace winrt::Agentur::implementation
         std::wstring Retry();
         /// Which of the names in the page are files.
         fire_and_forget FindNamesAsync(std::vector<std::wstring> names);
+        /// Over the chat, as the Git view opens one; in the editor when it
+        /// cannot be shown there.
+        void OpenFile(std::wstring const& place);
         void ShowContext();
         /// "" while nothing has been said in it: an empty chat's draft is the
         /// same wherever it is.
@@ -178,6 +175,10 @@ namespace winrt::Agentur::implementation
         /// The focus is in the message box, or on one of its buttons.
         bool m_focused{ false };
         void ShowEdge();
+        /// The page shows the agent's task list above the box; and whether it
+        /// stands on it, with nothing between them, as the page was told.
+        bool m_todo{ false }, m_joined{ false };
+        void ShowJoin();
         /// In the order they came, by id.
         std::map<std::wstring, ::Agentur::Core::Chat::Item> m_items;
         std::vector<std::wstring> m_order;
@@ -194,8 +195,6 @@ namespace winrt::Agentur::implementation
         std::wstring m_typedIn;
         std::string m_waitsShown;
         std::vector<int> m_heard;
-        /// Where the user would rather have no copy.
-        std::set<std::wstring> m_noCopy;
         bool m_missing{ false };
         bool m_begun{ false };
         bool m_several{ false }, m_pinned{ false }, m_active{ true };

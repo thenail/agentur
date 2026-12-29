@@ -163,15 +163,25 @@
                     <ResourceDictionary x:Key="Light">
                         <StaticResource x:Key="NavigationViewExpandedPaneBackground" ResourceKey="SideBackground" />
                         <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="SideOverBackground" />
+                        <StaticResource x:Key="NavigationViewContentGridBorderBrush" ResourceKey="DividerStrokeColorDefaultBrush" />
                     </ResourceDictionary>
                     <ResourceDictionary x:Key="Dark">
                         <StaticResource x:Key="NavigationViewExpandedPaneBackground" ResourceKey="SideBackground" />
                         <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="SideOverBackground" />
+                        <StaticResource x:Key="NavigationViewContentGridBorderBrush" ResourceKey="DividerStrokeColorDefaultBrush" />
                     </ResourceDictionary>
                 </ResourceDictionary.ThemeDictionaries>
                 <!-- No layer behind the content: Windows Settings has none -->
                 <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
-                <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                <!-- Only a straight line between the pane and the content, as beside Changes. Without a pane
+                     (minimal) there is none. -->
+                <Thickness x:Key="NavigationViewContentGridBorderThickness">1,0,0,0</Thickness>
+                <!-- The pane's separators stop short of its edges, as the line between the lists in Changes
+                     does (16 px, git.css); beside the icons alone, where there is less room, 8. -->
+                <Thickness x:Key="NavigationViewItemSeparatorMargin">16,3,16,4</Thickness>
+                <Thickness x:Key="NavigationViewCompactItemSeparatorMargin">8,3,8,4</Thickness>
+                <Thickness x:Key="NavigationViewMinimalContentGridBorderThickness">0</Thickness>
+                <CornerRadius x:Key="NavigationViewContentGridCornerRadius">0</CornerRadius>
                 <!-- The background tells which is chosen; the bar gets lost when rows change places. -->
                 <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="Transparent" />
                 </ResourceDictionary>
@@ -248,13 +258,15 @@
                             <FontIcon Glyph="&#xE710;" FontSize="12" />
                         </Button>
                     </Grid>
-                    <!-- Comes and goes with the one under the list, which Windows shows when the list is longer than
-                         its place. It keeps its room, or the list would grow and shrink with it. -->
-                    <NavigationViewItemSeparator x:Name="NavLine" Opacity="0" />
+                    <!-- Between what is always there and the list. Fainter than the lines in the list (HearLine has the same). -->
+                    <NavigationViewItemSeparator x:Name="NavLine" Opacity="0.5" />
                 </StackPanel>
             </NavigationView.PaneCustomContent>
 
             <NavigationView.FooterMenuItems>
+                <!-- Between the list and what is under it. Not while Windows has its own there, which it shows when
+                     the list is longer than its place (HearLine). -->
+                <NavigationViewItemSeparator x:Name="NavFootLine" Opacity="0.5" />
                 <!-- Only when a project has some -->
                 <NavigationViewItem x:Name="NavAdd" x:Uid="NavAdd" SelectsOnInvoked="False" />
                 <NavigationViewItem x:Name="NavSettings" x:Uid="NavSettings">
@@ -280,6 +292,9 @@
                     </Grid.ColumnDefinitions>
                     <!-- What has changed, made when it is first asked for -->
                     <Border x:Name="ChangesPlace" Grid.RowSpan="2" Grid.Column="1" Visibility="Collapsed" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    <!-- On its line: drags its width (Settings.ChangesWidth). Over the chats' edge as well. -->
+                    <local:Splitter x:Name="ChangesSplitter" x:Uid="ChangesSplitter" Grid.RowSpan="2" Grid.Column="1" Margin="-4,0,0,0" Canvas.ZIndex="1" Visibility="Collapsed"
+                                    Moving="OnChangesSizing" Moved="OnChangesSized" Reset="OnChangesReset" />
                     <!-- When there is not room for all of them -->
                     <SelectorBar x:Name="Tabs" Margin="8,0,8,0" Visibility="Collapsed" SelectionChanged="OnTabChanged" />
                     <!-- One to four chats, put here in code -->
@@ -379,6 +394,9 @@
                 </ScrollViewer>
             </Grid>
         </NavigationView>
+        <!-- On the line at the left side's edge: drags its width (Settings.NavPaneWidth). Only while it is open beside the content. -->
+        <local:Splitter x:Name="PaneSplitter" x:Uid="PaneSplitter" Grid.Row="1" Visibility="Collapsed"
+                        Moving="OnPaneSizing" Moved="OnPaneSized" Reset="OnPaneReset" />
         <!-- Where a dragged project will be -->
         <Rectangle x:Name="DropLine" Grid.Row="1" Height="3" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" VerticalAlignment="Top"
                    Fill="{ThemeResource AccentFillColorDefaultBrush}" IsHitTestVisible="False" Visibility="Collapsed" />

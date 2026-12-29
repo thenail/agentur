@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "Agents/Servers.h"
 #include "Agents/Session.h"
 #include "Json.h"
 #include "Usage/Plan.h"
@@ -26,6 +27,11 @@ namespace Agentur::Core::Agents::Claude::Control
     /// Set for the process: without it, version 2.1.337 leaves out the task
     /// list when it is not run in a terminal.
     inline constexpr wchar_t TaskListVariable[] = L"CLAUDE_CODE_ENABLE_TODO_TOOLS";
+    /// Also set: without it, version 2.1.337 not run in a terminal suggests
+    /// what to say next only while a switch on Anthropic's side is on, and
+    /// after eight turns in which it has seen nobody at its own keyboard
+    /// (there is none here) only now and then, and fewer after some go unused.
+    inline constexpr wchar_t SuggestionVariable[] = L"CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION";
 
     /// From what `claude auth status` writes. Nothing else in it is read: it
     /// has the user's address too.
@@ -83,6 +89,34 @@ namespace Agentur::Core::Agents::Claude::Control
     /// Adds what a line of the answer says, whose account it is first. True
     /// for the last.
     bool ReportAnswer(std::string_view line, Usage::Report& report);
+
+    /// The MCP servers it has in a project, and turning one on or off there
+    /// for good (DESIGN.md section 8, "MCP servers"). Started in the project's
+    /// folder, with the user's servers, which it starts to tell of them. The
+    /// change, if any, is made first. Tested with 2.1.337: it is kept in the
+    /// project's entry of ~/.claude.json, which a worktree shares, and which is
+    /// named by the folder as it is written, so that c:\ and C:\ have one each.
+    std::vector<std::wstring> ServerArguments();
+    std::vector<std::string> ServersQuestion(std::wstring_view server, bool on);
+    /// To ask again while some are starting.
+    std::string ServersAgain();
+    /// Adds what a line says.
+    void ServersAnswer(std::string_view line, Servers& into);
+
+    /// A piece of git work asked for in the Changes view, such as Commit or
+    /// Sync (DESIGN.md section 11): a process in the project's folder that
+    /// keeps no conversation, may run git and read, and is refused all else
+    /// without being asked. about: what it is told of where it runs. Tested
+    /// with 2.1.337.
+    std::vector<std::wstring> ChoreArguments(std::wstring_view about);
+    /// What it says that is shown: its words, a command it runs with what
+    /// that is for, or that it is over.
+    struct ChorePart
+    {
+        std::wstring Text, Step, Command;
+        bool Over{ false }, Failed{ false };
+    };
+    std::vector<ChorePart> ReadChore(std::string_view line);
 
     /// The same from a "rate_limit_event", which comes with the replies.
     std::vector<Usage::Limit> LimitsIn(Json::Value const& info);

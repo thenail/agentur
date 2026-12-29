@@ -187,34 +187,42 @@ function drawDiff(block) {
     from = to + 1
   }
 
-  const number = (value) => numbered && make('td', { class: 'n' }, value || '')
+  // A file as it is, or a new one, has no numbers from before.
+  const before = rows.some((r) => r.before)
+  const number = (value, side) => numbered && (side || before) && make('td', { class: 'n' }, value || '')
   const code = (line) => make('td', { class: 'c' }, line)
   const sign = (kind) => make('td', { class: 'k' }, kind === '-' ? '\u2212' : kind)
   const gap = (columns) => make('tr', { class: 'gap' }, make('td', { colSpan: columns }, '\u22EF'))
-  const drawn = rows.map((row) => row.kind === '~' ? gap(numbered ? 4 : 2)
-    : make('tr', { class: row.kind === '+' ? 'in' : row.kind === '-' ? 'out' : '' }, number(row.before), number(row.after), sign(row.kind), code(row.line)))
+  const drawn = rows.map((row) => row.kind === '~' ? gap(2 + numbered + (numbered && before))
+    : make('tr', { class: row.kind === '+' ? 'in' : row.kind === '-' ? 'out' : '', 'data-line': row.after || undefined }, number(row.before), number(row.after, true), sign(row.kind), code(row.line)))
   return make('table', { class: 'diff' }, make('tbody', {}, ...drawn))
 }
 
 /** The whole change over the page, as in an editor. */
 const showChange = (block) => openViewer(block.file ?? '').show([block])
 
-/** Over the page, for one file; what is in it may come later. */
-function openViewer(path, { closed } = {}) {
+/** Over the page, for one file; what is in it may come later. editor: the
+    file's name as the chat has it, for a button that opens it there. */
+function openViewer(path, { closed, editor } = {}) {
   const name = path.split(/[\\/]/).at(-1)
   const viewer = make('dialog', { class: 'viewer', 'aria-label': name })
   const place = make('div', { class: 'code', tabIndex: 0 })
   const lines = make('span', { class: 'lines' })
-  const show = (fresh) => {
+  /** line: the one the chat's name pointed at, which is marked. */
+  const show = (fresh, line) => {
     const rows = fresh.flatMap((block) => block.t === 'diff' ? block.rows : [])
     const added = rows.filter((r) => r[0] === '+').length, removed = rows.filter((r) => r[0] === '-').length
     lines.replaceChildren(...[added > 0 && make('span', { class: 'added' }, '+' + added), removed > 0 && make('span', { class: 'removed' }, '\u2212' + removed)].filter(Boolean))
     place.replaceChildren(...fresh.map((block) => block.t === 'diff' ? drawDiff(block) : drawBlock(block, true)))
-    place.querySelector('.in, .out')?.scrollIntoView({ block: 'center' })
+    const at = line && place.querySelector(`tr[data-line="${line}"]`)
+    at?.classList.add('at')
+    ;(at || place.querySelector('.in, .out'))?.scrollIntoView({ block: 'center' })
   }
+  const button = (glyph, label, onclick) => make('button', { class: 'shut', title: label, 'aria-label': label, onclick }, sign(glyph))
   viewer.append(make('header', {}, icon('edit'), make('h2', { title: path }, name),
     lines, make('span', { class: 'room' }),
-    make('button', { class: 'shut', title: say('Close'), 'aria-label': say('Close'), onclick: () => viewer.close() }, sign('\uE8BB'))), place)
+    editor && button('\uE8A7', say('GitOpenFile'), () => post('edit', { path: editor })),
+    button('\uE8BB', say('Close'), () => viewer.close())), place)
   // Escape is for the viewer here, and not for the agent.
   viewer.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); viewer.close() } })
   viewer.addEventListener('close', () => { viewer.remove(); closed?.() })
@@ -295,6 +303,13 @@ document.addEventListener('click', (e) => {
   e.preventDefault()
   if (link.dataset.file) post('file', { path: link.dataset.file })
   else if (link.href) post('link', { url: link.href })
+})
+/** A file that was clicked, on every page: over it, and not in another
+    program. The one open before goes, as it would for a second click. */
+app.addEventListener('message', ({ data }) => {
+  if (data.type !== 'opened') return
+  document.querySelector('dialog.viewer[open]')?.close()
+  openViewer(data.path, { editor: data.editor }).show(data.blocks, data.line)
 })
 document.addEventListener('auxclick', (e) => { if (e.target.closest?.('a')) e.preventDefault() })
 /** The window's own keys, wherever the focus is. */

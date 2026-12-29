@@ -158,6 +158,7 @@ a:hover { text-decoration: underline; }
 .diff mark { color: inherit; border-radius: 2px; background: var(--in-part); }
 .diff tr.out mark { background: var(--out-part); }
 .diff tr.gap td { color: var(--third); padding: 4px 12px; background: var(--subtle); user-select: none; }
+.diff tr.at { background: color-mix(in srgb, var(--accent) 14%, transparent); } .diff tr.at > :first-child { box-shadow: inset 3px 0 var(--accent); }
 
 /* A change over the whole page */
 .viewer { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: var(--text); background: var(--ground); overflow: hidden; }
@@ -168,6 +169,7 @@ a:hover { text-decoration: underline; }
 .viewer .lines { flex: none; display: flex; gap: 8px; }
 .viewer .room { flex: 1; }
 .viewer .label { padding: 8px 16px; }
+.viewer .code > img { display: block; max-width: calc(100% - 32px); margin: 12px 16px; }
 .viewer .diff + .diff { margin-top: 16px; border-top: 1px solid var(--edge); }
 .viewer .shut { flex: none; width: 32px; height: 32px; border: 0; border-radius: 4px; color: var(--second); background: none; }
 .viewer .shut:hover { background: var(--subtle); }
@@ -227,11 +229,24 @@ select option { background: var(--menu); color: var(--text); }
 .preview { background: var(--code); border: 1px solid var(--edge); border-radius: 6px; padding: 10px 12px; min-height: 80px; }
 
 /* The task list, above the message box */
+/* The task list as it is now, standing on the message box: as wide as it (24 on each side, as ChatPanel has it),
+   and when they touch the box's top edge is the line under it (joined) */
+#todo { position: sticky; z-index: 1; bottom: 0; width: calc(100% - 48px / var(--zoom, 1)); max-width: 812px; margin: 0 auto; overflow: hidden; background: linear-gradient(var(--card), var(--card)), var(--ground); border: 1px solid var(--edge); border-radius: 8px; }
+#todo.joined { border-bottom: 0; border-radius: 8px 8px 0 0; }
+.calm #todo { max-width: 680px; }
+#todo > button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; color: var(--text); font: inherit; text-align: left; padding: 7px 12px; }
+#todo > button:hover { background: var(--subtle); }
+#todo .words { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#todo .about { color: var(--second); }
+#todo .turn { margin-left: auto; color: var(--second); transition: transform .12s; }
+#todo > button[aria-expanded=true] .turn { transform: rotate(90deg); }
+#todo .tasks { padding: 2px 12px 8px 36px; max-height: 40vh; overflow: auto; }
+@media (prefers-reduced-motion: reduce) { #todo .turn { transition: none; } }
 #asked { position: fixed; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); width: calc(100% - 48px); max-width: 812px; box-sizing: border-box; font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 7px 14px; color: var(--text); background: linear-gradient(var(--subtle), var(--subtle)), var(--ground); border: 1px solid var(--edge); border-top: 0; border-radius: 0 0 8px 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
 #asked[hidden] { display: none; }
 [data-covered]::before, [data-covered] > .line::before, [data-covered] > .closed::before { visibility: hidden; }
 .calm #asked { max-width: 680px; }
-#newest { position: fixed; z-index: 1; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; white-space: nowrap; font: inherit; color: var(--text); background: linear-gradient(var(--subtle), var(--subtle)), var(--ground); border: 1px solid var(--edge); border-radius: 17px; padding: 5px 14px 5px 11px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+#newest { position: fixed; z-index: 2; bottom: calc(var(--pin, 0px) + 14px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; white-space: nowrap; font: inherit; color: var(--text); background: linear-gradient(var(--subtle), var(--subtle)), var(--ground); border: 1px solid var(--edge); border-radius: 17px; padding: 5px 14px 5px 11px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
 #newest:hover { background: linear-gradient(var(--edge), var(--edge)), var(--ground); }
 #newest.fresh { color: var(--on-accent); background: var(--button); border-color: transparent; }
 #newest.fresh .sign { color: inherit; }

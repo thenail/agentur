@@ -218,3 +218,20 @@ TEST(Arrangement_TabsWithoutRoom)
         for (int i = 0; i < chats; ++i) CHECK_EQ(made.Places[static_cast<size_t>(i)].Shown, i == 1);
     }
 }
+
+TEST(Message_WaitingOnesGoAsOne)
+{
+    Message first(L"Make the lines draggable");
+    first.Id = L"w1";
+    first.Files.push_back({ L"a.png", L"C:\a.png" });
+    Message empty;
+    empty.Files.push_back({ L"b.txt", L"C:\b.txt" });
+    Message third(L"And remove the label");
+    auto all = Together({ first, empty, third });
+    CHECK_EQ(all.Id, std::wstring(L"w1"));
+    CHECK_EQ(all.Text, std::wstring(L"Make the lines draggable\n\nAnd remove the label"));
+    CHECK_EQ(all.Files.size(), size_t{ 2 });
+    CHECK_EQ(all.Files[1].Name, std::wstring(L"b.txt"));
+    CHECK(Together({}).Empty());
+    CHECK(Together({ third }) == third);
+}

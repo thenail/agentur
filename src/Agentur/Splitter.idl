@@ -1,0 +1,18 @@
+namespace Agentur
+{
+    /// A line between two parts of the window that can be dragged, or moved
+    /// with the arrow keys, to give one more room than the other.
+    [default_interface]
+    runtimeclass Splitter : Microsoft.UI.Xaml.Controls.UserControl
+    {
+        Splitter();
+        /// A line across, dragged up and down; otherwise one from top to bottom.
+        Boolean Across;
+        /// How far it has been moved since the move began, in DIPs: right or down is more.
+        event Windows.Foundation.TypedEventHandler<Splitter, Double> Moving;
+        /// The move is over.
+        event Windows.Foundation.TypedEventHandler<Splitter, IInspectable> Moved;
+        /// Double-clicked: back to how it was at first.
+        event Windows.Foundation.TypedEventHandler<Splitter, IInspectable> Reset;
+    }
+}

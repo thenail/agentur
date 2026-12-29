@@ -110,6 +110,32 @@ TEST(Main_FiveAndThenMore)
     CHECK_EQ(given.Order(), std::wstring(L"#1 0 1 2 3 4 5 6 7 8 "));
 }
 
+TEST(Main_TheNewOneOnShowHasARow)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"b", 1, 2), Conversation(L"n", 2, 0, L"working") };
+    given.Conversations[2].Set(L"title", L"");
+    given.Conversations[2].Set(L"agent", L"copilot");
+    // Not while another is on show.
+    CHECK_EQ(given.Order(), std::wstring(L"#1 a b "));
+    given.Model.Select(L"n");
+    CHECK_EQ(given.Order(), std::wstring(L"#1 a b #2 n "));
+    auto rows = given.Rows();
+    CHECK(rows[4].Blank);
+    CHECK_EQ(rows[4].Title, std::wstring(L"New conversation"));
+    CHECK(rows[4].When.empty() && rows[4].Labels.empty());
+    CHECK(!rows[1].Blank);
+    // First in its project, and there in a closed one too.
+    given.Conversations[2].Set(L"project", 1);
+    CHECK_EQ(given.Order(), std::wstring(L"#1 n a b "));
+    given.Projects[0].Closed = true;
+    CHECK_EQ(given.Order(), std::wstring(L"#1 n "));
+    CHECK(given.Rows()[0].Shows == Sign::None);
+    // Never among what is unread.
+    given.Conversations[2].Set(L"unread", true);
+    CHECK_EQ(given.Order(given.Whole()), std::wstring(L"#1 n "));
+}
+
 TEST(Main_OldProjectsAreFoldedAway)
 {
     Given given;
@@ -316,19 +342,20 @@ TEST(Main_WordsAndBold)
     given.Conversations[0].Set(L"doing", L"Reading Strings.cpp");
     given.Conversations[1].Set(L"unread", true);
     given.Conversations[2].Set(L"failed", true);
-    // Which agent, only where there are several.
+    // Which agent, only where there are several, and not on the row, where the title needs the room.
     auto alone = given.Rows();
     CHECK(alone[1].Labels.empty() && alone[2].Labels.empty());
+    CHECK_EQ(alone[1].Tip, std::wstring(L"About a\nReading Strings.cpp"));
     given.Conversations[1].Set(L"agent", L"copilot");
     auto rows = given.Rows();
     CHECK_EQ(rows[1].Second, std::wstring(L"Reading Strings.cpp"));
-    CHECK_EQ(rows[1].Tip, std::wstring(L"About a\nReading Strings.cpp"));
+    CHECK_EQ(rows[1].Tip, std::wstring(L"About a\nReading Strings.cpp \x00B7 Claude"));
     CHECK_EQ(rows[1].When, std::wstring(L"now"));
     CHECK_EQ(rows[2].When, std::wstring(L"1d"));
     CHECK(rows[2].Bold && !rows[1].Bold);
-    CHECK_EQ(rows[2].Labels.at(0), std::wstring(L"Copilot"));
+    CHECK(rows[1].Labels.empty() && rows[2].Labels.empty());
     CHECK_EQ(rows[2].Spoken, std::wstring(L"About b, new answer, Yesterday, Copilot"));
-    CHECK_EQ(rows[1].Labels.at(0), std::wstring(L"Claude"));
+    CHECK_EQ(rows[1].Spoken, std::wstring(L"About a, Reading Strings.cpp, Claude"));
     CHECK(rows[3].State == Showing::Failed);
 }
 

@@ -273,6 +273,10 @@
             </Style>
 
             <!-- The message box: at rest, written in, and when the agent does not ask first -->
+            <!-- On a splitter's line while it is dragged or has the keyboard (Splitter.cpp) -->
+            <Style x:Key="SplitterBar" TargetType="Rectangle">
+                <Setter Property="Fill" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            </Style>
             <Style x:Key="BoxEdge" TargetType="Border">
                 <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
             </Style>

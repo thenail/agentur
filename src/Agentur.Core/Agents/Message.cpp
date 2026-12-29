@@ -102,6 +102,19 @@ namespace Agentur::Core::Agents
         return message;
     }
 
+    Message Together(std::vector<Message> messages)
+    {
+        if (messages.empty()) return {};
+        auto all = std::move(messages.front());
+        for (size_t i = 1; i < messages.size(); ++i)
+        {
+            auto& next = messages[i];
+            if (!next.Text.empty()) all.Text += (all.Text.empty() ? L"" : L"\n\n") + next.Text;
+            for (auto& file : next.Files) all.Files.push_back(std::move(file));
+        }
+        return all;
+    }
+
     std::wstring WithFiles(Message const& message)
     {
         std::wstring files;

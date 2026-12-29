@@ -73,6 +73,11 @@ namespace Agentur
         /// The same since a commit.
         void DiffSince(std::wstring const& folder, std::wstring const& base, Core::Git::File const& file, Blocks then, bool whole = false);
         void DiffIn(std::wstring const& folder, std::wstring const& commit, Core::Git::File const& file, Blocks then, bool whole = false);
+        /// A file on disk as it is now, all of it, for the viewer over a page:
+        /// what is not committed of it marked, when it is in the folder's
+        /// repository. A picture as one; of a long text its beginning; for
+        /// what is neither, a note that says so.
+        void Whole(std::wstring const& folder, std::wstring const& path, Blocks then);
         using Files = std::function<void(std::vector<Core::Git::File> const&)>;
         /// What a working copy has that the commit it began from had not.
         void Since(std::wstring const& folder, std::wstring const& base, Files then);

@@ -94,6 +94,16 @@ TEST(Settings_KeepsTheModelsToStartWith)
     CHECK(AppSettings::FromJson(*Json::Parse(L"{\"models\":{\"claude\":{\"effort\":\"high\"}}}")).Models.empty());
 }
 
+TEST(Settings_KeepsTheModesToStartWith)
+{
+    AppSettings settings;
+    settings.Modes[L"claude"] = { L"acceptEdits", L"default" };
+    settings.Modes[L"copilot"] = { L"", L"plan" };
+    CHECK(AppSettings::FromJson(settings.ToJson()) == settings);
+    // Neither chosen is no choice.
+    CHECK(AppSettings::FromJson(*Json::Parse(L"{\"permissionModes\":{\"claude\":{\"new\":\"\"}}}")).Modes.empty());
+}
+
 TEST(Settings_KeepsWhereProgramsAre)
 {
     AppSettings settings;

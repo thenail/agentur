@@ -31,11 +31,15 @@ namespace Agentur
         /// Text comes in small pieces; the window gets it this often.
         constexpr auto Gather = 50ms;
 
-        /// As the conversation was left. Asking about nothing ends with
+        /// What a conversation asks about as it starts: as the user has chosen
+        /// in Settings for a new one or one taken up again, or else as it was
+        /// left. Asking about nothing, when not chosen there, ends with
         /// Agentur: it is chosen each time.
-        std::wstring ModeOf(Core::Store::ConversationRecord const& is)
+        std::wstring ModeOf(Core::Store::ConversationRecord const& is, bool fresh, Core::AppSettings const& settings)
         {
-            return is.Mode == L"bypassPermissions" ? std::wstring{} : is.Mode;
+            if (auto chosen = settings.Modes.find(is.Agent); chosen != settings.Modes.end())
+                if (auto const& mode = fresh ? chosen->second.New : chosen->second.Continued; !mode.empty()) return mode;
+            return fresh || is.Mode == L"bypassPermissions" ? std::wstring{} : is.Mode;
         }
 
         constexpr auto Rounds = 1s;
@@ -170,6 +174,7 @@ namespace Agentur
             }
             m_rooms = m_store->Rooms();
             m_chosenModels = m_settings.Models;
+            m_chosenModes = m_settings.Modes;
             for (auto const& agent : Agents::All())
             {
                 auto modes = Value::MakeArray();
@@ -426,7 +431,7 @@ namespace Agentur
         session.SetRooms(m_rooms);
         if (!is.Model.empty()) session.SetModel(is.Model);
         if (!is.Effort.empty()) session.SetEffort(is.Effort);
-        if (auto mode = ModeOf(is); !mode.empty()) session.SetMode(mode);
+        if (auto mode = ModeOf(is, conversation.Empty(), m_settings); !mode.empty()) session.SetMode(mode);
         if (auto context = Core::Json::Parse(is.Context)) session.SetContext(Core::Chat::Context::FromJson(*context));
         conversation.WasWorking = false;
     }
@@ -472,9 +477,13 @@ namespace Agentur
         // Each project has its own list, and here there is none.
         else if (auto with = conversation.Who().WithTodo; with && GetFileAttributesW(todo.c_str()) != INVALID_FILE_ATTRIBUTES)
         {
-            for (auto& each : with(Core::Todo::ServerSettings(todo, project))) launch.Arguments.push_back(std::move(each));
+            // And who works beside it in the folder (Conversations.Others.cpp).
+            auto others = Core::Json::Value::MakeObject();
+            others.Set(Core::Others::ServerName, Core::Others::ServerEntry(todo, Core::AppSettings::DefaultDirectory(), conversation.Is.Id, conversation.Is.Folder));
+            Introduce(conversation);
+            for (auto& each : with(Core::Todo::ServerSettings(todo, project, others))) launch.Arguments.push_back(std::move(each));
             rules = Core::AppSettings::DefaultDirectory() + L"\\agent-rules";
-            if (conversation.Who().RulesVariable.empty() || !Core::Todo::WriteRules(rules)) rules.clear();
+            if (conversation.Who().RulesVariable.empty() || !Core::Todo::WriteRules(rules) || !Core::Others::WriteRules(rules)) rules.clear();
         }
         if (!rules.empty())
         {
@@ -715,6 +724,14 @@ namespace Agentur
             this->LookAtReport(TextOf(message, L"agent"));
             return true;
         }
+        if (type == Link::Type::LookAtServers || type == Link::Type::SwitchServer)
+        {
+            auto project = message.Find(L"project");
+            auto number = project ? static_cast<long long>(project->AsNumber().value_or(0)) : 0;
+            if (type == Link::Type::LookAtServers) this->LookAtServers(number);
+            else this->SwitchServer(number, TextOf(message, L"agent"), TextOf(message, L"server"), Core::Json::IsSet(message, L"on"));
+            return true;
+        }
         if (type == SetUpAgent)
         {
             SetUp(TextOf(message, L"agent"), TextOf(message, L"what"));
@@ -730,6 +747,15 @@ namespace Agentur
             return true;
         }
 
+        if (type == Link::Type::DoChore)
+        {
+            std::vector<std::wstring> leave;
+            if (auto list = message.Find(L"leave"))
+                for (auto const& each : list->Items())
+                    if (auto path = each.AsString(); path && !path->empty() && leave.size() < 1000) leave.push_back(*path);
+            DoChore(TextOf(message, L"folder"), TextOf(message, L"what"), TextOf(message, L"language"), leave);
+            return true;
+        }
         if (type == Link::Type::Tokens)
         {
             Safely([&] { TellTokens(message); });
@@ -898,7 +924,23 @@ namespace Agentur
             else if (type == StopTask) session.StopTask(TextOf(message, L"item"));
             else if (type == SetModel) session.SetModel(TextOf(message, L"model"));
             else if (type == SetEffort) session.SetEffort(TextOf(message, L"effort"));
-            else if (type == SetMode) session.SetMode(TextOf(message, L"mode"));
+            else if (type == SetMode)
+            {
+                auto mode = TextOf(message, L"mode");
+                session.SetMode(mode);
+                // What is waiting for permission is allowed, as all that comes after it will be.
+                if (mode == L"bypassPermissions")
+                {
+                    std::vector<Item> open;
+                    for (auto const& each : session.Items())
+                        if (Core::Chat::IsOpenPermission(each)) open.push_back(each);
+                    auto allow = Value::MakeObject();
+                    allow.Set(L"choice", L"allow");
+                    for (auto const& each : open)
+                        if (session.Answer(each.Id, allow))
+                            Safely([&] { m_store->Log(is.Id, Core::Time::Now(), each.Name, Core::Json::WriteCompact(each.Input), L"allow"); });
+                }
+            }
         }
         Tell(conversation);
         Later();
@@ -955,8 +997,8 @@ namespace Agentur
 
     void Conversations::Deliver(Conversation& conversation)
     {
-        auto message = std::move(conversation.Waits.front());
-        conversation.Waits.erase(conversation.Waits.begin());
+        // All that waited, as one turn: the agent reads it as the user wrote it, in order.
+        auto message = Agents::Together(std::exchange(conversation.Waits, {}));
         conversation.Since = Core::Time::Now();
         Begin(conversation);
         conversation.OnlyLooking = false;
@@ -1051,7 +1093,7 @@ namespace Agentur
         }
         if (session && session->Remote().Refused) status.Set(L"phoneRefused", true);
         status.Set(L"canFollow", conversation.Who().HasFiles);
-        status.Set(L"mode", session ? session->Mode() : ModeOf(is));
+        status.Set(L"mode", session ? session->Mode() : ModeOf(is, conversation.Empty(), m_settings));
         status.Set(L"model", session ? session->Model() : is.Model);
         status.Set(L"effort", session && !session->EffortInUse().empty() ? session->EffortInUse() : is.Effort);
 
@@ -1239,8 +1281,15 @@ namespace Agentur
                                   std::initializer_list<std::pair<wchar_t const*, std::wstring>> more)
     {
         auto list = Value::MakeArray();
+        // The task list as it is now stands on the message box, wherever one
+        // looks: from a page only when it is the end.
+        bool reset = how && wcscmp(how, L"reset") == 0;
+        std::optional<Item> todo;
         for (auto const& item : items)
-            if (item.Id != Core::Chat::TodoNow && (!how || !item.Removed)) list.Append(item.ToJson());
+            if (item.Id == Core::Chat::TodoNow) { if (!how || (reset && conversation.AtEnd)) todo = item; }
+            else if (!how || !item.Removed) list.Append(item.ToJson());
+        if (reset && !todo) Safely([&] { todo = m_store->Item(conversation.Is.Id, Core::Chat::TodoNow); });
+        if (todo && (!how || !todo->Removed)) list.Append(todo->ToJson());
         auto message = Link::Make(Link::Type::Items);
         message.Set(L"id", conversation.Is.Id);
         message.Set(L"items", list);
@@ -1854,6 +1903,19 @@ namespace Agentur
             }
             Tell(*each);
         }
+        auto modesBefore = std::exchange(m_chosenModes, m_settings.Modes);
+        for (auto& each : m_all)
+        {
+            auto& is = each->Is;
+            if (!each->Empty()) continue;
+            auto newOf = [&](auto const& modes) { auto found = modes.find(is.Agent); return found == modes.end() ? std::wstring{} : found->second.New; };
+            auto mode = newOf(m_settings.Modes);
+            if (mode == newOf(modesBefore)) continue;
+            // Taken away: the agent's own default.
+            if (mode.empty()) mode = L"default";
+            if (auto session = each->With.get(); session && session->Mode() != mode) session->SetMode(mode);
+            Tell(*each);
+        }
         // There may be more places now.
         Later();
     }
@@ -2066,6 +2128,7 @@ namespace Agentur
             if (conversation.Shown) TellCommands(conversation);
         }
         Go();
+        TellOthers();
         for (auto& each : m_all)
             if (each->With || !each->Waits.empty()) Tell(*each);
     }
@@ -2119,6 +2182,8 @@ namespace Agentur
             Trace::Log(conversation->Is.Agent + L": idle, ended for " + conversation->Is.Id);
             EndProcess(*conversation);
         }
+        // Only an agent's process has the tools to send with.
+        if (std::any_of(m_all.begin(), m_all.end(), [](auto const& each) { return each->Process != nullptr; })) Safely([&] { PassOn(); });
         if (!anything) m_rounds.Stop();
     }
 }

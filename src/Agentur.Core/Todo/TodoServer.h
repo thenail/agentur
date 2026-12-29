@@ -14,8 +14,9 @@ namespace Agentur::Core::Todo
     /// What the agents call it: "mcp__agentur-todo__add".
     inline constexpr wchar_t ServerName[] = L"agentur-todo";
 
-    /// As both agents take it: { mcpServers: { agentur-todo: { ... } } }.
-    std::wstring ServerSettings(std::wstring const& program, std::wstring const& project);
+    /// As both agents take it: { mcpServers: { agentur-todo: { ... } } }, with
+    /// more servers beside it: { name: { ... } }.
+    std::wstring ServerSettings(std::wstring const& program, std::wstring const& project, Json::Value const& more = {});
 
     /// The project's own documents about how it reaches those who use it, by
     /// their names: "docs\\RELEASE_GUIDE.md". A few, from the top folders.

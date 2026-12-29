@@ -441,6 +441,18 @@
   <data name="EffortOwn" xml:space="preserve">
     <value>Domyślny dla modelu</value>
   </data>
+  <data name="ModesForNew" xml:space="preserve">
+    <value>Tryb uprawnień dla nowych rozmów</value>
+  </data>
+  <data name="ModesContinued" xml:space="preserve">
+    <value>Tryb uprawnień przy wznawianiu</value>
+  </data>
+  <data name="ModeAsLeft" xml:space="preserve">
+    <value>Jak ostatnio</value>
+  </data>
+  <data name="ModeAgentDefault" xml:space="preserve">
+    <value>Domyślny dla agenta</value>
+  </data>
   <data name="EffortTitle" xml:space="preserve">
     <value>Wysiłek</value>
   </data>
@@ -999,6 +1011,57 @@
   <data name="LimitsChange" xml:space="preserve">
     <value>Zmień</value>
   </data>
+  <data name="ServersTitle" xml:space="preserve">
+    <value>Serwery MCP: {0}</value>
+  </data>
+  <data name="ServersNote" xml:space="preserve">
+    <value>Serwer wyłączony tutaj jest wyłączony dla {0} tylko w tym projekcie, także w terminalu i w VS Code. Jego narzędzia nie są wtedy wysyłane z każdą wiadomością. Otwarte rozmowy otrzymają zmianę wraz z następną wiadomością.</value>
+  </data>
+  <data name="ServersAsking" xml:space="preserve">
+    <value>Pytanie {0} o serwery MCP…</value>
+  </data>
+  <data name="ServersNone" xml:space="preserve">
+    <value>{0} nie ma serwerów MCP w tym projekcie.</value>
+  </data>
+  <data name="ServersRefused" xml:space="preserve">
+    <value>{0} nie wprowadził zmiany.</value>
+  </data>
+  <data name="ServersSwitching" xml:space="preserve">
+    <value>Wprowadzanie zmiany w {0}…</value>
+  </data>
+  <data name="ServersFromUser" xml:space="preserve">
+    <value>Twój, we wszystkich projektach</value>
+  </data>
+  <data name="ServersFromProject" xml:space="preserve">
+    <value>Z pliku .mcp.json projektu</value>
+  </data>
+  <data name="ServersFromLocal" xml:space="preserve">
+    <value>Tylko w tym projekcie, na tym komputerze</value>
+  </data>
+  <data name="ServersFromPlugin" xml:space="preserve">
+    <value>Z wtyczki</value>
+  </data>
+  <data name="ServersFromClaudeAi" xml:space="preserve">
+    <value>Łącznik z claude.ai</value>
+  </data>
+  <data name="ServersFromManaged" xml:space="preserve">
+    <value>Ustawiony przez Twoją organizację</value>
+  </data>
+  <data name="ServersTools" xml:space="preserve">
+    <value>Narzędzia: {0}</value>
+  </data>
+  <data name="ServersTool" xml:space="preserve">
+    <value>1 narzędzie</value>
+  </data>
+  <data name="ServersStarting" xml:space="preserve">
+    <value>uruchamianie</value>
+  </data>
+  <data name="ServersFailed" xml:space="preserve">
+    <value>nie udało się uruchomić</value>
+  </data>
+  <data name="ServersSignIn" xml:space="preserve">
+    <value>wymaga zalogowania</value>
+  </data>
   <data name="PanelTitle" xml:space="preserve">
     <value>Agenci</value>
   </data>
@@ -1176,11 +1239,32 @@
   <data name="GitTab_now" xml:space="preserve">
     <value>Bez commita</value>
   </data>
-  <data name="GitTab_conversation" xml:space="preserve">
-    <value>Ta rozmowa</value>
-  </data>
   <data name="GitTab_commits" xml:space="preserve">
     <value>Commity</value>
+  </data>
+  <data name="ChoreCommit" xml:space="preserve">
+    <value>Commituj</value>
+  </data>
+  <data name="ChoreSync" xml:space="preserve">
+    <value>Synchronizuj</value>
+  </data>
+  <data name="ChoreCommitTip" xml:space="preserve">
+    <value>Agent commituje zmiany z opisem w stylu ostatnich commitów</value>
+  </data>
+  <data name="ChoreSyncTip" xml:space="preserve">
+    <value>Agent pobiera nowe commity i wypycha commity tej gałęzi</value>
+  </data>
+  <data name="ChoreCommitting" xml:space="preserve">
+    <value>Commitowanie</value>
+  </data>
+  <data name="ChoreSyncing" xml:space="preserve">
+    <value>Synchronizowanie</value>
+  </data>
+  <data name="ChoreNoAgent" xml:space="preserve">
+    <value>Commituj i Synchronizuj wymagają Claude Agent, który nie jest zainstalowany.</value>
+  </data>
+  <data name="ChoreStopped" xml:space="preserve">
+    <value>Agent zatrzymał się przed zakończeniem.</value>
   </data>
   <data name="GitNew" xml:space="preserve">
     <value>Nowy</value>
@@ -1203,6 +1287,9 @@
   <data name="GitStaged" xml:space="preserve">
     <value>Wejdzie do następnego commita</value>
   </data>
+  <data name="GitInCommit" xml:space="preserve">
+    <value>Uwzględnij w commicie</value>
+  </data>
   <data name="GitOpenFile" xml:space="preserve">
     <value>Otwórz w edytorze</value>
   </data>
@@ -1214,6 +1301,9 @@
   </data>
   <data name="GitCut" xml:space="preserve">
     <value>To nie wszystko. Otwórz plik, aby zobaczyć całość.</value>
+  </data>
+  <data name="FileNotShown" xml:space="preserve">
+    <value>Tego pliku nie można wyświetlić w Agentur. Otwórz go w edytorze, aby go zobaczyć.</value>
   </data>
   <data name="GitSizeWas" xml:space="preserve">
     <value>Wcześniej: {0}</value>
@@ -1271,12 +1361,6 @@
   </data>
   <data name="NewInCopy" xml:space="preserve">
     <value>Nowa rozmowa w worktree…</value>
-  </data>
-  <data name="WorktreeSuggest" xml:space="preserve">
-    <value>W tym folderze pracuje inny agent. We własnym worktree ten nie będzie mu przeszkadzać.</value>
-  </data>
-  <data name="WorktreeSuggestYes" xml:space="preserve">
-    <value>Użyj worktree…</value>
   </data>
   <data name="WorktreeTitle" xml:space="preserve">
     <value>Nowy worktree</value>
@@ -1799,5 +1883,17 @@
   </data>
   <data name="MarkRead" xml:space="preserve">
     <value>Oznacz jako przeczytane</value>
+  </data>
+  <data name="PaneSplitter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Szerokość lewej strony</value>
+  </data>
+  <data name="ChangesSplitter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Szerokość widoku Zmiany</value>
+  </data>
+  <data name="SplitterColumns" xml:space="preserve">
+    <value>Szerokość czatów</value>
+  </data>
+  <data name="SplitterRows" xml:space="preserve">
+    <value>Wysokość czatów</value>
   </data>
 </root>

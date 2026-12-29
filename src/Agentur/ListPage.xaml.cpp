@@ -4,6 +4,7 @@
 #include "ListPage.g.cpp"
 #endif
 #include <winrt/Microsoft.Web.WebView2.Core.h>
+#include "FileView.h"
 #include "Native/Editor.h"
 #include "Native/TextScale.h"
 #include "Strings.h"
@@ -102,6 +103,7 @@ namespace winrt::Agentur::implementation
             m_pageReady = true;
             auto texts = Value::MakeObject();
             texts.Set(L"PageShowAll", Strings::Get(L"PageShowAll"));
+            for (auto key : ::Agentur::FileView::Texts) texts.Set(key, Strings::Get(key));
             auto hello = Value::MakeObject();
             hello.Set(L"type", L"texts");
             hello.Set(L"texts", texts);
@@ -116,5 +118,6 @@ namespace winrt::Agentur::implementation
         // In a description that somebody wrote: only to the web.
         else if (type == L"link") ::Agentur::Native::Editor::OpenLink(TextOf(*message, L"url"));
         else if (type == L"key" && Key) Key(key);
+        else if (type == L"edit") ::Agentur::FileView::Edit(TextOf(*message, L"path"));
     }
 }

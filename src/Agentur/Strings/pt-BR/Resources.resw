@@ -441,6 +441,18 @@
   <data name="EffortOwn" xml:space="preserve">
     <value>Padrão do modelo</value>
   </data>
+  <data name="ModesForNew" xml:space="preserve">
+    <value>Modo de permissões para novas conversas</value>
+  </data>
+  <data name="ModesContinued" xml:space="preserve">
+    <value>Modo de permissões ao continuar</value>
+  </data>
+  <data name="ModeAsLeft" xml:space="preserve">
+    <value>Como foi deixada</value>
+  </data>
+  <data name="ModeAgentDefault" xml:space="preserve">
+    <value>Padrão do agente</value>
+  </data>
   <data name="EffortTitle" xml:space="preserve">
     <value>Esforço</value>
   </data>
@@ -999,6 +1011,57 @@
   <data name="LimitsChange" xml:space="preserve">
     <value>Alterar</value>
   </data>
+  <data name="ServersTitle" xml:space="preserve">
+    <value>Servidores MCP do {0}</value>
+  </data>
+  <data name="ServersNote" xml:space="preserve">
+    <value>Um servidor desativado aqui fica desativado para o {0} só neste projeto, também em um terminal e no VS Code. As ferramentas dele deixam de ser enviadas com cada mensagem. Conversas abertas recebem a mudança na próxima mensagem.</value>
+  </data>
+  <data name="ServersAsking" xml:space="preserve">
+    <value>Perguntando ao {0} quais servidores MCP existem…</value>
+  </data>
+  <data name="ServersNone" xml:space="preserve">
+    <value>O {0} não tem servidores MCP neste projeto.</value>
+  </data>
+  <data name="ServersRefused" xml:space="preserve">
+    <value>O {0} não fez a alteração.</value>
+  </data>
+  <data name="ServersSwitching" xml:space="preserve">
+    <value>Fazendo a alteração no {0}…</value>
+  </data>
+  <data name="ServersFromUser" xml:space="preserve">
+    <value>Seu, em todos os projetos</value>
+  </data>
+  <data name="ServersFromProject" xml:space="preserve">
+    <value>Do .mcp.json do projeto</value>
+  </data>
+  <data name="ServersFromLocal" xml:space="preserve">
+    <value>Só neste projeto, neste PC</value>
+  </data>
+  <data name="ServersFromPlugin" xml:space="preserve">
+    <value>De um plug-in</value>
+  </data>
+  <data name="ServersFromClaudeAi" xml:space="preserve">
+    <value>Conector do claude.ai</value>
+  </data>
+  <data name="ServersFromManaged" xml:space="preserve">
+    <value>Definido pela sua organização</value>
+  </data>
+  <data name="ServersTools" xml:space="preserve">
+    <value>{0} ferramentas</value>
+  </data>
+  <data name="ServersTool" xml:space="preserve">
+    <value>1 ferramenta</value>
+  </data>
+  <data name="ServersStarting" xml:space="preserve">
+    <value>iniciando</value>
+  </data>
+  <data name="ServersFailed" xml:space="preserve">
+    <value>não foi possível iniciar</value>
+  </data>
+  <data name="ServersSignIn" xml:space="preserve">
+    <value>requer login</value>
+  </data>
   <data name="PanelTitle" xml:space="preserve">
     <value>Agentes</value>
   </data>
@@ -1176,11 +1239,32 @@
   <data name="GitTab_now" xml:space="preserve">
     <value>Sem commit</value>
   </data>
-  <data name="GitTab_conversation" xml:space="preserve">
-    <value>Esta conversa</value>
-  </data>
   <data name="GitTab_commits" xml:space="preserve">
     <value>Commits</value>
+  </data>
+  <data name="ChoreCommit" xml:space="preserve">
+    <value>Fazer commit</value>
+  </data>
+  <data name="ChoreSync" xml:space="preserve">
+    <value>Sincronizar</value>
+  </data>
+  <data name="ChoreCommitTip" xml:space="preserve">
+    <value>Um agente faz commit das alterações, com uma mensagem como as dos últimos commits</value>
+  </data>
+  <data name="ChoreSyncTip" xml:space="preserve">
+    <value>Um agente traz os commits novos e envia os desta branch</value>
+  </data>
+  <data name="ChoreCommitting" xml:space="preserve">
+    <value>Fazendo commit</value>
+  </data>
+  <data name="ChoreSyncing" xml:space="preserve">
+    <value>Sincronizando</value>
+  </data>
+  <data name="ChoreNoAgent" xml:space="preserve">
+    <value>Fazer commit e Sincronizar precisam do Claude Agent, que não está instalado.</value>
+  </data>
+  <data name="ChoreStopped" xml:space="preserve">
+    <value>O agente parou antes de terminar.</value>
   </data>
   <data name="GitNew" xml:space="preserve">
     <value>Novo</value>
@@ -1203,6 +1287,9 @@
   <data name="GitStaged" xml:space="preserve">
     <value>Vai no próximo commit</value>
   </data>
+  <data name="GitInCommit" xml:space="preserve">
+    <value>Incluir no commit</value>
+  </data>
   <data name="GitOpenFile" xml:space="preserve">
     <value>Abrir no editor</value>
   </data>
@@ -1214,6 +1301,9 @@
   </data>
   <data name="GitCut" xml:space="preserve">
     <value>Há mais. Abra o arquivo para ver tudo.</value>
+  </data>
+  <data name="FileNotShown" xml:space="preserve">
+    <value>Este arquivo não pode ser mostrado no Agentur. Abra-o no editor para vê-lo.</value>
   </data>
   <data name="GitSizeWas" xml:space="preserve">
     <value>Era {0}</value>
@@ -1271,12 +1361,6 @@
   </data>
   <data name="NewInCopy" xml:space="preserve">
     <value>Nova conversa em uma worktree…</value>
-  </data>
-  <data name="WorktreeSuggest" xml:space="preserve">
-    <value>Outro agente está trabalhando nesta pasta. Em uma worktree própria, este não o atrapalha.</value>
-  </data>
-  <data name="WorktreeSuggestYes" xml:space="preserve">
-    <value>Usar uma worktree…</value>
   </data>
   <data name="WorktreeTitle" xml:space="preserve">
     <value>Nova worktree</value>
@@ -1799,5 +1883,17 @@
   </data>
   <data name="MarkRead" xml:space="preserve">
     <value>Marcar como lida</value>
+  </data>
+  <data name="PaneSplitter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Largura do lado esquerdo</value>
+  </data>
+  <data name="ChangesSplitter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Largura de Alterações</value>
+  </data>
+  <data name="SplitterColumns" xml:space="preserve">
+    <value>Largura dos chats</value>
+  </data>
+  <data name="SplitterRows" xml:space="preserve">
+    <value>Altura dos chats</value>
   </data>
 </root>

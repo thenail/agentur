@@ -89,6 +89,7 @@
     <ClCompile Include="HandOverTests.cpp" />
     <ClCompile Include="PermissionsTests.cpp" />
     <ClCompile Include="TasksTests.cpp" />
+    <ClCompile Include="OthersTests.cpp" />
     <ClCompile Include="TodoTests.cpp" />
   </ItemGroup>
   <ItemGroup>

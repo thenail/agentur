@@ -70,18 +70,26 @@ namespace Agentur::Link
         inline constexpr wchar_t HandOver[] = L"handOver";               // { id, agent }: answered with { id, agent, folder, text }, the first message to another agent
         inline constexpr wchar_t Committed[] = L"committed";             // { ids, commits: [{ id, title, files }] }: came in the folder they work in
         inline constexpr wchar_t NewWorktree[] = L"newWorktree";         // { folder, name }: a working copy, and a conversation in it
+        // { folder, what: commit or sync, language }: git work by an agent that keeps no conversation; answered with chore, more than once
+        inline constexpr wchar_t DoChore[] = L"doChore";
         inline constexpr wchar_t CheckWorktree[] = L"checkWorktree";     // { id }: what would be lost with it
         inline constexpr wchar_t RemoveWorktree[] = L"removeWorktree";   // { id, branch, seen }
         inline constexpr wchar_t LookAtAgents[] = L"lookAtAgents";       // answered with agents, once they have been looked for
         inline constexpr wchar_t LookAtPlans[] = L"lookAtPlans";         // while the window is seen: agents, when more of a plan is used
         inline constexpr wchar_t LookAtReport[] = L"lookAtReport";       // { agent }: whose plan it is and what its limits went to; answered with report, more than once while it is asked
+        inline constexpr wchar_t LookAtServers[] = L"lookAtServers";     // { project }: the MCP servers each agent has there; answered with servers, more than once while it is asked
+        inline constexpr wchar_t SwitchServer[] = L"switchServer";       // { project, agent, server, on }: there, for good
         inline constexpr wchar_t SetUpAgent[] = L"setUpAgent";           // { agent, what: install, signIn or key }; key: it has another one now, or none
         inline constexpr wchar_t DeleteStored[] = L"deleteStored";       // every conversation that Agentur keeps
         inline constexpr wchar_t WatchUse[] = L"watchUse";               // { on }: usage, every other second
         // Host -> UI
-        // { agents: [{ id, state: looking, missing or there, version, signedIn?, key: own, windows or empty, models?: as a conversation's, plan?: Usage::Plan }] }
+        // { agents: [{ id, state: looking, missing or there, version, signedIn?, key: own, windows or empty, models?, modes?: as a conversation's, plan?: Usage::Plan }] }
         inline constexpr wchar_t AgentStates[] = L"agents";
         inline constexpr wchar_t Report[] = L"report";                   // { agent, report: Usage::Report, asking }
+        // { project, agent, servers: [Agents::Server], told, asking, switching, refused, why }: refused: the last change was not made
+        inline constexpr wchar_t Servers[] = L"servers";
+        // { folder, what } and one of: begun; part: { text } or { step, command }; over, with failed and problem: noAgent, busy
+        inline constexpr wchar_t Chore[] = L"chore";
         inline constexpr wchar_t Deleted[] = L"deleted";                 // { id }
         inline constexpr wchar_t Conversation[] = L"conversation";       // { conversation, show? } - new, or changed
         inline constexpr wchar_t Conversations[] = L"conversations";     // { conversations, drafts? } - all of them

@@ -4,11 +4,13 @@
 #include "Chat/Words.h"
 #include "Icons.h"
 #include "Link.h"
+#include "FileView.h"
 #include "Native/Editor.h"
 #include "Strings.h"
 #include "Tasks/View.h"
 #include "Times.h"
 #include "Todo/TodoView.h"
+#include "Trace.h"
 
 // The pages that are lists of lines which open (DESIGN.md section 8): a
 // project's tasks and history, what the user has allowed and denied, and the tokens.
@@ -98,7 +100,17 @@ namespace winrt::Agentur::implementation
                 if (task.File == key) return what(*m_board, task);
         };
         auto openTask = [this, with](std::wstring const& key) { with(key, [&](auto const& board, auto const& task) { m_list->Tell(key, Tasks::Details(board.Is, task, Say())); }); };
-        auto editTask = [with](std::wstring const& key) { with(key, [](auto const& board, auto const& task) { ::Agentur::Native::Editor::Open(task.File, board.Folder); }); };
+        auto editTask = [this, with](std::wstring const& key)
+        {
+            with(key, [this](auto const& board, auto const& task)
+            {
+                // Only on the page it was clicked in.
+                ::Agentur::FileView::Open(*m_services->Git, task.File, board.Folder, [weak = get_weak(), list = m_list](Value const& told)
+                {
+                    if (auto self = weak.get(); self && self->m_list == list) list->ShowFile(told);
+                });
+            });
+        };
         auto beginTask = [this, with, later](std::wstring const& key)
         {
             if (!m_board) return;
@@ -148,6 +160,7 @@ namespace winrt::Agentur::implementation
                     return;
                 }
                 if (key.starts_with(L"limit ")) return SetLimit(key.substr(6));
+                if (key.starts_with(L"server ")) return SwitchServer(key.substr(7));
                 if (m_projectTab != ProjectTab::Tokens) return beginTask(key);
                 m_tokens.Days = _wtoi(key.c_str());
                 DrawTokens();
@@ -341,10 +354,12 @@ namespace winrt::Agentur::implementation
             }
             return nullptr;
         };
-        // WinUI's own name for the line under the list. Without it there is none on top.
+        // WinUI's own name for the line under the list. While it is there, ours is not, or there would be two.
         auto line = find(Nav());
         if (!line) return;
-        auto follow = [this](DependencyObject const& of, auto&&) { NavLine().Opacity(of.as<UIElement>().Visibility() == Visibility::Visible ? 1 : 0); };
+        // As faint as ours, whose place it takes.
+        line.Opacity(NavFootLine().Opacity());
+        auto follow = [this](DependencyObject const& of, auto&&) { NavFootLine().Visibility(of.as<UIElement>().Visibility() == Visibility::Visible ? Visibility::Collapsed : Visibility::Visible); };
         line.RegisterPropertyChangedCallback(UIElement::VisibilityProperty(), follow);
         follow(line, nullptr);
     }
@@ -477,7 +492,11 @@ namespace winrt::Agentur::implementation
             AskTokens();
         }
         else if (tab == ProjectTab::Conversations) DrawConversations();
-        else if (tab == ProjectTab::Settings) DrawProjectSettings();
+        else if (tab == ProjectTab::Settings)
+        {
+            DrawProjectSettings();
+            Ask(Link::Type::LookAtServers, { { L"project", static_cast<double>(m_tokensProject) } });
+        }
         else if (tab == ProjectTab::Todo)
         {
             DrawTodo();
@@ -634,8 +653,120 @@ namespace winrt::Agentur::implementation
             auto view = Value::MakeObject();
             view.Set(L"tabs", ProjectTabs());
             view.Set(L"limits", LimitsOf(each));
+            view.Set(L"servers", ServersOf(each.Id));
             m_list->Show(Chat::Visible(Strings::Project(each.Folder)), view);
         }
+    }
+
+    void MainWindow::OnServers(Value const& message)
+    {
+        auto project = message.Find(L"project");
+        auto id = project ? static_cast<long long>(project->AsNumber().value_or(0)) : 0;
+        m_servers[{ id, TextOf(message, L"agent") }] = message;
+        if (id == m_tokensProject) DrawProjectSettings();
+    }
+
+    Value MainWindow::ServersOf(long long project) const
+    {
+        auto sections = Value::MakeArray();
+        for (auto const& agent : Agents::All())
+        {
+            auto told = m_servers.find({ project, agent.Id });
+            if (told == m_servers.end()) continue;
+            auto const& is = told->second;
+            bool known = IsSet(is, L"told"), locked = IsSet(is, L"switching");
+            auto rows = Value::MakeArray();
+            if (auto all = is.Find(L"servers"))
+                for (auto const& server : Agents::ServersFromJson(all))
+                {
+                    std::vector<std::wstring> about;
+                    auto source = server.Source;
+                    if (source == L"user") about.push_back(Strings::Get(L"ServersFromUser"));
+                    else if (source == L"project") about.push_back(Strings::Get(L"ServersFromProject"));
+                    else if (source == L"local") about.push_back(Strings::Get(L"ServersFromLocal"));
+                    else if (source == L"plugin") about.push_back(Strings::Get(L"ServersFromPlugin"));
+                    else if (source == L"claudeai") about.push_back(Strings::Get(L"ServersFromClaudeAi"));
+                    else if (source == L"enterprise" || source == L"managed") about.push_back(Strings::Get(L"ServersFromManaged"));
+                    if (server.Tools == 1) about.push_back(Strings::Get(L"ServersTool"));
+                    else if (server.Tools > 1) about.push_back(Strings::Format(L"ServersTools", { std::to_wstring(server.Tools) }));
+                    if (server.State == L"pending") about.push_back(Strings::Get(L"ServersStarting"));
+                    else if (server.State == L"failed") about.push_back(Strings::Get(L"ServersFailed"));
+                    else if (server.State == L"needs-auth") about.push_back(Strings::Get(L"ServersSignIn"));
+                    std::wstring line;
+                    for (auto const& each : about) line += (line.empty() ? L"" : L" · ") + each;
+                    auto keys = Value::MakeArray();
+                    for (auto on : { L"0 ", L"1 " }) keys.Append(L"server " + agent.Id + L" " + on + server.Name);
+                    auto row = Value::MakeObject();
+                    row.Set(L"key", L"server " + agent.Id + L" " + server.Name);
+                    row.Set(L"keys", keys);
+                    row.Set(L"name", server.Name);
+                    row.Set(L"about", line);
+                    row.Set(L"on", !server.Off());
+                    row.Set(L"locked", locked);
+                    rows.Append(row);
+                }
+            auto section = Value::MakeObject();
+            section.Set(L"name", Strings::Format(L"ServersTitle", { agent.Names.Tool }));
+            section.Set(L"note", Strings::Format(L"ServersNote", { agent.Names.Tool }));
+            section.Set(L"rows", rows);
+            if (locked) section.Set(L"wait", Strings::Format(L"ServersSwitching", { agent.Names.Tool }));
+            else if (!known) section.Set(L"wait", Strings::Format(L"ServersAsking", { agent.Names.Tool }));
+            else if (rows.Items().empty()) section.Set(L"wait", Strings::Format(L"ServersNone", { agent.Names.Tool }));
+            if (IsSet(is, L"refused"))
+            {
+                auto why = TextOf(is, L"why");
+                section.Set(L"refused", Strings::Format(L"ServersRefused", { agent.Names.Tool }) + (why.empty() ? L"" : L" " + why));
+            }
+            sections.Append(section);
+        }
+        return sections;
+    }
+
+    void MainWindow::ProbeServers(long long project, std::wstring const& what)
+    {
+        if (what.empty())
+        {
+            ::Agentur::Trace::Log(L"probe: servers of " + std::to_wstring(project));
+            ShowTokens({}, project);
+            return ShowProjectTab(ProjectTab::Settings);
+        }
+        if (what != L"state")
+        {
+            ::Agentur::Trace::Log(L"probe: server " + what.substr(0, 1));
+            return SwitchServer(L"claude " + what.substr(0, 1) + L" " + what.substr(what.find(L',') + 1));
+        }
+        // How many, not which: the names are the user's.
+        for (auto const& [key, is] : m_servers)
+        {
+            if (key.first != project) continue;
+            auto all = Agents::ServersFromJson(is.Find(L"servers"));
+            auto off = std::count_if(all.begin(), all.end(), [](auto const& each) { return each.Off(); });
+            auto tools = std::count_if(all.begin(), all.end(), [](auto const& each) { return each.Tools >= 0; });
+            ::Agentur::Trace::Log(L"probe: servers " + key.second + L" told " + std::to_wstring(IsSet(is, L"told")) + L" asking " + std::to_wstring(IsSet(is, L"asking")) +
+                L" switching " + std::to_wstring(IsSet(is, L"switching")) + L" refused " + std::to_wstring(IsSet(is, L"refused")) + L" count " + std::to_wstring(all.size()) +
+                L" off " + std::to_wstring(off) + L" with tools " + std::to_wstring(tools));
+        }
+    }
+
+    void MainWindow::SwitchServer(std::wstring const& what)
+    {
+        auto space = what.find(L' ');
+        if (space == std::wstring::npos || what.size() < space + 4) return;
+        auto agent = what.substr(0, space);
+        bool on = what[space + 1] == L'1';
+        auto server = what.substr(space + 3);
+        auto told = m_servers.find({ m_tokensProject, agent });
+        if (told == m_servers.end() || IsSet(told->second, L"switching")) return;
+        // As it will be, until the agent has said how it is.
+        auto& is = told->second;
+        auto all = Agents::ServersFromJson(is.Find(L"servers"));
+        for (auto& each : all)
+            if (each.Name == server) each.State = on ? L"pending" : L"disabled";
+        is.Set(L"servers", Agents::ToJson(all));
+        is.Set(L"switching", true);
+        is.Set(L"refused", false);
+        DrawProjectSettings();
+        Ask(Link::Type::SwitchServer, { { L"project", static_cast<double>(m_tokensProject) }, { L"agent", agent }, { L"server", server }, { L"on", on } });
     }
 
     Value MainWindow::LimitsOf(::Agentur::Core::Ui::Project const& project) const
@@ -744,11 +875,13 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::ClearBox()
     {
+        // A new conversation begins with nothing in the box, also not what the user wrote in the last one.
+        // What Agentur has to say in it is put there after this.
         for (auto const& each : m_panels) each->KeepDraft();
         auto& draft = m_services->Drafts[std::wstring()];
-        auto own = Chat::OwnWords(draft.Text, std::exchange(m_services->Put, {}));
-        if (own == draft.Text) return;
-        draft.Text = own;
+        m_services->Put.clear();
+        if (draft.Text.empty() && draft.Files.empty()) return;
+        draft = {};
         TellBox();
     }
 

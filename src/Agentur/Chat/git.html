@@ -14,7 +14,17 @@
 <script src="git.js" defer></script>
 </head>
 <body>
-<nav id="tabs" class="steps" role="tablist"></nav>
-<main id="view" role="tabpanel"></main>
+<main id="view">
+<section id="now" class="pane" aria-labelledby="nowHead">
+<h2 id="nowHead" class="head"></h2>
+<div id="chores" class="top"></div>
+<div id="files" class="list"></div>
+</section>
+<div id="divider" role="separator" aria-orientation="vertical" aria-controls="now" aria-labelledby="nowHead pastHead" tabindex="0"></div>
+<section id="past" class="pane" aria-labelledby="pastHead">
+<h2 id="pastHead" class="head"></h2>
+<div id="commits" class="list"></div>
+</section>
+</main>
 </body>
 </html>

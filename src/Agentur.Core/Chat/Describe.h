@@ -39,6 +39,10 @@ namespace Agentur::Core::Chat
     bool IsAnswerOf(Item const& call, Item const& words);
     bool IsCommand(std::wstring_view tool);
 
+    /// A request still open that asks whether a tool may run: not a
+    /// question, a plan or a form, which only the user can answer.
+    bool IsOpenPermission(Item const& item);
+
     /// Tools whose calls are not shown: the agent keeping house, and those
     /// that a card of their own stands for.
     bool IsHidden(std::wstring_view tool);

@@ -7,6 +7,8 @@
 #include "ChatPanel.xaml.h"
 #include "ListPage.xaml.h"
 #include "Look.h"
+#include "Ui/Arrangement.h"
+#include <optional>
 #include "Services.h"
 #include "Tasks/Backlog.h"
 #include "Todo/TodoList.h"
@@ -120,11 +122,22 @@ namespace winrt::Agentur::implementation
         void HearLine();
         void OnKey(Microsoft::UI::Xaml::Input::KeyboardAccelerator const& sender, Microsoft::UI::Xaml::Input::KeyboardAcceleratorInvokedEventArgs const& e);
         void OnChatsSized(IInspectable const&, Microsoft::UI::Xaml::SizeChangedEventArgs const&) { PlaceChats(); }
+        // The lines that can be dragged (MainWindow.Splitters.cpp).
+        void OnPaneSizing(Agentur::Splitter const&, double moved);
+        void OnPaneSized(Agentur::Splitter const&, IInspectable const&);
+        void OnPaneReset(Agentur::Splitter const&, IInspectable const&);
+        void OnChangesSizing(Agentur::Splitter const&, double moved);
+        void OnChangesSized(Agentur::Splitter const&, IInspectable const&);
+        void OnChangesReset(Agentur::Splitter const&, IInspectable const&);
+        void PlacePaneSplitter();
+        void PlaceChatSplitters(::Agentur::Core::Ui::Arrangement const& made);
+        void SizeChats(Agentur::Splitter const& splitter, double moved);
+        void ShareChatsEvenly(Agentur::Splitter const& splitter, IInspectable const&);
         void OnTabChanged(Microsoft::UI::Xaml::Controls::SelectorBar const&, Microsoft::UI::Xaml::Controls::SelectorBarSelectionChangedEventArgs const&);
         void OnMostWorkingChanged(Microsoft::UI::Xaml::Controls::NumberBox const&, Microsoft::UI::Xaml::Controls::NumberBoxValueChangedEventArgs const&);
         void OnThemeChanged(IInspectable const&, Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
         void OnTextSizeChanged(IInspectable const&, Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
-        void OnShowNotices(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        fire_and_forget OnShowNotices(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnHeatStart(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnShowUse(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { ShowUse(); }
         void OnShowPermissions(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { ShowPermissions(); }
@@ -279,7 +292,7 @@ namespace winrt::Agentur::implementation
         ::Agentur::Core::Chat::Setting SettingOf(std::wstring const& id) const;
         /// In the box of the empty chat, after what is written there.
         void PutInBox(std::wstring const& text);
-        /// Takes away what was put there and neither sent nor changed.
+        /// Empties that box, files and all: a new conversation begins with nothing in it.
         void ClearBox();
         void TellBox();
 
@@ -374,6 +387,9 @@ namespace winrt::Agentur::implementation
     public:
         /// For the probe: opens the page of the plans, or presses what is on it, and logs how much is there.
         void ProbePlan(std::wstring const& what);
+        /// what: empty shows the project's MCP servers, "state" logs how they
+        /// are, "<0 or 1>,<name>" turns one off or on (ChatProbe.h).
+        void ProbeServers(long long project, std::wstring const& what);
     private:
         void OnReport(::Agentur::Core::Json::Value const& message);
         /// A new conversation in the project on show, with this in its box.
@@ -393,6 +409,13 @@ namespace winrt::Agentur::implementation
         fire_and_forget LimitAsync(long long project);
         ::Agentur::Core::Json::Value LimitsOf(::Agentur::Core::Ui::Project const& project) const;
         void SetLimit(std::wstring const& what);
+        /// The MCP servers each agent has in the project (DESIGN.md section 8,
+        /// "MCP servers"), as last told, by project and agent.
+        std::map<std::pair<long long, std::wstring>, ::Agentur::Core::Json::Value> m_servers;
+        void OnServers(::Agentur::Core::Json::Value const& message);
+        ::Agentur::Core::Json::Value ServersOf(long long project) const;
+        /// "<agent> <0 or 1> <server>".
+        void SwitchServer(std::wstring const& what);
 
         void ShowFound(::Agentur::Core::Json::Value const& message);
         ::Agentur::Core::Json::Value const* Status(std::wstring const& id) const;
@@ -401,6 +424,14 @@ namespace winrt::Agentur::implementation
         /// chosen on the left.
         std::vector<com_ptr<implementation::ChatPanel>> m_panels;
         size_t m_active{ 0 };
+        /// What each column and row of chats has, as stars: even until a line between them is dragged.
+        std::vector<double> m_columnShares, m_rowShares;
+        /// Between the columns of chats, and between the two rows.
+        std::vector<Agentur::Splitter> m_columnSplitters;
+        Agentur::Splitter m_rowSplitter{ nullptr };
+        /// What a line being moved began from: the width it moves, or the shares.
+        std::optional<double> m_sizingFrom;
+        std::vector<double> m_sharesFrom;
 
         ::Agentur::Core::Ui::MainModel m_model;
         std::map<std::wstring, Drawn> m_drawn;
@@ -421,6 +452,11 @@ namespace winrt::Agentur::implementation
         std::wstring m_modelsFocus;
         /// Under an agent in Settings: what its new conversations start with.
         void AddModels(Microsoft::UI::Xaml::Controls::StackPanel const& where, ::Agentur::Core::Json::Value const& agent);
+        /// And what they ask about, new and taken up again.
+        void AddModes(Microsoft::UI::Xaml::Controls::StackPanel const& where, ::Agentur::Core::Json::Value const& agent);
+        /// One of those choices: values and names, what is chosen now, and what to do with another.
+        Microsoft::UI::Xaml::Controls::ComboBox ChoiceBox(std::wstring const& id, wchar_t const* title, std::vector<std::pair<std::wstring, std::wstring>> choices,
+                                                          std::wstring const& now, std::function<void(std::wstring const&)> choose);
         /// The conversation nothing has been said in yet: not on the left.
         std::wstring m_empty;
         /// New conversation was chosen, so no other is shown by itself.

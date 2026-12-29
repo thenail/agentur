@@ -40,7 +40,12 @@ namespace Agentur
     /// file; type:<text> writes and leaves the list after "/" and "@" open;
     /// pick: takes the first in it; send: sends what is in the box;
     /// hotkey:<seconds> opens or hides the quick window; quick:<text> says it there;
-    /// frames:<seconds> measures how evenly the chats are drawn. A step with
+    /// frames:<seconds> measures how evenly the chats are drawn.
+    /// servers: shows the project's MCP servers, servers:state logs how they are,
+    /// server:<0 or 1>,<name> turns one off or on, and look:<name> photographs
+    /// the page of lists. tick:<name> ticks or unticks that file in Changes, tick:* all of them;
+    /// chore:<commit or sync>,<seconds> presses that button in
+    /// Changes, and changesshot:<name> writes a picture and the text of it. A step with
     /// + before it does not wait for the one before.
     ///
     /// Trusts the folder it is given, so it is meant to run with AGENTUR_DATA
@@ -55,7 +60,8 @@ namespace Agentur
 
     private:
         winrt::fire_and_forget Tick();
-        winrt::Windows::Foundation::IAsyncAction Photograph(std::wstring what);
+        /// list: the page of lists, not the chat.
+        winrt::Windows::Foundation::IAsyncAction Photograph(std::wstring what, bool list = false);
 
         Services& m_services;
         winrt::Agentur::implementation::MainWindow& m_window;

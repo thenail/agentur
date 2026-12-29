@@ -45,13 +45,6 @@
                        AutomationProperties.HeadingLevel="Level1" />
         </StackPanel>
 
-        <!-- Another agent works where this one would -->
-        <InfoBar x:Name="Suggestion" Grid.Row="1" Severity="Informational" Margin="24,8,24,8" CloseButtonClick="OnSuggestionClosed">
-            <InfoBar.ActionButton>
-                <Button x:Name="SuggestionButton" Click="OnSuggestionTaken" />
-            </InfoBar.ActionButton>
-        </InfoBar>
-
         <!-- Said, and waiting for their turn -->
         <StackPanel x:Name="Waits" Grid.Row="3" Margin="24,0,24,8" MaxWidth="812" Spacing="4" Visibility="Collapsed">
             <TextBlock x:Name="WaitsText" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" Margin="4,0,4,0" />

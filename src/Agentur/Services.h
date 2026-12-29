@@ -46,6 +46,20 @@ namespace Agentur
         /// What has changed in the projects.
         std::unique_ptr<Repositories> Git;
 
+        /// Commit or Sync in the Changes view, by folder (DESIGN.md section
+        /// 11): what the agent has said, as the host passed it on. Kept until
+        /// the next one there, or until the user closes it, and never stored.
+        struct Chore
+        {
+            std::wstring What;
+            /// [{ text } or { step, command }]
+            Core::Json::Value Said = Core::Json::Value::MakeArray();
+            bool Running{ false }, Failed{ false };
+            /// noAgent or busy, when it did not begin.
+            std::wstring Problem;
+        };
+        std::map<std::wstring, Chore> Chores;
+
         std::function<void(Core::Json::Value const&)> Send;
         /// What a window shows, and whether it is the one in front: the host
         /// is told of all of them together. 0 is the main window.
@@ -72,10 +86,14 @@ namespace Agentur
         Event<Core::Json::Value const&> TokensArrived;
         /// Whose plan it is and what its limits went to, as asked for.
         Event<Core::Json::Value const&> ReportArrived;
+        /// The MCP servers that an agent has in a project, as asked for.
+        Event<Core::Json::Value const&> ServersArrived;
         /// A conversation as the first message to another agent.
         Event<Core::Json::Value const&> HandedOver;
         /// A working copy was made, looked at or removed, or was not.
         Event<Core::Json::Value const&> WorktreeAnswered;
+        /// The folder of a Chore that has changed.
+        Event<std::wstring const&> ChoreChanged;
         /// The answer to a search.
         Event<Core::Json::Value const&> Found;
     };

@@ -3,6 +3,7 @@
 #include "Agents/Acp/Listing.h"
 #include "Agents/Acp/Session.h"
 #include "Agents/Claude/Session.h"
+#include "Others/Others.h"
 #include "Todo/TodoServer.h"
 #include <algorithm>
 
@@ -18,7 +19,7 @@ namespace Agentur::Core::Agents
               [](Session const& session, std::wstring const& copyOf)
               {
                   return Launch{ Claude::Control::Arguments(session.Mode(), session.Model(), copyOf.empty() ? session.Id() : copyOf, session.Effort(), !copyOf.empty()),
-                                 { { Claude::Control::TaskListVariable, L"1" } } };
+                                 { { Claude::Control::TaskListVariable, L"1" }, { Claude::Control::SuggestionVariable, L"1" } } };
               },
               {}, {},
               [](std::wstring const& session) { return std::vector<std::wstring>{ L"--resume", session }; },
@@ -48,7 +49,7 @@ namespace Agentur::Core::Agents
               },
               L"https://claude.ai/settings/usage",
               { L"default", L"acceptEdits", L"plan", L"bypassPermissions" },
-              [](std::wstring const& settings) { return std::vector<std::wstring>{ L"--mcp-config", settings, L"--allowedTools", std::wstring(L"mcp__") + Todo::ServerName }; },
+              [](std::wstring const& settings) { return std::vector<std::wstring>{ L"--mcp-config", settings, L"--allowedTools", std::wstring(L"mcp__") + Todo::ServerName + L",mcp__" + Others::ServerName }; },
               [](std::vector<std::wstring> const& folders, std::wstring const& about)
               {
                   std::vector<std::wstring> arguments;
@@ -56,7 +57,18 @@ namespace Agentur::Core::Agents
                   arguments.insert(arguments.end(), folders.begin(), folders.end());
                   arguments.insert(arguments.end(), { L"--append-system-prompt", about });
                   return arguments;
-              } },
+              },
+              {},
+              Claude::Control::ServerArguments(), Claude::Control::ServersQuestion,
+              [](std::string& heard, Servers& into)
+              {
+                  for (size_t end; (end = heard.find('\n')) != std::string::npos;)
+                  {
+                      Claude::Control::ServersAnswer(std::string_view(heard).substr(0, end), into);
+                      heard.erase(0, end + 1);
+                  }
+              },
+              Claude::Control::ServersAgain },
             { L"copilot", { L"GitHub Copilot", L"Copilot CLI" }, L"Copilot",
               L"copilot.exe", { LR"(%LOCALAPPDATA%\Microsoft\WinGet\Links)" }, L"GitHub.Copilot", { L"login" }, {}, nullptr, {}, false, false,
               [](Session::Sender send) { return std::make_unique<Acp::Session>(std::move(send)); },
@@ -64,7 +76,7 @@ namespace Agentur::Core::Agents
               [] { return Acp::Marks(); }, [](std::wstring const& session) { return Acp::Changed(session); },
               [](std::wstring const& session) { return std::vector<std::wstring>{ L"--resume=" + session }; },
               Acp::PlanArguments(), Acp::PlanQuestion, Acp::PlanAnswer, nullptr, nullptr, L"https://github.com/settings/copilot", {},
-              [](std::wstring const& settings) { return std::vector<std::wstring>{ L"--additional-mcp-config", settings, std::wstring(L"--allow-tool=") + Todo::ServerName }; },
+              [](std::wstring const& settings) { return std::vector<std::wstring>{ L"--additional-mcp-config", settings, std::wstring(L"--allow-tool=") + Todo::ServerName, std::wstring(L"--allow-tool=") + Others::ServerName }; },
               [](std::vector<std::wstring> const& folders, std::wstring const&)
               {
                   std::vector<std::wstring> arguments;

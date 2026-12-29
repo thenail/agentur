@@ -29,4 +29,8 @@ namespace Agentur::Strings
     /// What an agent's effort level is called; one that is not known, by its
     /// own name.
     std::wstring Effort(std::wstring const& level);
+
+    /// What a mode (Agents::Mode) is called: Agentur's word for one it
+    /// knows, or else the agent's name for it, or its own.
+    std::wstring Mode(std::wstring const& value, std::wstring const& name = {});
 }

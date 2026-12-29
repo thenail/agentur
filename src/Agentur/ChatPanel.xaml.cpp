@@ -28,6 +28,7 @@
 #include "Trace.h"
 #include "WebPage.h"
 #include "Native/Editor.h"
+#include "FileView.h"
 #include "Native/Files.h"
 #include "Native/Pictures.h"
 #include "Native/Shell.h"
@@ -80,7 +81,6 @@ namespace winrt::Agentur::implementation
             Automation::AutomationProperties::SetName(element, Strings::Get(key));
         };
         name(CloseButton(), L"BoardOff");
-        SuggestionButton().Content(box_value(Strings::Get(L"WorktreeSuggestYes")));
         name(AttachButton(), L"AttachTip");
         Box().GotFocus([this](auto&&, auto&&) { m_focused = true; ShowEdge(); });
         Box().LostFocus([this](auto&&, auto&&) { m_focused = false; ShowEdge(); });
@@ -174,8 +174,6 @@ namespace winrt::Agentur::implementation
         m_heard = { m_services->ItemsArrived.Add([this](Value const& message) { OnItems(message); }),
                     m_services->ConversationChanged.Add([this](std::wstring const& id, bool) { if (id == m_id) Refresh(); }),
                     m_services->SettingsChanged.Add([this] { ShowSize(); Refresh(); }),
-                    m_services->Git->Changed.Add([this](std::wstring const&) { ShowGit(); }),
-                    m_services->ConversationChanged.Add([this](std::wstring const& id, bool) { if (id != m_id && Empty()) ShowGit(); }),
                     m_services->AgentsChanged.Add([this] { Refresh(); }) };
         ShowSize();
         Refresh();
@@ -199,7 +197,6 @@ namespace winrt::Agentur::implementation
         Page().Close();
         BeginIn = nullptr;
         Close = Escape = Grew = Changes = nullptr;
-        InCopy = nullptr;
         Key = nullptr;
         Reach = nullptr;
     }
@@ -308,12 +305,15 @@ namespace winrt::Agentur::implementation
         if (type == L"ready")
         {
             m_pageReady = true;
+            m_todo = m_joined = false;
+            ShowJoin();
             m_progress.clear();
             m_turns.clear();
             m_turnsDue = true;
             ::Agentur::Trace::Log(L"chat: page ready");
             auto texts = Value::MakeObject();
             for (auto key : PageTexts) texts.Set(key, Strings::Get(key));
+            for (auto key : ::Agentur::FileView::Texts) texts.Set(key, Strings::Get(key));
             auto hello = Value::MakeObject();
             hello.Set(L"type", L"texts");
             hello.Set(L"texts", texts);
@@ -342,6 +342,11 @@ namespace winrt::Agentur::implementation
         else if (type == L"newer") Tell(Link::Type::Newer, { { L"after", TextOf(*message, L"after") } });
         else if (type == L"steps") Tell(Link::Type::Steps, { { L"item", TextOf(*message, L"item") } });
         else if (type == L"latest") Tell(Link::Type::Show);
+        else if (type == L"todo")
+        {
+            m_todo = Core::Json::IsSet(*message, L"shown");
+            ShowJoin();
+        }
         else if (type == L"menu") m_menuItem = TextOf(*message, L"item");
         else if (type == L"link") ::Agentur::Native::Editor::OpenLink(TextOf(*message, L"url"));
         else if (type == L"names")
@@ -363,10 +368,8 @@ namespace winrt::Agentur::implementation
             package.SetText(TextOf(*message, L"text"));
             Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(package);
         }
-        else if (type == L"file")
-        {
-            if (auto status = Status()) ::Agentur::Native::Editor::Open(TextOf(*message, L"path"), TextOf(*status, L"folder"));
-        }
+        else if (type == L"file") OpenFile(TextOf(*message, L"path"));
+        else if (type == L"edit") ::Agentur::FileView::Edit(TextOf(*message, L"path"));
     }
 
     void ChatPanel::OnItems(Value const& message)
@@ -391,6 +394,12 @@ namespace winrt::Agentur::implementation
             for (auto const& each : items->Items())
             {
                 auto item = Core::Chat::Item::FromJson(each);
+                // The task list as it is now: on the message box, and not in the conversation.
+                if (item.Id == Core::Chat::TodoNow)
+                {
+                    views.Append(Core::Chat::Describe(item, setting));
+                    continue;
+                }
                 // Its last words are the call's answer, which stands there.
                 if (!under.empty() && &each == &items->Items().back() && Core::Chat::IsAnswerOf(call->second, item)) continue;
                 views.Append(Core::Chat::Describe(item, setting));
@@ -553,7 +562,6 @@ namespace winrt::Agentur::implementation
         Box().MaxWidth(wide);
         Glow().MaxWidth(wide + 6);
 
-        ShowGit();
         auto look = Value::MakeObject();
         look.Set(L"type", L"look");
         look.Set(L"calm", m_calm);
@@ -625,6 +633,16 @@ namespace winrt::Agentur::implementation
         Post(told);
     }
 
+    void ChatPanel::OpenFile(std::wstring const& place)
+    {
+        auto status = Status();
+        if (!status) return;
+        ::Agentur::FileView::Open(*m_services->Git, place, TextOf(*status, L"folder"), [weak = get_weak(), id = m_id](Value const& told)
+        {
+            if (auto self = weak.get(); self && !self->m_heard.empty() && self->m_id == id) self->Post(told);
+        });
+    }
+
     void ChatPanel::TellTurns(bool working)
     {
         if (!m_pageReady || (!m_turnsDue && m_turnsWorking == working)) return;
@@ -637,32 +655,6 @@ namespace winrt::Agentur::implementation
         told.Set(L"turns", Core::Git::TurnChanges(all, !m_older, !working && !m_newer, Words()));
         auto text = Core::Json::ToUtf8(Core::Json::WriteCompact(told));
         if (std::exchange(m_turns, text) != text) Post(told);
-    }
-
-    void ChatPanel::ShowGit()
-    {
-        auto status = Status();
-        auto folder = status ? TextOf(*status, L"folder") : std::wstring();
-        auto repository = folder.empty() ? nullptr : m_services->Git->Of(folder);
-        bool copy = status && !TextOf(*status, L"worktree").empty();
-        bool taken = InCopy && !copy && Empty() && repository && repository->Git && !repository->Now.Commit.empty() && !m_noCopy.contains(folder) &&
-            std::any_of(m_services->Conversations.begin(), m_services->Conversations.end(), [&](Value const& each)
-            {
-                auto state = TextOf(each, L"state");
-                return TextOf(each, L"id") != m_id && (state == L"working" || state == L"waiting") && _wcsicmp(TextOf(each, L"folder").c_str(), folder.c_str()) == 0;
-            });
-        if (taken) Suggestion().Message(Strings::Get(L"WorktreeSuggest"));
-        if (Suggestion().IsOpen() != taken) Suggestion().IsOpen(taken);
-    }
-
-    void ChatPanel::OnSuggestionClosed(InfoBar const&, IInspectable const&)
-    {
-        if (auto status = Status()) m_noCopy.insert(TextOf(*status, L"folder"));
-    }
-
-    void ChatPanel::OnSuggestionTaken(IInspectable const&, RoutedEventArgs const&)
-    {
-        if (auto status = Status(); status && InCopy) InCopy(TextOf(*status, L"folder"));
     }
 
     bool ChatPanel::Empty() const
@@ -967,6 +959,22 @@ namespace winrt::Agentur::implementation
         if (std::none_of(m_modes.begin(), m_modes.end(), [&](auto const& each) { return each.first == m_mode; })) m_modes.emplace_back(m_mode, L"");
         ModeButton().Visibility(!ReadOnly() && m_modes.size() > 1 ? Visibility::Visible : Visibility::Collapsed);
         ShowMode();
+    }
+
+    void ChatPanel::ShowJoin()
+    {
+        // The task list stands on the box when nothing is between them: then
+        // the box's top edge is the line under it, and its top corners are square.
+        bool joined = m_todo && Waits().Visibility() == Visibility::Collapsed;
+        Box().CornerRadius(joined ? Microsoft::UI::Xaml::CornerRadius{ 0, 0, 8, 8 } : Microsoft::UI::Xaml::CornerRadius{ 8, 8, 8, 8 });
+        Glow().CornerRadius(joined ? Microsoft::UI::Xaml::CornerRadius{ 0, 0, 11, 11 } : Microsoft::UI::Xaml::CornerRadius{ 11, 11, 11, 11 });
+        Glow().BorderThickness(joined ? Thickness{ 3, 0, 3, 3 } : Thickness{ 3, 3, 3, 3 });
+        Glow().Margin(joined ? Thickness{ 21, 0, 21, 9 } : Thickness{ 21, -3, 21, 9 });
+        if (std::exchange(m_joined, joined) == joined || !m_pageReady) return;
+        auto told = Value::MakeObject();
+        told.Set(L"type", L"joined");
+        told.Set(L"on", joined);
+        Post(told);
     }
 
     void ChatPanel::ShowEdge()
@@ -1495,6 +1503,7 @@ namespace winrt::Agentur::implementation
         m_waitsShown = shown;
         while (Waits().Children().Size() > 1) Waits().Children().RemoveAtEnd();
         Waits().Visibility(waits ? Visibility::Visible : Visibility::Collapsed);
+        ShowJoin();
         if (!waits) return;
         auto working = atWork ? atWork->AsInt().value_or(0) : 0;
         WaitsText().Text(held      ? Strings::Get(L"WaitsHeld")

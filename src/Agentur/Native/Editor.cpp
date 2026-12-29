@@ -140,6 +140,8 @@ namespace Agentur::Native::Editor
         return !Locate(place, folder, line).empty();
     }
 
+    std::wstring Find(std::wstring const& place, std::wstring const& folder, std::wstring& line) { return Locate(place, folder, line); }
+
     bool Open(std::wstring const& place, std::wstring const& folder)
     {
         std::wstring line;

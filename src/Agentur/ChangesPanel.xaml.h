@@ -7,9 +7,10 @@
 
 namespace winrt::Agentur::implementation
 {
-    /// What has changed: not committed, by one conversation, and by commit.
-    /// Core's Git/View words it, and the page (Chat\git.js) shows it. It
-    /// only shows: what is to be done with git is said in the chat.
+    /// What has changed: not committed, and by commit; without git, what one
+    /// conversation has changed. Core's Git/View words it, and the page
+    /// (Chat\git.js) shows it. Commit and Sync ask an agent that keeps no
+    /// conversation; all else that is to be done with git is said in the chat.
     struct ChangesPanel : ChangesPanelT<ChangesPanel>
     {
         ChangesPanel() = default;
@@ -38,7 +39,6 @@ namespace winrt::Agentur::implementation
         void OnRefresh(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
 
         /// For the probe.
-        void Choose(std::wstring const& tab);
         Microsoft::UI::Xaml::Controls::WebView2 View() { return Page(); }
 
     private:
@@ -53,7 +53,11 @@ namespace winrt::Agentur::implementation
         /// Asks for what the list on show is made of, if it is not at hand.
         void Fetch();
         void OnEdits(Value const& message);
-        std::wstring ViewKey() const { return m_tab + L"\n" + m_folder + L"\n" + m_conversation; }
+        /// The Commit and Sync buttons, and what the agent said below them.
+        /// changed: there is something to commit; sync: how far it is behind
+        /// or ahead.
+        Value ChoreView(bool changed, std::wstring const& sync) const;
+        std::wstring ViewKey() const { return m_folder + L"\n" + m_conversation; }
         Value const* Status() const;
         /// The commit that its working copy began from, if it has one.
         std::wstring Base() const;
@@ -68,7 +72,6 @@ namespace winrt::Agentur::implementation
         ::Agentur::Services* m_services{};
         std::vector<int> m_heard;
         std::wstring m_folder, m_conversation, m_project;
-        std::wstring m_tab{ L"now" };
         /// The files on the list, and in each commit that is opened.
         std::vector<File> m_since;
         bool m_sinceKnown{ false };

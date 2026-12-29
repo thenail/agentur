@@ -10,6 +10,7 @@ const list = document.getElementById('list')
 const newest = document.getElementById('newest')
 const pending = document.getElementById('pending')
 const spoken = document.getElementById('spoken')
+const todo = document.getElementById('todo')
 
 let views = new Map() // id -> what it is now
 let order = [] // ids at the top level
@@ -57,6 +58,29 @@ function askSteps(view) {
 /** The agent's own list of what it is to do in this turn. */
 const tasksOf = (tasks) => make('ul', { class: 'tasks' }, ...tasks.map((t) => make('li', { class: t.state },
   t.state === 'done' || t.state === 'running' ? icon(t.state === 'done' ? 'done' : 'working') : sign('\uE739'), t.text)))
+
+/** The agent's task list as it is now, on the message box, for as long as
+    some of it is left to do. ChatPanel squares the box's corners under it. */
+let todoNow
+function drawTodo() {
+  const view = todoNow
+  const shown = Boolean(view?.tasks?.length) && view.state !== 'done'
+  if (todo.hidden === shown) {
+    todo.hidden = !shown
+    post('todo', { shown })
+  }
+  if (!shown) return todo.replaceChildren()
+  const isOpen = opened.has(view.id)
+  const focused = todo.contains(document.activeElement)
+  todo.replaceChildren(make('button', { 'aria-expanded': String(isOpen), onclick: () => {
+    opened.has(view.id) ? opened.delete(view.id) : opened.add(view.id)
+    drawTodo()
+  } }, icon('todo'), make('span', { class: 'words' }, view.line, view.about && make('span', { class: 'about' }, ' · ' + view.about)), sign('', 'turn')))
+  if (isOpen) todo.append(tasksOf(view.tasks))
+  if (focused) todo.firstChild.focus()
+}
+// The way down stands above it.
+new ResizeObserver(() => document.documentElement.style.setProperty('--pin', todo.offsetHeight + 'px')).observe(todo)
 
 function activity(view, el) {
   const isOpen = opened.has(view.id)
@@ -646,6 +670,7 @@ function take(message) {
     runs = []
     runOf = new Map()
     list.replaceChildren()
+    todoNow = undefined
     following = true
   }
   if (message.before !== undefined) before = message.before
@@ -657,6 +682,8 @@ function take(message) {
   const earlier = []
   let isChanged = (!isLive && !message.under) || Boolean(message.runs)
   for (const view of message.items) {
+    // Not in the conversation itself: the turns have it on a line of their own.
+    if (view.id === 'todo') { todoNow = view.removed ? undefined : view; continue }
     const known = views.has(view.id)
     if (view.removed) {
       if (!known) continue
@@ -692,6 +719,7 @@ function take(message) {
   order = [...earlier, ...order]
   if (message.under) refresh(message.under)
   if (isChanged) drawList()
+  if (message.reset || message.items.some((view) => view.id === 'todo')) drawTodo()
   showPending()
   // From where it was: the browser may have made up for some of it already.
   if (message.under) return
@@ -754,6 +782,7 @@ app.addEventListener('message', ({ data }) => {
   } else if (data.type === 'items') take(data)
   else if (data.type === 'turns') takeTurns(data.turns)
   else if (data.type === 'places') takePlaces(data.places)
+  else if (data.type === 'joined') todo.classList.toggle('joined', data.on)
   else if (data.type === 'look') {
     document.body.classList.toggle('calm', data.calm)
     if (following) toEnd()

@@ -87,6 +87,7 @@ namespace Agentur
             if (tool.SignedIn) each.Set(L"signedIn", *tool.SignedIn);
             each.Set(L"key", KeyOf(agent));
             if (auto models = m_models.find(agent.Id); models != m_models.end()) each.Set(L"models", models->second);
+            if (auto modes = m_modes.find(agent.Id); modes != m_modes.end()) each.Set(L"modes", modes->second);
             if (auto plan = m_plans.find(agent.Id); plan != m_plans.end()) each.Set(L"plan", plan->second.ToJson());
             list.Append(each);
         }
@@ -212,32 +213,244 @@ namespace Agentur
             });
     }
 
+    namespace
+    {
+        /// What was heard, and of those known before the ones that may still
+        /// come, which a list made meanwhile leaves out.
+        void Merge(std::vector<Agents::Server>& known, std::vector<Agents::Server> const& heard, bool more)
+        {
+            auto all = heard;
+            if (more)
+                for (auto const& each : known)
+                    if (std::none_of(heard.begin(), heard.end(), [&](auto const& one) { return one.Name == each.Name; })) all.push_back(each);
+            known = std::move(all);
+        }
+    }
+
+    void Conversations::TellServers(long long project, std::wstring const& agent)
+    {
+        auto const& its = m_servers[{ project, agent }];
+        auto message = Link::Make(Link::Type::Servers);
+        message.Set(L"project", static_cast<double>(project));
+        message.Set(L"agent", agent);
+        message.Set(L"servers", Agents::ToJson(its.All));
+        message.Set(L"told", its.Told);
+        message.Set(L"asking", its.Asking);
+        message.Set(L"switching", its.Switching);
+        message.Set(L"refused", its.Refused);
+        message.Set(L"why", its.Why);
+        m_send(message);
+    }
+
+    void Conversations::LookAtServers(long long project)
+    {
+        // Asked again when it is looked at again, but not at every click.
+        constexpr double Fresh = 60 * 1000;
+        for (auto const& agent : Agents::All())
+        {
+            if (!agent.ServersQuestion || m_tools[agent.Id].Path.empty() || !m_recording.empty()) continue;
+            auto const& its = m_servers[{ project, agent.Id }];
+            if (its.Asking || its.Switching || (its.Told && Core::Time::Now() - its.At < Fresh)) TellServers(project, agent.Id);
+            else AskServers(project, agent.Id, {}, false);
+        }
+    }
+
+    void Conversations::SwitchServer(long long project, std::wstring const& agent, std::wstring const& server, bool on)
+    {
+        auto const& who = Agents::Of(agent);
+        auto& its = m_servers[{ project, agent }];
+        if (who.Id != agent || !who.ServersQuestion || server.empty() || m_tools[agent].Path.empty() || its.Switching) return;
+        auto folder = std::find_if(m_projects.begin(), m_projects.end(), [&](auto const& each) { return each.Id == project; });
+        if (folder == m_projects.end()) return;
+        std::wstring other;
+        if (auto const& is = folder->Folder; is.size() > 1 && is[1] == L':' && std::iswalpha(is[0]))
+        {
+            other = is;
+            other[0] = std::iswupper(is[0]) ? static_cast<wchar_t>(std::towlower(is[0])) : static_cast<wchar_t>(std::towupper(is[0]));
+        }
+        // What was asked before is not taken any more.
+        ++its.Generation;
+        its.Asking = false;
+        its.Switching = true;
+        its.Refused = false;
+        its.Why.clear();
+        // As it will be, until it is told.
+        for (auto& each : its.All)
+            if (each.Name == server) each.State = on ? L"pending" : L"disabled";
+        TellServers(project, agent);
+        // One change at a time, whatever the project: two of the agent's
+        // processes that write at once lose one of the changes.
+        m_switches.push_back([this, project, agent, server, on, other] { AskServers(project, agent, server, on, other); });
+        if (!m_switching) NextSwitch();
+    }
+
+    void Conversations::NextSwitch()
+    {
+        m_switching = !m_switches.empty();
+        if (!m_switching) return;
+        auto next = std::move(m_switches.front());
+        m_switches.pop_front();
+        next();
+    }
+
+    void Conversations::AskServers(long long project, std::wstring const& agent, std::wstring const& server, bool on, std::wstring const& other)
+    {
+        bool change = !server.empty();
+        auto folder = std::find_if(m_projects.begin(), m_projects.end(), [&](auto const& each) { return each.Id == project; });
+        auto& its = m_servers[{ project, agent }];
+        if (folder == m_projects.end() || m_gone.contains(folder->Folder))
+        {
+            if (!change) return;
+            its.Switching = false;
+            TellServers(project, agent);
+            return NextSwitch();
+        }
+        auto const& who = Agents::Of(agent);
+        auto generation = ++its.Generation;
+        if (!change)
+        {
+            its.Asking = true;
+            TellServers(project, agent);
+        }
+
+        struct Heard
+        {
+            Agents::Servers Is;
+            /// What was last passed on.
+            std::vector<Agents::Server> Told;
+            bool Ever{ false };
+            int Times{ 0 };
+        };
+        auto heard = std::make_shared<Heard>();
+        auto alive = std::weak_ptr(m_alive);
+        auto dispatcher = m_dispatcher;
+        // What is heard is shown at once, though some are still starting.
+        auto pass = [this, project, agent, generation, alive, dispatcher](std::vector<Agents::Server> all, bool more)
+        {
+            dispatcher.TryEnqueue([this, project, agent, generation, alive, all = std::move(all), more]
+            {
+                if (!alive.lock()) return;
+                auto& its = m_servers[{ project, agent }];
+                if (its.Generation != generation) return;
+                Merge(its.All, all, more);
+                its.Told = true;
+                TellServers(project, agent);
+            });
+        };
+        AskIn(agent, who.ServerArguments, folder->Folder, who.ServersQuestion(server, on), 30,
+            [heard, pass, change, answer = who.ServersAnswer, again = who.ServersAgain](std::string& text, std::string& more)
+            {
+                answer(text, heard->Is);
+                if (!heard->Is.Told) return false;
+                heard->Ever = true;
+                if (heard->Is.All != heard->Told) pass(heard->Told = heard->Is.All, heard->Is.More);
+                // What it said may be from before the change.
+                bool before = change && !heard->Is.Switched && heard->Is.Refused.empty();
+                // A change is not kept waiting for servers that start: the
+                // list is asked for again after it.
+                bool starting = !change && (heard->Is.Starting || heard->Is.More);
+                // About as long as a server takes to start, and a little more.
+                if ((!starting && !before) || ++heard->Times >= 15) return true;
+                heard->Is.Told = false;
+                more = again();
+                return false;
+            },
+            [this, heard, project, agent, server, on, other, generation, change, alive, dispatcher]
+            {
+                if (!heard->Ever) Trace::Log(agent + L": did not say which MCP servers there are");
+                dispatcher.TryEnqueue([this, heard, project, agent, server, on, other, generation, change, alive]
+                {
+                    if (!alive.lock()) return;
+                    auto& its = m_servers[{ project, agent }];
+                    bool same = its.Generation == generation;
+                    if (same)
+                    {
+                        its.Asking = false;
+                        its.At = Core::Time::Now();
+                        if (heard->Ever)
+                        {
+                            Merge(its.All, heard->Is.All, heard->Is.More);
+                            its.Told = true;
+                        }
+                    }
+                    if (!change)
+                    {
+                        if (same) TellServers(project, agent);
+                        return;
+                    }
+                    its.Switching = false;
+                    its.Refused = !heard->Is.Switched;
+                    its.Why = heard->Is.Refused;
+                    TellServers(project, agent);
+                    // Those that wait for the user have it with their next message.
+                    if (heard->Is.Switched)
+                        for (auto& each : m_all)
+                            if (each->Is.Project == project && each->Is.Agent == agent && each->Process && !each->Busy()) EndProcess(*each);
+                    // Ready for the next, unless the folder is to be changed
+                    // written the other way too, which is only changed: one
+                    // that has no such server there refuses, which is as good.
+                    auto after = [this, project, agent]
+                    {
+                        auto const& now = m_servers[{ project, agent }];
+                        bool starting = std::any_of(now.All.begin(), now.All.end(), [](auto const& each) { return each.State == L"pending"; });
+                        if (starting && !now.Switching && !now.Asking) AskServers(project, agent, {}, false);
+                        NextSwitch();
+                    };
+                    if (!heard->Is.Switched || other.empty()) return after();
+                    auto const& who = Agents::Of(agent);
+                    auto done = std::make_shared<Agents::Servers>();
+                    AskIn(agent, who.ServerArguments, other, who.ServersQuestion(server, on), 30,
+                        [done, answer = who.ServersAnswer](std::string& text, std::string&)
+                        {
+                            answer(text, *done);
+                            return done->Switched || !done->Refused.empty();
+                        },
+                        [alive, after, dispatcher = m_dispatcher]
+                        {
+                            dispatcher.TryEnqueue([alive, after] { if (alive.lock()) after(); });
+                        });
+                });
+            });
+    }
+
     void Conversations::AskAside(std::wstring const& agent, std::vector<std::string> lines, int seconds, std::function<bool(std::string&)> take, std::function<void()> over)
     {
-        std::thread([program = m_tools[agent].Path, arguments = Agents::Of(agent).PlanArguments, lines = std::move(lines), seconds, take = std::move(take), over = std::move(over)]
+        AskIn(agent, Agents::Of(agent).PlanArguments, {}, std::move(lines), seconds, [take = std::move(take)](std::string& heard, std::string&) { return take(heard); }, std::move(over));
+    }
+
+    void Conversations::AskIn(std::wstring const& agent, std::vector<std::wstring> arguments, std::wstring folder, std::vector<std::string> lines, int seconds,
+                              std::function<bool(std::string&, std::string&)> take, std::function<void()> over)
+    {
+        if (folder.empty())
+        {
+            // Not a project's folder: nothing in one has to do with it.
+            wchar_t temporary[MAX_PATH]{};
+            GetTempPathW(MAX_PATH, temporary);
+            folder = temporary;
+        }
+        std::thread([program = m_tools[agent].Path, arguments = std::move(arguments), folder = std::move(folder), lines = std::move(lines), seconds, take = std::move(take), over = std::move(over)]
         {
             struct Heard
             {
                 std::mutex Lock;
                 std::condition_variable Some;
                 bool Over{ false };
-                std::string Text;
+                std::string Text, Again;
             } heard;
             Native::ChildProcess::Options options;
             options.Program = program;
             options.Arguments = arguments;
-            // Not a project's folder: nothing in one has to do with it.
-            wchar_t folder[MAX_PATH]{};
-            GetTempPathW(MAX_PATH, folder);
             options.Folder = folder;
             options.Raw = [&](std::string_view text)
             {
                 std::lock_guard guard(heard.Lock);
                 if (heard.Over) return;
                 heard.Text += text;
-                if (!take(heard.Text)) return;
-                heard.Over = true;
-                heard.Some.notify_all();
+                std::string again;
+                bool done = take(heard.Text, again);
+                if (!again.empty()) heard.Again = std::move(again);
+                heard.Over = done;
+                if (done || !heard.Again.empty()) heard.Some.notify_all();
             };
             options.Closed = [&]
             {
@@ -250,8 +463,16 @@ namespace Agentur
                 if (process.Started())
                 {
                     for (auto const& line : lines) process.Write(line);
+                    auto until = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
                     std::unique_lock guard(heard.Lock);
-                    heard.Some.wait_for(guard, std::chrono::seconds(seconds), [&] { return heard.Over; });
+                    while (heard.Some.wait_until(guard, until, [&] { return heard.Over || !heard.Again.empty(); }) && !heard.Over)
+                    {
+                        auto again = std::exchange(heard.Again, {});
+                        guard.unlock();
+                        std::this_thread::sleep_for(std::chrono::seconds(1));
+                        process.Write(again);
+                        guard.lock();
+                    }
                     heard.Over = true;
                     guard.unlock();
                     process.CloseInput();

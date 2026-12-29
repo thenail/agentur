@@ -45,6 +45,11 @@ namespace Agentur::Core::Agents
         static std::vector<Attached> FilesIn(Json::Value const* files);
     };
 
+    /// Those that waited for the turn to end, as one: the words one after
+    /// the other, with an empty line between them, and all the files. The
+    /// first one's id. None: an empty one.
+    Message Together(std::vector<Message> messages);
+
     /// The words with the files under them, as Claude Code takes files:
     /// @"C:\a b.txt", each on a line of its own.
     std::wstring WithFiles(Message const& message);

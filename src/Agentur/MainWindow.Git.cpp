@@ -148,9 +148,14 @@ namespace winrt::Agentur::implementation
         bool shown = ChangesPlace().Visibility() == Visibility::Visible;
         auto width = ChatsPage().ActualWidth();
         bool over = shown && (m_changesCover || width < LeastChat + LeastChanges);
-        ChangesColumn().Width(GridLength{ shown && !over ? std::clamp(width * 0.42, LeastChanges, MostChanges) : 0.0, GridUnitType::Pixel });
+        // As the user dragged it, leaving the chats what they need; otherwise a share of the room.
+        int dragged = m_services ? m_services->Settings.ChangesWidth : 0;
+        double wide = dragged > 0 ? std::clamp(static_cast<double>(dragged), LeastChanges, (std::max)(LeastChanges, width - LeastChat))
+                                  : std::clamp(width * 0.42, LeastChanges, MostChanges);
+        ChangesColumn().Width(GridLength{ shown && !over ? wide : 0.0, GridUnitType::Pixel });
         Grid::SetColumn(ChangesPlace(), over ? 0 : 1);
         ChangesPlace().BorderThickness(Thickness{ shown && !over ? 1.0 : 0.0, 0, 0, 0 });
+        ChangesSplitter().Visibility(shown && !over ? Visibility::Visible : Visibility::Collapsed);
         Chats().Visibility(over ? Visibility::Collapsed : Visibility::Visible);
     }
 

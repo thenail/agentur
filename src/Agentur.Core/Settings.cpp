@@ -146,6 +146,7 @@ namespace Agentur::Core
         s.TextSize = *std::min_element(std::begin(TextSizes), std::end(TextSizes), [&](int a, int b) { return std::abs(a - size) < std::abs(b - size); });
         s.Theme = Json::TextOf(root, L"theme");
         s.NavPaneWidth = std::clamp(ReadInt(root, L"navPaneWidth", s.NavPaneWidth), 200, 800);
+        s.ChangesWidth = std::clamp(ReadInt(root, L"changesWidth", s.ChangesWidth), 0, 4000);
         s.NavCollapsed = Json::IsSet(root, L"navCollapsed");
         s.LastShown = Json::TextOf(root, L"lastShown");
         s.LastAgent = Json::TextOf(root, L"lastAgent");
@@ -162,6 +163,9 @@ namespace Agentur::Core
         if (auto models = root.Find(L"models"))
             for (auto const& [agent, choice] : models->Members())
                 if (auto model = Json::TextOf(choice, L"model"); !model.empty()) s.Models[agent] = { model, Json::TextOf(choice, L"effort") };
+        if (auto modes = root.Find(L"permissionModes"))
+            for (auto const& [agent, choice] : modes->Members())
+                if (ModeChoice mode{ Json::TextOf(choice, L"new"), Json::TextOf(choice, L"continued") }; mode != ModeChoice{}) s.Modes[agent] = mode;
         if (auto board = root.Find(L"board"))
             for (auto const& each : board->Items())
                 if (auto id = each.AsString(); id && !id->empty()) s.Board.push_back(*id);
@@ -182,6 +186,7 @@ namespace Agentur::Core
         root.Set(L"textPercent", TextSize);
         root.Set(L"theme", Theme);
         root.Set(L"navPaneWidth", NavPaneWidth);
+        root.Set(L"changesWidth", ChangesWidth);
         root.Set(L"navCollapsed", NavCollapsed);
         root.Set(L"lastShown", LastShown);
         auto board = Json::Value::MakeArray();
@@ -207,6 +212,15 @@ namespace Agentur::Core
             models.Set(agent, each);
         }
         root.Set(L"models", models);
+        auto modes = Json::Value::MakeObject();
+        for (auto const& [agent, choice] : Modes)
+        {
+            auto each = Json::Value::MakeObject();
+            each.Set(L"new", choice.New);
+            each.Set(L"continued", choice.Continued);
+            modes.Set(agent, each);
+        }
+        root.Set(L"permissionModes", modes);
         auto folders = Json::Value::MakeArray();
         for (auto const& folder : TrustedFolders) folders.Append(folder);
         root.Set(L"trustedFolders", folders);

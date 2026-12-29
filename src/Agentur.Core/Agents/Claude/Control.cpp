@@ -204,6 +204,127 @@ namespace Agentur::Core::Agents::Claude::Control
         return true;
     }
 
+    namespace
+    {
+        constexpr wchar_t AskedServers[] = L"servers", Switch[] = L"switch";
+
+        Json::Value Status()
+        {
+            auto request = Json::Value::MakeObject();
+            request.Set(L"subtype", L"mcp_status");
+            return request;
+        }
+    }
+
+    std::vector<std::wstring> ChoreArguments(std::wstring_view about)
+    {
+        // No --permission-prompt-tool: what is not allowed is refused, and
+        // nobody is asked. None of the user's MCP servers are started.
+        return { L"-p", L"--input-format", L"stream-json", L"--output-format", L"stream-json", L"--verbose", L"--no-session-persistence",
+                 L"--strict-mcp-config", L"--permission-mode", L"dontAsk", L"--append-system-prompt", std::wstring(about),
+                 L"--allowedTools", L"Bash(git:*),Read,Grep,Glob" };
+    }
+
+    std::vector<ChorePart> ReadChore(std::string_view line)
+    {
+        std::vector<ChorePart> parts;
+        auto message = Json::Parse(Json::FromUtf8(line));
+        if (!message) return parts;
+        auto type = TextOf(*message, L"type");
+        if (type == L"assistant")
+        {
+            auto inner = message->Find(L"message");
+            auto content = inner ? inner->Find(L"content") : nullptr;
+            if (!content) return parts;
+            for (auto const& each : content->Items())
+            {
+                auto kind = TextOf(each, L"type");
+                if (kind == L"text" && !TextOf(each, L"text").empty()) parts.push_back({ TextOf(each, L"text") });
+                else if (kind == L"tool_use")
+                {
+                    auto input = each.Find(L"input");
+                    ChorePart part;
+                    part.Step = input ? TextOf(*input, L"description") : L"";
+                    part.Command = input ? TextOf(*input, L"command") : L"";
+                    // It goes to the project's folder first, where it is already.
+                    if (part.Command.starts_with(L"cd "))
+                        if (auto then = part.Command.find(L" && "); then != std::wstring::npos) part.Command.erase(0, then + 4);
+                    if (part.Command.empty() && input) part.Command = TextOf(*input, L"file_path");
+                    if (part.Command.empty() && input) part.Command = TextOf(*input, L"pattern");
+                    if (part.Step.empty() && part.Command.empty()) part.Step = TextOf(each, L"name");
+                    parts.push_back(std::move(part));
+                }
+            }
+        }
+        else if (type == L"result")
+        {
+            ChorePart part;
+            part.Over = true;
+            part.Failed = Json::IsSet(*message, L"is_error") || TextOf(*message, L"subtype") != L"success";
+            // Otherwise it is the last of what it wrote, which is there already.
+            if (part.Failed) part.Text = TextOf(*message, L"result");
+            parts.push_back(std::move(part));
+        }
+        return parts;
+    }
+
+    std::vector<std::wstring> ServerArguments()
+    {
+        return { L"-p", L"--input-format", L"stream-json", L"--output-format", L"stream-json", L"--verbose", L"--no-session-persistence" };
+    }
+
+    std::vector<std::string> ServersQuestion(std::wstring_view server, bool on)
+    {
+        std::vector<std::string> lines{ Initialize(Begun) };
+        if (!server.empty())
+        {
+            auto request = Json::Value::MakeObject();
+            request.Set(L"subtype", L"mcp_toggle");
+            request.Set(L"serverName", std::wstring(server));
+            request.Set(L"enabled", on);
+            lines.push_back(Request(Switch, std::move(request)));
+        }
+        lines.push_back(ServersAgain());
+        return lines;
+    }
+
+    std::string ServersAgain() { return Request(AskedServers, Status()); }
+
+    void ServersAnswer(std::string_view line, Servers& into)
+    {
+        auto message = Json::Parse(Json::FromUtf8(line));
+        auto outer = message && TextOf(*message, L"type") == L"control_response" ? message->Find(L"response") : nullptr;
+        if (!outer) return;
+        auto id = TextOf(*outer, L"request_id");
+        bool failed = TextOf(*outer, L"subtype") == L"error";
+        if (id == Switch)
+        {
+            into.Switched = !failed;
+            if (failed) into.Refused = TextOf(*outer, L"error");
+            return;
+        }
+        if (id != AskedServers) return;
+        // One too old to know of it says nothing more if asked again.
+        into.Told = true;
+        into.Starting = into.More = false;
+        auto answer = outer->Find(L"response");
+        if (failed || !answer) return;
+        // The claude.ai connectors may be on their way.
+        into.More = Json::IsSet(*answer, L"connectorsPending");
+        into.All.clear();
+        if (auto list = answer->Find(L"mcpServers"))
+            for (auto const& each : list->Items())
+            {
+                Server server{ TextOf(each, L"name"), TextOf(each, L"source"), TextOf(each, L"status") };
+                if (server.Name.empty()) continue;
+                if (server.Source.empty()) server.Source = TextOf(each, L"scope");
+                if (auto tools = each.Find(L"tools")) server.Tools = static_cast<int>(tools->Items().size());
+                else if (auto count = each.Find(L"toolCount")) server.Tools = static_cast<int>(count->AsNumber().value_or(-1));
+                into.Starting = into.Starting || server.State == L"pending";
+                into.All.push_back(std::move(server));
+            }
+    }
+
     std::optional<std::vector<Usage::Limit>> PlanAnswer(std::string_view line)
     {
         auto message = Json::Parse(Json::FromUtf8(line));

@@ -204,6 +204,22 @@ namespace Agentur::Core::Git
         return blocks;
     }
 
+    Value FileBlocks(std::wstring_view text, std::wstring_view path, Say const& say)
+    {
+        std::vector<Render::DiffRow> rows;
+        bool cut = false;
+        for (auto& line : Render::SplitLines(text))
+        {
+            if (rows.size() == MostWhole) { cut = true; break; }
+            rows.push_back({ L' ', 0, static_cast<int>(rows.size()) + 1, std::move(line) });
+        }
+        // An empty file shows as empty.
+        auto blocks = Value::MakeArray();
+        blocks.Append(Chat::DiffBlock(rows, path));
+        if (cut) blocks.Append(Block(L"label", say(L"GitCut", {})));
+        return blocks;
+    }
+
     Value SizeBlocks(long long before, long long after, Say const& say)
     {
         auto blocks = Value::MakeArray();

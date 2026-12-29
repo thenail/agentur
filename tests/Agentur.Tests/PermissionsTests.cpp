@@ -1,6 +1,7 @@
 #include "Test.h"
 #include "Recording.h"
 #include "Chat/Permissions.h"
+#include "Chat/Describe.h"
 #include "Chat/Shorten.h"
 #include "Times.h"
 
@@ -52,4 +53,28 @@ TEST(Permissions_LongOutputSaysWhatIsMissing)
     CHECK(Chat::IsTooLong(item));
     auto view = Json::WriteCompact(Chat::Describe(Chat::Shortened(item), Recording::English()));
     CHECK(view.find(L"2.0 KB more was too long to keep") != std::wstring::npos);
+}
+
+TEST(Permissions_BypassAllowsOnlyOpenToolRequests)
+{
+    auto request = [](wchar_t const* name, Chat::State state = Chat::State::Open)
+    {
+        Chat::Item item;
+        item.Kind = Chat::Kind::Request;
+        item.Name = name;
+        item.State = state;
+        return item;
+    };
+    CHECK(Chat::IsOpenPermission(request(L"Bash")));
+    CHECK(Chat::IsOpenPermission(request(L"mcp__blender__get_scene")));
+    // Only the user can answer these, also in bypass.
+    CHECK(!Chat::IsOpenPermission(request(L"AskUserQuestion")));
+    CHECK(!Chat::IsOpenPermission(request(L"ExitPlanMode")));
+    CHECK(!Chat::IsOpenPermission(request(L"elicitation")));
+    // Answered already.
+    CHECK(!Chat::IsOpenPermission(request(L"Bash", Chat::State::Done)));
+    CHECK(!Chat::IsOpenPermission(request(L"Bash", Chat::State::Denied)));
+    auto call = request(L"Bash");
+    call.Kind = Chat::Kind::Activity;
+    CHECK(!Chat::IsOpenPermission(call));
 }

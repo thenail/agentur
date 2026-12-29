@@ -35,6 +35,16 @@ namespace Agentur::Core
             bool operator==(ModelChoice const&) const = default;
         };
 
+        /// What a conversation asks about (Agents::Mode) when it starts and
+        /// when it is taken up again; empty: as before, which is the agent's
+        /// default for a new one and as it was left for another.
+        struct ModeChoice
+        {
+            std::wstring New;
+            std::wstring Continued;
+            bool operator==(ModeChoice const&) const = default;
+        };
+
         /// What there is to choose from, in percent.
         static constexpr int TextSizes[]{ 70, 80, 90, 100, 110, 120, 130, 140, 150, 175, 200 };
 
@@ -44,6 +54,8 @@ namespace Agentur::Core
         int IdleMinutes{ 15 };
         /// The left side's width as the user dragged it, in DIPs.
         int NavPaneWidth{ 300 };
+        /// Of Changes beside the chats, as the user dragged it; 0: a share of the window.
+        int ChangesWidth{ 0 };
         /// The left side is only a row of icons, and the chat has the window.
         bool NavCollapsed{ false };
         /// The conversation last on show, to begin with next time.
@@ -77,6 +89,8 @@ namespace Agentur::Core
         /// By the agent. One that is not here starts with what was last used in
         /// the project.
         std::map<std::wstring, ModelChoice> Models;
+        /// By the agent; one that is not here has neither chosen.
+        std::map<std::wstring, ModeChoice> Modes;
         /// The agent last started with, by its id.
         std::wstring LastAgent;
         static constexpr size_t MostRecentFolders = 8;

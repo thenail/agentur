@@ -5,6 +5,7 @@
 #if __has_include("MainWindow.g.cpp")
 #include "MainWindow.g.cpp"
 #endif
+#include <fstream>
 #include <shobjidl.h>
 #include "AppIcon.h"
 #include "CommandLine.h"
@@ -62,8 +63,8 @@ namespace winrt::Agentur::implementation
         add.Tag(box_value(L"new"));
         // Each project has its own; this is for when they have no room.
         add.Visibility(Visibility::Collapsed);
-        // Below, so that each icon stands where its row does.
-        Nav().FooterMenuItems().InsertAt(0, add);
+        // Below, so that each icon stands where its row does; under the line.
+        Nav().FooterMenuItems().InsertAt(1, add);
         m_newItem = add;
         NavTokensText().Text(Strings::Get(L"TokenUse"));
         NavTokensIcon().Child(::Agentur::Icons::Get(L"tokens"));
@@ -124,6 +125,7 @@ namespace winrt::Agentur::implementation
         if (!m_services || Nav().DisplayMode() != NavigationViewDisplayMode::Expanded) return;
         m_services->Settings.NavCollapsed = !Nav().IsPaneOpen();
         m_services->SaveSettings();
+        PlacePaneSplitter();
     }
 
     void MainWindow::Arrange()
@@ -133,6 +135,7 @@ namespace winrt::Agentur::implementation
         SearchArea().Visibility(collapsed ? Visibility::Collapsed : Visibility::Visible);
         PlaceMeters();
         for (auto const& each : m_panels) each->SetCalm(collapsed);
+        PlacePaneSplitter();
         PlaceChats();
         std::wstring title;
         if (auto status = m_page == Shown::Chat && m_panels.size() == 1 ? Status(Panel()->Id()) : nullptr)
@@ -164,7 +167,6 @@ namespace winrt::Agentur::implementation
             ToggleChanges();
         };
         panel->Tokens = [this, raw] { DispatcherQueue().TryEnqueue([this, id = raw->Id()] { ShowTokens(id); }); };
-        panel->InCopy = [this](std::wstring const& project) { NewCopyAsync(project); };
         panel->Reach = [this, raw](bool on) { Reach(raw->Id(), on); };
         // Not from inside its own event.
         panel->Close = [this, index] { DispatcherQueue().TryEnqueue([this, index] { if (auto i = index(); i < m_panels.size()) ClosePanel(i); }); };
@@ -272,7 +274,8 @@ namespace winrt::Agentur::implementation
         // Those on the board come back by themselves.
         auto last = m_panels.back()->Id();
         if (auto status = Status(last); !status || TextOf(*status, L"title").empty()) last = m_services->Settings.LastShown;
-        m_model.Select(Panel()->Id() == m_empty ? std::wstring() : Panel()->Id());
+        // The new one too: it has a row of its own while it is on show.
+        m_model.Select(Panel()->Id());
         if (m_services->Settings.LastShown == last) return;
         m_services->Settings.LastShown = last;
         m_services->SaveSettings();
@@ -311,23 +314,18 @@ namespace winrt::Agentur::implementation
         PlaceChanges();
         if (ChangesPlace().Visibility() == Visibility::Visible) width -= ChangesColumn().Width().Value;
         auto made = Ui::Arrangement::Of(count, static_cast<int>(m_active), width, height);
-        auto one = GridLength{ 1, GridUnitType::Star };
         auto columns = Chats().ColumnDefinitions();
         auto rows = Chats().RowDefinitions();
         while (static_cast<int>(columns.Size()) > made.Columns) columns.RemoveAtEnd();
         while (static_cast<int>(rows.Size()) > made.Rows) rows.RemoveAtEnd();
-        while (static_cast<int>(columns.Size()) < made.Columns)
-        {
-            ColumnDefinition column;
-            column.Width(one);
-            columns.Append(column);
-        }
-        while (static_cast<int>(rows.Size()) < made.Rows)
-        {
-            RowDefinition row;
-            row.Height(one);
-            rows.Append(row);
-        }
+        while (static_cast<int>(columns.Size()) < made.Columns) columns.Append(ColumnDefinition());
+        while (static_cast<int>(rows.Size()) < made.Rows) rows.Append(RowDefinition());
+        // Even again when there are more or fewer of them.
+        if (m_columnShares.size() != static_cast<size_t>(made.Columns)) m_columnShares.assign(static_cast<size_t>(made.Columns), 1.0);
+        if (m_rowShares.size() != static_cast<size_t>(made.Rows)) m_rowShares.assign(static_cast<size_t>(made.Rows), 1.0);
+        for (uint32_t i = 0; i < columns.Size(); ++i) columns.GetAt(i).Width(GridLength{ m_columnShares[i], GridUnitType::Star });
+        for (uint32_t i = 0; i < rows.Size(); ++i) rows.GetAt(i).Height(GridLength{ m_rowShares[i], GridUnitType::Star });
+        PlaceChatSplitters(made);
         for (size_t i = 0; i < m_panels.size(); ++i)
         {
             auto const& place = made.Places[i];
@@ -444,7 +442,7 @@ namespace winrt::Agentur::implementation
             if (!item) continue;
             std::wstring key(unbox_value_or<hstring>(item.Tag(), L""));
             auto drawn = m_drawn.find(key);
-            if (drawn == m_drawn.end() || (drawn->second.Shows.Is != RowKind::Project && drawn->second.Shows.Is != RowKind::Conversation)) return;
+            if (drawn == m_drawn.end() || (drawn->second.Shows.Is != RowKind::Project && drawn->second.Shows.Is != RowKind::Conversation) || drawn->second.Shows.Blank) return;
             m_drag.Key = key;
             m_drag.From = point.Position();
             return;
@@ -659,12 +657,38 @@ namespace winrt::Agentur::implementation
         m_services->SettingsChanged();
     }
 
-    void MainWindow::OnShowNotices(IInspectable const&, RoutedEventArgs const&)
+    fire_and_forget MainWindow::OnShowNotices(IInspectable const&, RoutedEventArgs const&)
     {
-        // Put together by the build, beside the exe.
-        auto folder = ::Agentur::Native::Shell::ExecutablePath();
-        folder = folder.substr(0, folder.find_last_of(L'\\')) + L"\\licenses";
-        if (!::Agentur::Native::Editor::Open(L"ThirdPartyNotices.txt", folder)) ::Agentur::Trace::Log(L"about: the notices cannot be opened");
+        auto strong = get_strong();
+        // Put together by the build, beside the exe; shown here, not in
+        // another program.
+        auto path = ::Agentur::Native::Shell::ExecutablePath();
+        path = path.substr(0, path.find_last_of(L'\\')) + L"\\licenses\\ThirdPartyNotices.txt";
+        std::ifstream file(path, std::ios::binary);
+        std::string bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        if (!file.is_open() || bytes.empty())
+        {
+            ::Agentur::Trace::Log(L"about: the notices cannot be read");
+            co_return;
+        }
+        TextBox text;
+        text.IsReadOnly(true);
+        text.AcceptsReturn(true);
+        text.TextWrapping(TextWrapping::Wrap);
+        text.FontFamily(Media::FontFamily(L"Cascadia Mono, Consolas"));
+        text.FontSize(12);
+        text.Height(480);
+        ScrollViewer::SetVerticalScrollBarVisibility(text, ScrollBarVisibility::Auto);
+        text.Text(::Agentur::Core::Json::FromUtf8(bytes));
+        ContentDialog dialog;
+        dialog.XamlRoot(Root().XamlRoot());
+        dialog.RequestedTheme(Root().ActualTheme());
+        dialog.Resources().Insert(box_value(L"ContentDialogMaxWidth"), box_value(900.0));
+        dialog.Title(box_value(Strings::Get(L"NoticesLink/Content")));
+        dialog.Content(text);
+        dialog.CloseButtonText(Strings::Get(L"Close"));
+        dialog.DefaultButton(ContentDialogButton::Close);
+        co_await dialog.ShowAsync();
     }
 
     void MainWindow::FillThemes()
@@ -704,8 +728,10 @@ namespace winrt::Agentur::implementation
         bool first = std::exchange(m_size, size) == 0;
         // For what has no size of its own.
         Nav().FontSize(14 * size);
-        // Titles are cut off early enough as it is.
-        Nav().OpenPaneLength(std::clamp(300 * size, 300.0, 480.0));
+        // Titles are cut off early enough as it is. As dragged, at the text size there was then (MainWindow.Splitters.cpp).
+        int dragged = m_services ? m_services->Settings.NavPaneWidth : 300;
+        Nav().OpenPaneLength(dragged == 300 ? std::clamp(300 * size, 300.0, 480.0) : std::clamp(dragged * size, 200.0, 1000.0));
+        PlacePaneSplitter();
         if (!first) ::Agentur::Native::TextScale::Refresh(Root());
     }
 
@@ -720,7 +746,7 @@ namespace winrt::Agentur::implementation
             if (m_services->Settings.NavCollapsed) Nav().IsPaneOpen(false);
             // Not PaneOpened and PaneClosed: they come when the pane has
             // stopped moving, and the rest would change after it.
-            Nav().RegisterPropertyChangedCallback(NavigationView::IsPaneOpenProperty(), [this](auto&&, auto&&) { Draw(); });
+            Nav().RegisterPropertyChangedCallback(NavigationView::IsPaneOpenProperty(), [this](auto&&, auto&&) { Draw(); PlacePaneSplitter(); });
             Draw();
             // Ready to write: nothing can have the focus before this.
             if (m_page != Shown::Chat) return;
@@ -741,6 +767,7 @@ namespace winrt::Agentur::implementation
         });
         hear(m_services->UsageChanged, [this] { OnUse(); });
         hear(m_services->ReportArrived, [this](Value const& message) { OnReport(message); });
+        hear(m_services->ServersArrived, [this](Value const& message) { OnServers(message); });
         hear(m_services->SettingsChanged, [this]
         {
             ShowSize();
@@ -1076,7 +1103,7 @@ namespace winrt::Agentur::implementation
             drawn.When = when;
             drawn.Cross = nullptr;
             // Among the unread it says that it is read. What waits for an answer stays until it has one.
-            if (compact || (row.Unread && !row.Bold)) end.Children().Append(when);
+            if (compact || row.Blank || (row.Unread && !row.Bold)) end.Children().Append(when);
             else
             {
                 Button cross;
@@ -1250,6 +1277,8 @@ namespace winrt::Agentur::implementation
         if (drawn == m_drawn.end()) return;
         e.Handled(true);
         auto row = drawn->second.Shows;
+        // Nothing has been said in it: there is nothing to rename, pin or hide.
+        if (row.Blank) return;
         MenuFlyout menu;
         auto add = [&](wchar_t const* text, std::function<void()> what, bool can = true)
         {
@@ -1769,6 +1798,8 @@ namespace winrt::Agentur::implementation
         ChatsChanged();
         Select();
         Arrange();
+        // Its row on the left.
+        DrawSoon();
     }
 
     fire_and_forget MainWindow::BeginInAsync(std::wstring folder, bool keep, std::wstring text, std::wstring agent)
@@ -1897,6 +1928,7 @@ namespace winrt::Agentur::implementation
         if (drawn != m_drawn.end() && drawn->second.Shows.Is == RowKind::Conversation)
         {
             auto row = drawn->second.Shows;
+            if (row.Blank) return ShowEmpty();
             if (GetKeyState(VK_CONTROL) < 0) return PinToBoard(row.Id);
             m_model.Hold(row.Unread ? row.Id : std::wstring());
             Open(row.Id);

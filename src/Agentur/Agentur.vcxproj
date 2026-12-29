@@ -160,6 +160,7 @@
     <ClInclude Include="Rings.h" />
     <ClInclude Include="Library.h" />
     <ClInclude Include="Repositories.h" />
+    <ClInclude Include="FileView.h" />
     <ClInclude Include="WebPage.h" />
     <ClInclude Include="Look.h" />
     <ClInclude Include="Backdrop.h" />
@@ -170,6 +171,9 @@
       <DependentUpon>ChangesPanel.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Resources.h" />
+    <ClInclude Include="Splitter.h">
+      <DependentUpon>Splitter.idl</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Native\Job.h" />
     <ClInclude Include="Native\Gauge.h" />
     <ClInclude Include="Native\PcMeter.h" />
@@ -223,6 +227,7 @@
     <ClCompile Include="Library.cpp" />
     <ClCompile Include="Conversations.Git.cpp" />
     <ClCompile Include="Conversations.Agents.cpp" />
+    <ClCompile Include="Conversations.Others.cpp" />
     <ClCompile Include="MainWindow.Agents.cpp" />
     <ClCompile Include="Native\Credentials.cpp" />
     <ClCompile Include="MainWindow.Git.cpp" />
@@ -240,8 +245,12 @@
       <DependentUpon>ChangesPanel.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Resources.cpp" />
+    <ClCompile Include="Splitter.cpp">
+      <DependentUpon>Splitter.idl</DependentUpon>
+    </ClCompile>
     <ClCompile Include="MainWindow.Use.cpp" />
     <ClCompile Include="MainWindow.Plan.cpp" />
+    <ClCompile Include="MainWindow.Splitters.cpp" />
     <ClCompile Include="MainWindow.Pc.cpp" />
     <ClCompile Include="Native\Job.cpp" />
     <ClCompile Include="Native\Gauge.cpp" />
@@ -279,6 +288,9 @@
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <Midl Include="Splitter.idl">
+      <SubType>Code</SubType>
+    </Midl>
     <Midl Include="ChangesPanel.idl">
       <SubType>Code</SubType>
       <DependentUpon>ChangesPanel.xaml</DependentUpon>

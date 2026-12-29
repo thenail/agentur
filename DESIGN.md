@@ -51,8 +51,8 @@ Kabelpost", Kabelpost's `DESIGN.md` has the details.
 - Agents keep working when the window is closed.
 - A Claude conversation can be followed and answered from the user's phone or
   browser, through Claude Code's own Remote Control (§6).
-- A conversation can have a git worktree of its own, so two agents can work in
-  one project.
+- Several conversations can work in one project at once. Each agent is told which others work in its folder and what they
+  have changed, can send them messages, and commits only its own files. One can also have a git worktree of its own.
 - A read-only Git view shows which files have changed, how many, and by how much. The
   agents do the Git work; Agentur has no commit or push buttons (§11).
 - One read-only page shows the open tasks of every project, from files the agents keep in each (§8).
@@ -200,11 +200,12 @@ src/
     Git/                     reads what git prints: status, counts, commits
     Tasks/                   reads a project's task files (Backlog.md)
     Todo/                    the to-do list of all projects, and the tools agents keep it with
+    Others/                  who else works in a folder, and the tools agents learn it and send with
     Store/                   schema, migrations, queries, FTS
     Render/                  Markdown, diffs, the chat page
     Ui/                      MainModel: what the window shows, and why
     Settings, Json, DateTime, FlyoutPlacement
-  agentur-todo/              a small exe that agents reach the to-do list through
+  agentur-todo/              a small exe that agents reach the to-do list through, and with --others each other
   Agentur/                   the exe
     Host/, Ui/, Panel/       one folder per role
     Native/                  child processes, finding the CLIs, git, credentials, toasts
@@ -266,6 +267,27 @@ characters: the first message, and then as much of the end as there is room for.
 
 Needs you, Working, Queued and Failed go before Background. A conversation with background work that also has
 an unread answer has its title in bold.
+
+**Several in one folder.** Conversations may work in the same folder at the same time, on the same files. Agentur does not keep them
+apart; it tells each agent about the others, so that they keep out of each other's way. A worktree (§11) is still there for
+work that should be apart.
+
+- **Who works where.** The host writes `others.json` in its own folder whenever it changes, and what each has changed at most
+  every two seconds: the conversations that work, wait for the user, are queued or have work in the background, with title, agent,
+  folder and the files that their edit tools have changed since the process started. One open in another program is not among them.
+- **The tools.** `agentur-todo.exe --others` is a second MCP server, `agentur-others`, given to every agent with the to-do list and
+  allowed without asking. `list` names the others in the same folder (as Windows compares folders) and their files. `send` leaves a
+  message for one of them in `messages\` in Agentur's folder. The host looks there every second while an agent runs.
+- **What they are told.** The server's instructions name who was at work when the agent started, and ask it to call `list` at the
+  start of a task that changes files and before it commits, stashes, resets or builds. It is to commit only the files it changed, by name, also
+  when it is alone, since the rest may be the user's, and never with `git add -A`, `commit -a`, `stash`, `reset --hard` or
+  `clean` unless the user asks. It is to leave what another has changed alone, or ask it first. Copilot gets the same as
+  `others.instructions.md` in `agent-rules`.
+- **When another begins.** An agent at work is told once, while it runs, of each conversation that begins a turn in its
+  folder, as a message given to the running turn (*Send now*). One that starts later reads who is there in the instructions.
+- **A message** is passed on only between two that are at work in the same folder. It goes into the running turn, or waits for
+  the next one, and says whom it is from and that it is from another agent, not the user. It shows in the chat as what was sent.
+- There is no bar that suggests a worktree: agents that know of each other could share the folder without one.
 
 **Finding existing conversations.** The host looks at startup, when the window
 opens, and when the folders change.
@@ -537,7 +559,9 @@ Mica, and the same type ramp and spacing. What the window shows lives in
 side and in the search box. The chat's activity lines have dots instead (below). In the message box, its menus and lists they are
 plain, in the text's colour. Small signs that only control the window
 stay plain: chevrons, the pane and window buttons and the pin. So does the tray icon, which follows the
-taskbar's own symbols. Conversations on the left side have a sign of their state instead (below).
+taskbar's own symbols: the logo's two bubbles and three dots ([brand/mark.svg](brand/mark.svg)) as an outline, white or
+black to suit the taskbar, drawn in code by `TrayIcon.cpp` ([brand/tray.svg](brand/tray.svg) is the same drawing).
+It is Agentur's own drawing, not the Segoe glyph it resembles. Conversations on the left side have a sign of their state instead (below).
 
 **Left side**
 
@@ -552,10 +576,11 @@ taskbar's own symbols. Conversations on the left side have a sign of their state
   folders and keep their room when there is none, so the titles are in line. The tooltip and Narrator say
   it in words, with what the agent is doing ("Editing Host.cpp").
 - Small labels before the time tell what differs from the usual, so most rows
-  have none: **Copilot** or **Claude** when the project's conversations use both, **Worktree**
-  (§11) and **Phone** while Remote Control is on (§6). Each comes with its feature, so M2 has the
+  have none: **Worktree** (§11) and **Phone** while Remote Control is on (§6). Each comes with its feature, so M2 has the
   place for them but nothing to put there. With too little room the text is cut
   before the labels are. Narrator reads the title, the state and then the labels.
+- Which agent a conversation has (**Copilot** or **Claude**) is not on the row, where the title needs the room. When the
+  project's conversations use both, the tooltip ends with it and Narrator says it after the state.
 - A project keeps to one line.
 - The five latest conversations show under each project, the rest under "More".
 - Right-click a conversation: rename, pin, pin to the board, open in terminal, hide.
@@ -601,8 +626,10 @@ the button then opens the left side over the chat for a moment.
 
 - The window opens on the conversation last looked at, with what was written but not sent, and
   otherwise on an empty chat, ready to write in. There is no welcome page.
-- What the user has written in an empty chat and not sent is there in the next new conversation too. What Agentur put in the box for them (a task, a fix for the plan,
-  what another agent is to go on with) is for that one only: it goes when they ask for another new conversation or close the window, unless they have changed it.
+- A new conversation the user asks for (Ctrl+N, **+** on a project or All projects, **New conversation** in a menu) begins with an empty message box:
+  what was written in the empty chat before and not sent goes, attached files too. It stays while they only go to other conversations and back, and when the
+  window is closed and opened again. What Agentur puts in the box for them (a task, a fix for the plan, what another agent is to go on with) is put there
+  after it is emptied; when they close the window, it goes unless they have changed it.
 - An empty chat has a greeting and the message box in the middle of the window. When the
   first message is sent, the greeting goes and the box moves to the bottom. This is so with
   the left side open as well.
@@ -615,6 +642,9 @@ the button then opens the left side over the chat for a moment.
   stands in the empty message box, in gray italics. Tab or the right arrow writes it there, to be changed or sent; it is never sent by
   itself. It goes when something else is written or the agent begins again. Claude Code makes it with a short request to the
   same model, which counts toward the plan, and makes none after the first message, in plan mode or near the limit.
+  Agentur starts it with `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=1`: without it, version 2.1.337 outside a terminal suggests only
+  while a switch on Anthropic's side allows it, and after eight turns without seeing anyone at its own keyboard (under Agentur
+  it never does) only at turns 16, 32, 64 and so on. With it, there is a suggestion after every turn the rules above allow.
 - The arrow at the left of the title bar goes back the way the user came, as in a browser: from a conversation to the
   project page, permission history or conversation it was opened from, and from Settings to the chats as they were left.
   A project page comes back with the same tab. What has been removed meanwhile is passed over, and the arrow is grey when there is nothing to go back to.
@@ -630,9 +660,17 @@ the button then opens the left side over the chat for a moment.
 - While dragging, a frame shows where it will land. On a full board it takes the place of the one it is dropped on. One that is pinned already moves.
 - The chats stand side by side, then two by two. Each needs 420 px. When the window is too narrow, the active
   chat is shown and the others wait as tabs.
+- **The lines between the parts can be dragged:** the left side's edge, Changes' edge, and those between chats side by side
+  or two by two. The pointer shows arrows there, and an accent bar while it is dragged. Each line can also be reached with
+  Tab and moved with the arrow keys (16 px, with Ctrl 64), and a double-click or Enter puts it back. The left side and
+  Changes keep their width (`navPaneWidth`, at text size 100 %, and `changesWidth`; 0 is 42 % of the room). A chat keeps
+  300 px beside another and 200 px below one, and the shares are even again when chats come or go. Splitter.cpp,
+  MainWindow.Splitters.cpp.
 - There is one board, for all projects. It is there again when the window is opened.
 - One waiting for its turn stands above the message box, where it can be changed or taken back, and is sent
-  when the turn ends. After **Stop**, a failure or a restart it is kept there until the user sends it.
+  when the turn ends. When several wait, they are sent together as one message, in order, with an empty line between
+  them and all their files, so that the agent reads them in one turn. After **Stop**, a failure or a restart they are
+  kept there until the user sends them.
 - Text appears as it is written. The view follows the end only while the user is
   at the end. Anywhere else a **Latest messages** button at the bottom goes there. It takes the accent colour and says **New messages** when
   something has been written meanwhile.
@@ -645,16 +683,20 @@ the button then opens the left side over the chat for a moment.
 - While an answer is being written, bold, code and links that are still open are shown as if closed, and a table waits for
   its second line, so that Markdown's marks do not flash by.
 - **The agent's task list** is one line in each turn that has one, where the agent made it: "Task list: 3 of 6 done · Running the tests". It is updated there, opens to the
-  tasks, and scrolls with the rest: nothing of it stands by the message box.
+  tasks, and scrolls with the rest. The list as it is now also stands on the message box, as long as some of it is left to do
+  (below).
 - Tool calls are one line each and open on a click. Several commands, reads or searches in
   a row share one line that sums them up (**Summary line** below). A failed one says so without
   being opened. A failed command shows the end of what it printed (**Commands** below).
 - Changes are shown as code in the colours of its language, with line numbers and the words that differ within a line marked.
   In the conversation there is the beginning of it. A click opens the whole over the page, in one column with
   **+** and **−** before what is added and removed. Escape closes it. The Git view has whole changes under each file.
-  A click on a file name opens it in the user's editor at that
-  line: VS Code if installed, otherwise the default app, or one chosen in
-  Settings.
+  A click on a file name opens it over the page, as the Git view does: all of it, with what is not committed marked
+  when git has it among the changes, and the line it names marked and in view. A picture is shown, and a drawing
+  (SVG) above its text. Of a long file the beginning is shown, and what is neither text nor a picture says that it
+  cannot be shown. **A click in Agentur never opens a file in another program**: **Open in the editor** at the top
+  of the viewer does, at that line: VS Code if installed, otherwise the default app, or one chosen in Settings.
+  The same goes for file links in the Git view, a task's number and the third-party notices.
 - **Changes** (Ctrl+Shift+G) in a conversation's or project's menu opens the Git view beside the chat (§11), as does
   the number of changed files on the left.
 - Work done by a sub-agent is folded under the call that started it. What it asks the user is shown also while it is folded.
@@ -703,8 +745,10 @@ card of its own in the chat:
   **Decline**. The card names the MCP server that asks, and warns against giving it passwords. A
   link shows its full address and opens only on a click. A form with a kind of field Agentur does
   not know can only be declined, or answered through **Open in terminal**.
-- **Tasks** is one line above the message box, "3 of 7 · Running the tests", which opens to the
-  list. It is updated in place, not repeated through the chat.
+- **Tasks** is one line on the message box, "Task list: 3 of 7 done · Running the tests", which opens to the
+  list; it stays there when the chat scrolls, and goes when all of it is done. The two are one shape: the line has no edge
+  of its own below, the box's top edge is that line, and the box's top corners are square meanwhile. With messages waiting
+  between them, each has its own edges.
 - **Background task** shows its latest output and has **Stop** for that task alone. Agentur tells
   Claude Code so (`perTaskStopAffordance`), and Esc then stops the turn without ending background
   tasks.
@@ -903,7 +947,7 @@ project and conversation in it is a link to its own page, and the path at the to
   that project, by feature (see *Tasks* in §8). **Todo** has what the Todo page has of this project. **Token use** is as below. *Token use* in
   the project's menu opens this tab. **History** has what is done. **Conversations** has
   all of them in the project, the latest first, and those that are hidden under a heading of their own. Each line has two small buttons,
-  hide (or show again) and delete, and a click on it opens the conversation, which then is on the left again. **Settings** has the project's limits (below),
+  hide (or show again) and delete, and a click on it opens the conversation, which then is on the left again. **Settings** has the project's limits and its MCP servers (below),
   which apply as soon as they are changed. The next press on the project, on any tab, hides its conversations, or shows them again. There is no arrow for that.
 
 - 7 days, 30 days or all time. For all projects, a project and a conversation alike, a graph shows the tokens used, read and written together, added up from the start
@@ -995,7 +1039,9 @@ to type and press Enter. A worktree is chosen in the project's menu instead (§1
   asks for a folder and then sends.
 - The agent is started in the folder at once, so that the first answer comes sooner. If
   nothing is said it ends after the idle time like any other.
-- It has no place on the left until something is said in it, and there is never more than one.
+- While it is on show it has a row of its own, **New conversation**, first in its project, and that row is the one marked, so that the left side
+  says where the user is. It has no time, no menu and no cross, and cannot be dragged. In a closed project it stands under it all the same.
+  When the user goes to another, the row goes; when something is said in it, the row takes its title. There is never more than one.
 
 **Quick window**
 
@@ -1061,7 +1107,7 @@ had it taken away, since each project has its own.
   of its criteria are met. A green dot says that it is at work. When the project has more
   than one status between the first and the last, the line says which.
 - **A click** opens the task under its line: the description, the criteria and the names of the tasks it waits for. A click on its number
-  opens the file in the user's editor.
+  opens the file over the page, as a file name in the chat does.
 - **Agentur never writes the files.** To add, change or finish a task, the user asks the agent. **Have an agent update the tasks**, above
   the list, opens a new chat in the project with a message that asks for it: compare the tasks with the code, the documents and the latest changes, mark
   what is done, correct what is wrong, and add what is left. The user sends it.
@@ -1222,6 +1268,32 @@ its conversations and of what runs for it outside Agentur.
 - What Agentur did not start is not limited. Agentur's own processes have no limits.
 - If Windows refuses a limit, the project's page says so. It is never shown as if it were.
 
+**MCP servers.** Every request carries the tools of every MCP server the agent has, used or not: with a few servers that
+are only for some projects, such as one for Blender, that was 14k tokens a request in projects that never use them. Under the
+limits, the project's **Settings** has a list for each agent that can tell of them: each server with where it comes from
+(the user's own, in every project; the project's `.mcp.json`; this project only; a plugin; claude.ai; the organization),
+how many tools it has, whether it could not start or needs a sign-in, and a switch. **All projects** has one too.
+
+- Agentur keeps no list of its own. Claude Code has one: `/mcp disable` and its `mcp_toggle` request write the
+  servers that are off into the project's entry in `~/.claude.json` (`disabledMcpServers`), for user servers too. So a
+  server turned off here is off in a terminal and in VS Code as well, and one turned off there shows as off here.
+- The list is asked for when the tab is opened, at most every minute: Claude Code is started in the project's folder with
+  the user's servers, without a prompt (`mcp_status`, asked again every second while servers are starting, 15 times at most), and
+  ended. That starts the user's servers for a few seconds. Names come at once, the number of tools once a server has started.
+  Agentur's own to-do server is not in it, since it is only given to the conversations.
+- A switch makes the change with the same kind of process (`mcp_toggle`, then the list again). Claude Code answers when
+  the user's servers have connected, after 2 to 12 seconds; meanwhile the list says that the change is being made and its
+  switches wait. When it is not made, the list says so with the agent's own words.
+- The entries are named by the folder as it is written, and Claude Code keeps `c:\Dev\X` and `C:\Dev\X` apart: tested
+  with 2.1.337, a server turned off under one was on under the other, which is how VS Code and a terminal can differ. So it
+  is changed under the other too, after, and not asked about; a worktree has its project's entry.
+- Changes are made one at a time, for all projects: two of Claude Code's processes that changed the file at the same
+  time lost one of the changes, while one that only ended later, after the change, kept it. Once the change is made, the list is
+  asked for again if a server was still starting.
+- Conversations of the project that are open and do nothing end their process, as when the key changes, and have the
+  change with their next message. One at work keeps what it has until then.
+- Copilot keeps no such list for a folder, only `--disable-mcp-server` for one run. It is to be added with a list of Agentur's own.
+
 **Settings** is one page with few controls. The groups are Agents (one row each: version and how it is paid for, and a button
 only for what is missing), Conversations (how many work at once, whether commands show their output, the permission history, deleting what Agentur has stored), Taskbar and quick
 window, Notifications, Resource use and About. Text size stands first on the page: 70 % to 200 % of what Windows has, 100 % from the start, for all
@@ -1368,7 +1440,15 @@ chosen one has a check mark:
 - **Shift+Tab** in the message box goes to the next one, but never to Bypass, which has to be picked in the menu. Narrator
   says the new one. F6 is the way out of the box backwards.
 - A new conversation begins in Manual. A resumed one keeps its mode, except Bypass: that ends when Agentur is closed.
-- The change is sent at once, also while the agent works. A request already on show still waits for its answer.
+- **In Settings**, under each agent, the user can choose otherwise: **Permission mode for new conversations** (Manual, or the
+  agent's default when it has no Manual, is as above) and **Permission mode when continuing** (As it was left, as above, or a
+  mode). "Continuing" is whenever the agent's program is started again for a conversation that has been written in: after Agentur
+  was closed, or after the program ended because it was idle. Bypass may be chosen for either; then it does not end with Agentur.
+  The lists are the modes the agent last told of, so Copilot has none there before it has run. A change applies at once to the
+  new conversation that is not yet written in, and otherwise from the next start.
+- The change is sent at once, also while the agent works. A request already on show still waits for its answer, except
+  in Bypass: going there allows every tool waiting for permission, as if Allow had been pressed on each. Questions,
+  plans and forms still wait, since only the user can answer them.
 - The button shows what the agent says it uses. If it refuses a mode, the button goes back.
 - Claude Code can go to Bypass only when it was started with `--allow-dangerously-skip-permissions`, so it always is. That
   allows nothing by itself.
@@ -1396,48 +1476,73 @@ trust the files in this folder?" No agent is started without a yes.
 
 The agents do the Git work: committing, pushing, branching, merging, undoing. The user asks
 in the chat, "commit this and push", and the agent runs git under the permissions in §10.
-Agentur shows the result and has no buttons that change the repository. The only exception is
-worktrees, below.
+Agentur shows the result. The only buttons that change the repository are **Commit** and **Sync** in the Git
+view, which an agent does without a conversation, and worktrees, below.
 
 **The Git view** opens beside the chat from **Changes** in the menu of a conversation or project, or the number of files on the left.
 
 ```
-┌──────────────────────────────────────────────────┐
-│ Changes                                        ✕ │
-│ main · 2 commits to push                         │
-│ [Not committed]  [This conversation]  [Commits]  │
-│                                                  │
-│ 3 files changed                         +46 −12  │
-│   M  Host.cpp            src/Kabelpost   +4 −1   │
-│   M  PanelWindow.cpp     src/Kabelpost  +30 −11  │
-│   N  BadgeTests.cpp      tests          +12      │
-└──────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────┐
+│ Changes                                                                ✕ │
+│ main · 2 commits to push                                                 │
+│                                                                          │
+│ Not committed                       │ Commits                            │
+│ (Commit)  (Sync)                    │ Fix the tray badge     1 file · 2h │
+│ ┌─────────────────────────────────┐ │ Count tokens by model  4 files · 1d│
+│ │ Show what changed   git status  │ │ …                                  │
+│ │ Committed "Fix the tray badge" ✕│ │                                    │
+│ └─────────────────────────────────┘ │                                    │
+│ ☑ 3 files changed          +46 −12  │                                    │
+│ ☑ M Host.cpp        src/Kab…  +4 −1 │                                    │
+│ ☐ M PanelWindow.cpp src/Kab… +30 −11│                                    │
+│ ☑ N BadgeTests.cpp  tests     +12   │                                    │
+└──────────────────────────────────────────────────────────────────────────┘
 ```
 
 - It follows the active chat. In a window too narrow for both (under 800 px beside the left side) it lies
-  over the chat. Opened from another project on the left it is headed "Changes in Kabelpost", and has no
-  **This conversation**.
+  over the chat. Opened from another project on the left it is headed "Changes in Kabelpost".
+- **Two lists**, with no tabs: **Not committed** on the left and **Commits** on the right, a line between them.
+  Each scrolls by itself, under its heading. Under 520 px wide they are one above the other.
+  The line between them is dragged (or moved with the arrow keys) to give one more room; a double click
+  makes them even again. How they share the room is kept.
 - **The heading** has the branch, and how many commits there are to push or pull. Agentur never
   contacts the server, so this is as of the last fetch, and the tooltip says so.
 - **Not committed** is everything git sees as changed in the folder, whoever changed it: the
   agent's edits, what its commands did, and the user's own work. It has the number of files and
   lines, then each file with its state (new, modified, deleted, renamed, or **!** for in conflict) and lines.
   Files already staged are marked. New files are counted one by one; ignored files are left out.
-- **This conversation** is what this conversation has changed, also after it is committed. In a
-  worktree of its own it is everything since the starting commit, and so complete. Elsewhere it is
-  the edits the agent reported. Files changed by a command it ran are not included, and the page
-  says so.
+- **Commit and Sync** are above the list in **Not committed**, and what the agent says below them; those stay in
+  place while the files scroll.
+- **Each file has a box**, ticked: a file unticked is left out of Commit, and the agent is told to leave it as it is
+  and unstage it if it is staged. The box on the line with the number ticks or unticks all. Commit is off when
+  nothing is ticked. What is unticked is kept while the view is open on that project, and is not stored.
+- **Commit and Sync** each start Claude Code in the project's folder with
+  a task: Commit commits everything that is ticked, with a message in the style of the latest commits and the project's own rules,
+  and does not push; Sync fetches, pulls (rebasing if git asks how), and pushes, setting an upstream on origin if
+  there is none. On a conflict it aborts, so that all is as it was, and names the files.
+  - It keeps no conversation (`--no-session-persistence`), is told that nobody can answer, and may run git and
+    read files and nothing else (`--permission-mode dontAsk --allowedTools "Bash(git:*),Read,Grep,Glob"`): all else
+    is refused without asking. It is told never to force, skip hooks or discard changes. None of the user's MCP
+    servers are started.
+  - What it says, and each command with what it is for, is shown below the buttons while it works, in the language
+    of Agentur. That stays until it is closed with its cross or the next one begins, in the UI process only: it is
+    never stored, and is gone when the window closes. The host runs it, so it goes on without the window.
+  - One at a time per project; the buttons are off meanwhile, and Commit when nothing has changed. It is ended after
+    ten minutes. It needs Claude Code, also in a project whose conversations are Copilot's: only it can be told to
+    refuse all else without asking.
+  - Git is read again when it says something, so the list follows at once.
 - **Commits** lists the latest 50 on the branch, with title, time and number of files. The ones not
   pushed are marked.
 - **A file** opens to its diff, drawn as in the chat. A click on its name, also in a commit, opens all of it over the chat,
   with **+** and **−** before the lines added and removed, and the first change in view. It has a cross;
   Esc closes it too, and so does choosing a conversation. A deleted file opens as it was. A file whose diff is over 2 MB or 20,000
-  lines shows only the lines around the changes, and a long new file its beginning. In **This conversation**, without a worktree, there are only the edits the
+  lines shows only the lines around the changes, and a long new file its beginning. Without git there are only the edits the
   agent reported, and not the rest of the file. Pictures and other binary files show their size before and after.
 - **When a commit appears** while an agent works, the chat gets a notice: "New commit: Fix the tray
   badge · 1 file". It comes from the repository, not from reading the agent's commands, so it does
-  not claim who made it. It is noticed only while the window is open; the Commits tab has them all.
-- **Without git**, or in a folder not under git, only **This conversation** is shown.
+  not claim who made it. It is noticed only while the window is open; the Commits list has them all.
+- **Without git**, or in a folder not under git, there is one list: it shows what the conversation has
+  changed, as the agent reported its edits. Files changed by a command it ran are not included, and the page says so.
 
 **How it is read**
 
@@ -1470,14 +1575,13 @@ and only when the user chooses it: the copy must exist before there is an agent 
 - Agentur runs `git worktree add`, so it works the same for every agent. The
   copy goes in `%USERPROFILE%\.agentur\worktrees\<project>\<name>`, on a new branch
   `agentur/<name>` from the current commit. If the name is taken it gets a number. The commit is kept in
-  the store, so that **This conversation** can show everything since.
+  the store.
 - The conversation is listed under its project, with the label **Worktree**. A new one started from it
   begins in the project.
 - Uncommitted work and ignored files, such as `.env` and `node_modules`, are not in
   the copy. The dialog says so.
-- When a new conversation is begun in a folder where another agent is working, a bar in the empty chat
-  suggests a worktree. It does not stop the user, and once closed it stays away for that folder until
-  the window is opened again.
+- Agentur does not suggest a worktree when another agent works in the folder: the agents are told of each other
+  instead (§5, Several in one folder).
 - **Finishing:** the conversation's menu on the left has Copy branch name and Remove worktree. Merging
   is done by asking the agent.
 - **Removing** checks first. The dialog lists uncommitted files and commits on no other branch, and says that
@@ -1545,7 +1649,7 @@ set. If the variable is already set in Windows, that is shown too.
   imitate one. The page sends back a choice and the request's id, and the host checks that the request
   is still open. Previews are asked for as Markdown, not HTML.
 - **Links** show their real target and open in the browser on a click. Only `https`,
-  `http` and `mailto` do. File links open in the editor and never run a file.
+  `http` and `mailto` do. File links open over the page or in the editor and never run a file.
 - **Starting programs.** Arguments are passed as a list to a full path, never through a
   shell. The npm version's `.cmd` file is followed to the script it starts.
 - **Link messages** are accepted only from Agentur's own executable, since they can allow
@@ -1570,7 +1674,7 @@ As in Kabelpost, published as nagel.se:
 - Code signing through SignPath, if it accepts Agentur as well.
 - Website, privacy statement and support at a page of its own under nagel.se.
 - Open source under the MIT licence, as Kabelpost.
-- **Third-party notices** open from About in Settings, and come with every package: the licences of what is in
+- **Third-party notices** open from About in Settings, in a dialog of their own, and come with every package: the licences of what is in
   `third_party/`. For Midnight and Daylight they have the MIT licences of GitHub's theme for VS Code (Copyright (c) 2020 Primer)
   and of Primer (Copyright (c) 2018 GitHub Inc.), and the line
   "Colors based on GitHub Theme for VS Code and Primer, by GitHub. Not affiliated with or endorsed by GitHub."
@@ -1603,7 +1707,7 @@ Each milestone ends with a working, testable app.
 | **M3** | Copilot | ACP client, capabilities, the form card for both agents, Copilot through the same UI with no special cases outside `Agents/`. The test for technical text passes with the Copilot recordings from M0. |
 | **M4** | Side by side | Up to four chats, queue and limit, messages waiting their turn, `/` and `@`, attachments. Resource use: CPU and memory first, then GPU. Limits for all agents and per project. |
 | **M5** | Taskbar and phone | Panel with Allow once and Deny, badge, notifications, the quick window and its shortcut, start with Windows, asking before quitting. Remote Control, with requests answered on the phone closing in Agentur. |
-| **M6** | Git | The Git view with files, counts, diffs and commits, the count on the left, commit notices, opening in the editor. Creating, suggesting and safely removing worktrees. |
+| **M6** | Git | The Git view with files, counts, diffs and commits, the count on the left, commit notices, opening in the editor. Creating and safely removing worktrees. |
 | **M6b** | Tasks | The tasks of each project, read from Backlog.md's files, opening a task, and starting a conversation from one. Tests read files written by the real Backlog.md. |
 | **M6c** | Agent count | The number of running sub-agents in the message box, with its list and **Stop** (§8), for both agents. Tests with recordings cover one and several, in the foreground and background, and a background command that is not counted. Copilot is tested offline only. |
 | **M7** | Ship | Setup pages for both agents, 19 languages, accessibility pass, Store listing, installer, website and privacy page, answers on the agents' terms. |

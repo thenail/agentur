@@ -1,5 +1,6 @@
 #include "Test.h"
 #include "Chat/Describe.h"
+#include "Git/Chores.h"
 #include "Git/Git.h"
 #include "Git/View.h"
 #include "Json.h"
@@ -141,6 +142,21 @@ TEST(Git_DrawsDiffs)
     CHECK_EQ(size_t(5001), DiffBlocks(all, L"x", Keys(), true).Items().at(0).Find(L"rows")->Items().size());
     CHECK_EQ(size_t(2), DiffBlocks(all, L"x", Keys()).Items().size());
     CHECK_EQ(std::wstring(L"512 B \x2192 1.5 KB"), TextOf(SizeBlocks(512, 1536, Keys()).Items().at(0), L"text"));
+
+    // A file as it is, from the chat: every line unchanged, numbered from 1.
+    auto plain = FileBlocks(L"one\r\ntwo\n", L"C:\\x\\a.cpp", Keys()).Items().at(0);
+    auto const& unchanged = plain.Find(L"rows")->Items();
+    CHECK_EQ(size_t(2), unchanged.size());
+    CHECK_EQ(std::wstring(L" "), unchanged.at(1).Items().at(0).AsString().value_or(L""));
+    CHECK_EQ(0, unchanged.at(1).Items().at(1).AsInt().value_or(-1));
+    CHECK_EQ(2, unchanged.at(1).Items().at(2).AsInt().value_or(-1));
+    CHECK_EQ(std::wstring(L"two"), unchanged.at(1).Items().at(3).AsString().value_or(L""));
+    CHECK_EQ(std::wstring(L"cpp"), TextOf(plain, L"lang"));
+    CHECK_EQ(size_t(1), FileBlocks(lines, L"x", Keys()).Items().size());
+    std::wstring long_;
+    for (size_t i = 0; i <= MostWhole; ++i) long_ += L"a\n";
+    CHECK_EQ(std::wstring(L"GitCut"), TextOf(FileBlocks(long_, L"x", Keys()).Items().at(1), L"text"));
+    CHECK_EQ(size_t(0), FileBlocks(L"", L"x", Keys()).Items().at(0).Find(L"rows")->Items().size());
 }
 
 TEST(Git_GathersEdits)
@@ -174,4 +190,22 @@ TEST(Git_CommitNotice)
     item.Input = *Json::Parse(LR"({"title":"Fix the tray badge","files":3})");
     auto view = Chat::Describe(item, { Keys(), L"C:\\X", {} });
     CHECK_EQ(std::wstring(L"NoticeCommit|Fix the tray badge \x00B7 FilesMany|3"), TextOf(view, L"line"));
+}
+
+TEST(Git_ChoresAreCommitAndSync)
+{
+    CHECK(IsChore(L"commit") && IsChore(L"sync"));
+    CHECK(!IsChore(L"push") && !IsChore(L""));
+    CHECK(ChorePrompt(L"push", L"en-US").empty());
+    // Commit does not push, and Sync does not commit.
+    CHECK(ChorePrompt(L"commit", L"").find(L"Do not push") != std::wstring::npos);
+    CHECK(ChorePrompt(L"sync", L"").find(L"Do not commit") != std::wstring::npos);
+    CHECK(ChorePrompt(L"sync", L"sv").find(L"tag is sv") != std::wstring::npos);
+    // The files the user unticked are named, and only for a commit.
+    auto some = ChorePrompt(L"commit", L"", { L"src/a.cpp", L"notes.txt" });
+    CHECK(some.find(L"\n- src/a.cpp") != std::wstring::npos && some.find(L"\n- notes.txt") != std::wstring::npos);
+    CHECK(some.find(L"git restore --staged") != std::wstring::npos);
+    CHECK(ChorePrompt(L"commit", L"").find(L"leave these files out") == std::wstring::npos);
+    CHECK(ChorePrompt(L"sync", L"", { L"src/a.cpp" }).find(L"src/a.cpp") == std::wstring::npos);
+    CHECK(ChoreAbout().find(L"--force") != std::wstring::npos);
 }

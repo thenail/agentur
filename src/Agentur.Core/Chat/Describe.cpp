@@ -924,6 +924,12 @@ namespace Agentur::Core::Chat
 
     bool IsCommand(std::wstring_view tool) { return tool == L"Bash" || tool == L"PowerShell"; }
 
+    bool IsOpenPermission(Item const& item)
+    {
+        return item.Kind == Kind::Request && item.State == State::Open
+            && item.Name != L"AskUserQuestion" && item.Name != L"ExitPlanMode" && item.Name != L"elicitation";
+    }
+
     bool IsHidden(std::wstring_view tool)
     {
         constexpr std::wstring_view hidden[]{ L"ToolSearch", L"TaskGet", L"TaskList", L"TaskCreate", L"TaskUpdate",

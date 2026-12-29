@@ -72,6 +72,9 @@ namespace Agentur::Core::Ui
         Sign Shows{ Sign::None };
         bool Bold{ false };
         bool Pinned{ false };
+        /// The new conversation on show, with nothing said in it yet: a row
+        /// of its own, first in its project, while it is the one on show.
+        bool Blank{ false };
         /// A project above the line.
         bool Favorite{ false };
         /// Project: open. MoreProjects: they are shown.
@@ -101,7 +104,8 @@ namespace Agentur::Core::Ui
         /// How many files are changed and not committed.
         void SetFiles(std::map<long long, int> files) { m_files = std::move(files); }
 
-        /// Shown whatever else is: it is in the chat.
+        /// Shown whatever else is: it is in the chat. One with nothing said in
+        /// it yet is "New conversation".
         void Select(std::wstring id)
         {
             m_selected = std::move(id);

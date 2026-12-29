@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 #include <windows.h>
+#include "Agents/Servers.h"
 #include "Agents/Session.h"
 #include "Chat/Describe.h"
 
@@ -104,6 +105,17 @@ namespace Agentur::Core::Agents
         /// Names more folders to read instructions from, separated by commas.
         /// For an agent that is not told by the tools how to keep the list.
         std::wstring RulesVariable;
+
+        /// The MCP servers it has in a project, and turning one on or off
+        /// there (DESIGN.md section 8, "MCP servers"): what to start with, in
+        /// the project's folder; what to write, with the change first if there
+        /// is a server to change; what the answer says, which is taken off what
+        /// was heard; and what to write to ask again while some are starting.
+        /// Empty for an agent that cannot.
+        std::vector<std::wstring> ServerArguments;
+        std::vector<std::string> (*ServersQuestion)(std::wstring_view server, bool on){ nullptr };
+        void (*ServersAnswer)(std::string& heard, Servers& into){ nullptr };
+        std::string (*ServersAgain)(){ nullptr };
     };
 
     std::vector<Agent> const& All();

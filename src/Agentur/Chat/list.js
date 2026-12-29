@@ -146,6 +146,21 @@ function limitsOf(limits) {
     limits.full && make('label', { class: 'tick' }, make('input', { type: 'checkbox', checked: limits.fullOn, 'data-key': 'limit full ', onchange: (e) => post('button', { key: 'limit full ' + (e.target.checked ? 1 : 0) }) }), make('span', {}, limits.full)))]
 }
 
+/** The MCP servers an agent has in the project, each with a switch. */
+function serversOf(section) {
+  const row = (r) => make('label', { class: 'tick server' },
+    // Not disabled while a change is made, which would take the focus away.
+    make('input', { type: 'checkbox', role: 'switch', checked: r.on, 'aria-disabled': r.locked && 'true', 'data-key': r.key, onchange: (e) => {
+      if (r.locked) e.target.checked = r.on
+      else post('button', { key: r.keys[e.target.checked ? 1 : 0] })
+    } }),
+    make('span', { class: 'what' }, make('span', {}, r.name), r.about && make('span', { class: 'about' }, r.about)))
+  return [make('h2', {}, section.name), make('div', { class: 'limits' }, ...section.rows.map(row),
+    section.wait && make('div', { class: 'why', role: 'status' }, section.wait),
+    section.refused && make('div', { class: 'why refused', role: 'alert' }, section.refused),
+    make('div', { class: 'why' }, section.note))]
+}
+
 function tableOf(table) {
   const cell = (tag, text, i, key) => make(tag, { class: i < table.words ? '' : 'number' }, key && i === 0 ? make('a', { tabIndex: 0, 'data-key': key, onclick: () => post('under', { key }) }, text) : text)
   return [make('h2', {}, table.name), make('div', { class: 'table' }, make('table', { class: 'figures' },
@@ -177,6 +192,7 @@ function tokenLines() {
   if (view.choices) lines.push(make('div', { class: 'periods' }, ...view.choices.map((c) => make('button', { class: 'button', 'aria-pressed': String(!!c.on), 'data-key': 'choice ' + c.key, onclick: () => post('button', { key: c.key }) }, c.text))))
   if (view.charts) lines.push(make('div', { class: 'charts' }, ...view.charts.map(graphOf)))
   if (view.limits) lines.push(...limitsOf(view.limits))
+  for (const section of view.servers ?? []) lines.push(...serversOf(section))
   return lines.concat((view.tables ?? []).flatMap(tableOf))
 }
 

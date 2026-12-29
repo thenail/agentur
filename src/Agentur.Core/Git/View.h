@@ -32,6 +32,8 @@ namespace Agentur::Core::Git
     Json::Value DiffBlocks(std::wstring_view diff, std::wstring_view path, Chat::Say const& say, bool whole = false);
     /// For one that git does not know yet: all of it is new.
     Json::Value NewFileBlocks(std::wstring_view text, std::wstring_view path, Chat::Say const& say, bool whole = false);
+    /// For one that has not changed: each line as it is, with its number.
+    Json::Value FileBlocks(std::wstring_view text, std::wstring_view path, Chat::Say const& say);
     /// For what is not text; a size of -1 is none.
     Json::Value SizeBlocks(long long before, long long after, Chat::Say const& say);
 

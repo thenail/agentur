@@ -18,6 +18,8 @@ namespace winrt::Agentur::implementation
         void Show(std::wstring const& title, Value const& view);
         /// What is under a line: { blocks, link?, button? }.
         void Tell(std::wstring const& key, Value const& details);
+        /// A file, over the page: what FileView::Open sends.
+        void ShowFile(Value const& opened) { Post(opened); }
         void Leave();
         /// The text size from Settings, when it changes.
         void ShowSize();

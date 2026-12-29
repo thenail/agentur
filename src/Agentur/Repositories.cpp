@@ -2,6 +2,7 @@
 #include "Repositories.h"
 #include <algorithm>
 #include <cwctype>
+#include "Agents/Message.h"
 #include "Git/View.h"
 #include "Native/Git.h"
 #include "Strings.h"
@@ -21,6 +22,8 @@ namespace Agentur
         /// No more of a file than this is shown, or has its lines counted.
         constexpr size_t MostText = 2 * 1024 * 1024;
         constexpr long long MostCounted = 32 * 1024 * 1024;
+        /// A picture larger than this opens in the editor.
+        constexpr size_t MostPicture = 16 * 1024 * 1024;
         constexpr ULONGLONG LongAgo = 5 * 60 * 1000;
         /// New ones that the chat is told of at once.
         constexpr int MostNew = 5;
@@ -321,6 +324,84 @@ namespace Agentur
             {
                 return std::pair{ SizeAt(folder, commit + L"~:" + (file.From.empty() ? file.Path : file.From)), SizeAt(folder, commit + L":" + file.Path) };
             }, whole);
+        }, std::move(then));
+    }
+
+    void Repositories::Whole(std::wstring const& folder, std::wstring const& path, Blocks then)
+    {
+        // As the Git view shows it, when git has it among what has changed.
+        if (auto repository = Of(folder); repository && repository->Git && !repository->Top.empty())
+        {
+            auto top = repository->Top;
+            std::replace(top.begin(), top.end(), L'/', L'\\');
+            if (!top.ends_with(L'\\')) top += L'\\';
+            if (path.size() > top.size() && _wcsnicmp(path.c_str(), top.c_str(), top.size()) == 0)
+            {
+                auto within = path.substr(top.size());
+                std::replace(within.begin(), within.end(), L'\\', L'/');
+                for (auto const& each : repository->Now.Files)
+                {
+                    bool folderOf = each.Untracked && each.Path.ends_with(L'/') && _wcsnicmp(within.c_str(), each.Path.c_str(), each.Path.size()) == 0;
+                    if (!folderOf && _wcsicmp(within.c_str(), each.Path.c_str()) != 0) continue;
+                    auto file = each;
+                    if (folderOf) file = File{ within, {}, Change::New, false, true };
+                    // A picture is shown as one below.
+                    if (file.Binary || file.Is == Change::Deleted) break;
+                    file.Path = within;
+                    DiffSince(folder, {}, file, std::move(then), true);
+                    return;
+                }
+            }
+        }
+        Ask<Value>([path]
+        {
+            auto blocks = Value::MakeArray();
+            auto label = [&](std::wstring text)
+            {
+                auto block = Value::MakeObject();
+                block.Set(L"t", L"label");
+                block.Set(L"text", std::move(text));
+                blocks.Append(block);
+            };
+            auto picture = [&](std::wstring const& kind, std::string_view bytes)
+            {
+                auto block = Value::MakeObject();
+                block.Set(L"t", L"image");
+                block.Set(L"src", L"data:" + kind + L";base64," + Core::Agents::Base64(bytes));
+                blocks.Append(block);
+            };
+            // What cannot be shown says so, with the editor a click away.
+            auto notShown = [&](long long size)
+            {
+                label(Strings::Get(L"FileNotShown"));
+                if (size >= 0) label(Core::Chat::Bytes(size));
+                return blocks;
+            };
+            long long size = -1;
+            auto bytes = TextIn(path, MostPicture, &size);
+            if (!bytes) return notShown(-1);
+            if (auto kind = Core::Agents::PictureKind(*bytes); !kind.empty())
+            {
+                if (size > static_cast<long long>(MostPicture)) return notShown(size);
+                picture(kind, *bytes);
+                return blocks;
+            }
+            if (IsBinary(*bytes)) return notShown(size);
+            // Of a long one, its beginning.
+            bool cut = size > static_cast<long long>(MostText);
+            if (cut)
+            {
+                bytes->resize(MostText);
+                // Not halfway through a letter.
+                while (!bytes->empty() && (static_cast<unsigned char>(bytes->back()) & 0xC0) == 0x80) bytes->pop_back();
+                if (!bytes->empty() && static_cast<unsigned char>(bytes->back()) >= 0xC0) bytes->pop_back();
+            }
+            // A drawing is shown too, above what it is made of; as a picture
+            // it runs nothing.
+            if (!cut && path.size() > 4 && _wcsicmp(path.c_str() + path.size() - 4, L".svg") == 0) picture(L"image/svg+xml", *bytes);
+            for (auto const& block : Core::Git::FileBlocks(Core::Json::FromUtf8(*bytes), path, Say()).Items()) blocks.Append(block);
+            if (cut && blocks.Items().size() == 1) label(Strings::Get(L"GitCut"));
+            return blocks;
         }, std::move(then));
     }
 

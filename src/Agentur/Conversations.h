@@ -1,5 +1,6 @@
 #pragma once
 
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -13,6 +14,7 @@
 #include "Json.h"
 #include "Library.h"
 #include "Native/ChildProcess.h"
+#include "Others/Others.h"
 #include "Resources.h"
 #include "Settings.h"
 #include "Store/Store.h"
@@ -140,6 +142,9 @@ namespace Agentur
             /// They stay until the user says so: the turn was stopped or
             /// failed, or Agentur was closed.
             bool Held{ false };
+            /// Those beside it in its folder that its agent knows of, since
+            /// its process started.
+            std::set<std::wstring> Introduced;
 
             /// Nothing has been said in it, and it is nowhere but here.
             bool Empty() const { return Is.Title.empty(); }
@@ -180,6 +185,23 @@ namespace Agentur
         /// something. Both are called on a thread of their own: take with all
         /// that was heard and it has not taken off, until it is true, and then over.
         void AskAside(std::wstring const& agent, std::vector<std::string> lines, int seconds, std::function<bool(std::string&)> take, std::function<void()> over);
+        /// The same with other arguments, in a folder (none: a folder of no
+        /// project). take may give a line to write a second later.
+        void AskIn(std::wstring const& agent, std::vector<std::wstring> arguments, std::wstring folder, std::vector<std::string> lines, int seconds,
+                   std::function<bool(std::string& heard, std::string& again)> take, std::function<void()> over);
+        /// The MCP servers that each agent has in a project (DESIGN.md section
+        /// 8, "MCP servers"), asked for when the user looks at them.
+        void LookAtServers(long long project);
+        /// Turns one on or off there, in the folder as Agentur writes it and
+        /// then with its drive letter written the other way, since the agent
+        /// may keep the two apart. Asks for them all again with it.
+        void SwitchServer(long long project, std::wstring const& agent, std::wstring const& server, bool on);
+        /// other: the folder written the other way, to make the change there
+        /// too once it is made, never at the same time.
+        void AskServers(long long project, std::wstring const& agent, std::wstring const& server, bool on, std::wstring const& other = {});
+        void TellServers(long long project, std::wstring const& agent);
+        /// The change that waits longest, if no other is being made.
+        void NextSwitch();
         void OnLimits(std::wstring const& agent, std::vector<Core::Usage::Limit> const& limits, bool all = false);
         /// Whose key its use is paid with: "own", the one given to Agentur;
         /// "windows", one in the environment; or empty.
@@ -234,6 +256,12 @@ namespace Agentur
         /// Takes away those that were made and never used.
         void ForsakeCopies();
         void TellEdits(Conversation& conversation, std::wstring const& path);
+        /// Git work in the Changes view (DESIGN.md section 11): an agent that
+        /// keeps no conversation does it, and what it says goes to the window.
+        /// leave: files a commit is not to have.
+        void DoChore(std::wstring const& folder, std::wstring const& what, std::wstring const& language, std::vector<std::wstring> const& leave);
+        /// The folders that one runs in.
+        std::set<std::wstring> m_chores;
         /// All of a conversation, some items at a time, on the reader's own
         /// thread, and then done on this one.
         void ReadThrough(Conversation& conversation, std::function<void(std::vector<Core::Chat::Item> const&)> take, std::function<void()> done);
@@ -241,6 +269,25 @@ namespace Agentur
         void TellPermissions(Core::Json::Value const& message);
         void TellTokens(Core::Json::Value const& message);
         void OnCommitted(Core::Json::Value const& message);
+
+        // Those in the same folder (Conversations.Others.cpp)
+        /// Those at work, and with files what each has changed.
+        std::vector<Core::Others::Working> Workers(bool files) const;
+        /// Writes which work, when it has changed, and tells those at work
+        /// of the ones that began beside them.
+        void TellOthers();
+        /// Its process starts, and its agent reads who is beside it.
+        void Introduce(Conversation& conversation);
+        /// What one has sent another.
+        void PassOn();
+        /// To the turn that is running, or the next one.
+        void Give(Conversation& conversation, std::wstring const& text);
+        std::wstring m_othersSign;
+        std::string m_othersText;
+        ULONGLONG m_othersAt{ 0 };
+        bool m_othersTold{ false };
+        /// Those whose turn was running when last looked.
+        std::set<std::wstring> m_othersWorking;
 
         // What the window is told
         Core::Json::Value Status(Conversation const& conversation) const;
@@ -293,6 +340,8 @@ namespace Agentur
         Core::AppSettings const& m_settings;
         /// Settings.Models as they were when last looked at.
         std::map<std::wstring, Core::AppSettings::ModelChoice> m_chosenModels;
+        /// Settings.Modes, likewise.
+        std::map<std::wstring, Core::AppSettings::ModeChoice> m_chosenModes;
         std::unique_ptr<Resources> m_resources;
         std::function<void(Core::Json::Value const&)> m_send;
         std::unique_ptr<Core::Store::Store> m_store;
@@ -330,6 +379,26 @@ namespace Agentur
         };
         /// Only here, never kept: it is personal.
         std::map<std::wstring, Reported> m_reports;
+        struct Listed
+        {
+            std::vector<Core::Agents::Server> All;
+            /// They have been told of.
+            bool Told{ false };
+            bool Asking{ false };
+            /// A server is being turned on or off.
+            bool Switching{ false };
+            /// The last change was not made, and why, in the agent's words.
+            bool Refused{ false };
+            std::wstring Why;
+            double At{ 0 };
+            /// What is heard for an older question is not taken.
+            int Generation{ 0 };
+        };
+        /// By project and agent.
+        std::map<std::pair<long long, std::wstring>, Listed> m_servers;
+        /// Changes to them, made one at a time.
+        std::deque<std::function<void()>> m_switches;
+        bool m_switching{ false };
         std::map<std::wstring, Asked> m_lists;
         /// There is a window, or was.
         bool m_wantsLists{ false };

@@ -12,6 +12,8 @@
 #include "Trace.h"
 #include "WebPage.h"
 #include "Native/Editor.h"
+#include "FileView.h"
+#include "Render/Markdown.h"
 
 using namespace winrt;
 using namespace Microsoft::UI::Xaml;
@@ -26,7 +28,7 @@ namespace winrt::Agentur::implementation
 {
     namespace
     {
-        constexpr wchar_t const* PageTexts[]{ L"PageShowAll", L"GitStaged", L"Close" };
+        constexpr wchar_t const* PageTexts[]{ L"PageShowAll", L"GitStaged", L"GitInCommit", L"Close" };
 
         Core::Chat::Say Say()
         {
@@ -120,6 +122,13 @@ namespace winrt::Agentur::implementation
                         if (!status) return;
                         auto did = TextOf(*status, L"state") + L"\n" + TextOf(*status, L"doing");
                         if (std::exchange(m_did, did) != did) m_soon.Start();
+                    }),
+                    m_services->ChoreChanged.Add([this](std::wstring const& folder)
+                    {
+                        if (folder != m_folder) return;
+                        // What it did is seen at once, and not ten seconds later.
+                        if (m_services->Settings.Trusts(m_folder)) m_services->Git->Look(m_folder, Repositories::Why::Now);
+                        Draw();
                     }) };
     }
 
@@ -130,6 +139,7 @@ namespace winrt::Agentur::implementation
         m_services->Git->Changed.Remove(m_heard[0]);
         m_services->EditsArrived.Remove(m_heard[1]);
         m_services->ConversationChanged.Remove(m_heard[2]);
+        m_services->ChoreChanged.Remove(m_heard[3]);
         m_heard.clear();
         m_services->Git->SetDetailed({});
         m_pageReady = false;
@@ -175,7 +185,6 @@ namespace winrt::Agentur::implementation
             m_since.clear();
             m_edits.clear();
             m_sinceKnown = m_editsKnown = false;
-            if (conversation.empty() && m_tab == L"conversation") m_tab = L"now";
         }
         if (m_services->Settings.Trusts(m_folder))
         {
@@ -189,19 +198,13 @@ namespace winrt::Agentur::implementation
 
     void ChangesPanel::OnRefresh(IInspectable const&, RoutedEventArgs const&) { m_services->Git->Look(m_folder, Repositories::Why::Asked); }
 
-    void ChangesPanel::Choose(std::wstring const& tab)
-    {
-        m_tab = tab;
-        Fetch();
-        Draw();
-    }
-
     void ChangesPanel::Fetch()
     {
         auto repository = m_services->Git->Of(m_folder);
         auto key = ViewKey();
         auto weak = get_weak();
-        bool conversation = m_tab == L"conversation" || (repository && !repository->Git);
+        // Only without git: with it, what the conversation did is among the rest.
+        bool conversation = repository && !repository->Git;
         if (conversation && !m_conversation.empty())
         {
             if (auto base = Base(); !base.empty())
@@ -222,7 +225,7 @@ namespace winrt::Agentur::implementation
                 m_services->Send(message);
             }
         }
-        else if (m_tab == L"commits" && repository && repository->Git)
+        else if (repository && repository->Git)
         {
             auto now = std::pair{ repository->Now.Commit, repository->Now.Ahead };
             if (m_commitsKnown && m_commitsOf == now) return;
@@ -292,23 +295,27 @@ namespace winrt::Agentur::implementation
         ToolTipService::SetToolTip(BranchText(), tip.empty() ? nullptr : box_value(tip));
         RefreshButton().Visibility(git && repository->Slow() ? Visibility::Visible : Visibility::Collapsed);
 
-        // Without git there is only what the agent has told.
-        auto tab = !known || git ? m_tab : std::wstring(L"conversation");
-        if (tab == L"conversation" && m_conversation.empty()) tab = L"now";
+        // With git, what is not committed beside the commits; without, only
+        // what the agent has told.
         auto view = Value::MakeObject();
-        if (tab == L"now" && git)
+        if (git)
         {
             auto const& now = repository->Now;
             view = Core::Git::FileRows(now.Files, now.Total, repository->Within, say);
             view.Set(L"counting", !repository->Counted);
             if (now.Files.empty()) view.Set(L"nothing", Strings::Get(L"NothingChanged"));
+            view.Set(L"chore", ChoreView(!now.Files.empty(), Core::Git::SyncText(now, say)));
+            view.Set(L"pick", true);
+            auto commits = Value::MakeObject();
+            commits.Set(L"commits", Core::Git::CommitRows(m_commits, Core::Time::Now(), say, Strings::Language()));
+            if (repository->Now.Commit.empty()) commits.Set(L"nothing", Strings::Get(L"NoCommits"));
+            view.Set(L"history", commits);
+            auto headings = Value::MakeObject();
+            headings.Set(L"now", Strings::Get(L"GitTab_now"));
+            headings.Set(L"commits", Strings::Get(L"GitTab_commits"));
+            view.Set(L"headings", headings);
         }
-        else if (tab == L"commits" && git)
-        {
-            view.Set(L"commits", Core::Git::CommitRows(m_commits, Core::Time::Now(), say, Strings::Language()));
-            if (repository->Now.Commit.empty()) view.Set(L"nothing", Strings::Get(L"NoCommits"));
-        }
-        else if (tab == L"conversation")
+        else if (known && !m_conversation.empty())
         {
             bool copy = !Base().empty();
             view = copy ? Core::Git::FileRows(m_since, 0, repository->Within, say) : Core::Git::EditRows(m_edits, m_folder, say);
@@ -318,19 +325,53 @@ namespace winrt::Agentur::implementation
         else if (known) view.Set(L"nothing", Strings::Get(L"NoGit"));
         view.Set(L"type", L"view");
         view.Set(L"key", ViewKey());
-        auto tabs = Value::MakeArray();
-        if (git)
-            for (auto id : { L"now", L"conversation", L"commits" })
-            {
-                if (std::wstring_view(id) == L"conversation" && m_conversation.empty()) continue;
-                auto each = Value::MakeObject();
-                each.Set(L"id", id);
-                each.Set(L"text", Strings::Get((std::wstring(L"GitTab_") + id).c_str()));
-                each.Set(L"on", tab == id);
-                tabs.Append(each);
-            }
-        view.Set(L"tabs", tabs);
         Post(view);
+    }
+
+    Core::Json::Value ChangesPanel::ChoreView(bool changed, std::wstring const& sync) const
+    {
+        auto found = m_services->Chores.find(m_folder);
+        auto const* chore = found == m_services->Chores.end() ? nullptr : &found->second;
+        bool running = chore && chore->Running;
+        auto view = Value::MakeObject();
+        auto buttons = Value::MakeArray();
+        for (auto [id, text, tip, on] : { std::tuple{ L"commit", L"ChoreCommit", L"ChoreCommitTip", changed }, std::tuple{ L"sync", L"ChoreSync", L"ChoreSyncTip", true } })
+        {
+            auto button = Value::MakeObject();
+            button.Set(L"id", id);
+            button.Set(L"text", Strings::Get(text));
+            auto told = Strings::Get(tip);
+            if (std::wstring_view(id) == L"sync" && !sync.empty()) told += L"\n" + sync;
+            button.Set(L"tip", told);
+            button.Set(L"off", running || !on);
+            buttons.Append(button);
+        }
+        view.Set(L"buttons", buttons);
+        if (!chore) return view;
+        auto log = Value::MakeArray();
+        for (auto const& each : chore->Said.Items())
+        {
+            auto line = Value::MakeObject();
+            if (auto text = TextOf(each, L"text"); !text.empty()) line.Set(L"html", Core::Render::MarkdownToHtml(text));
+            else
+            {
+                line.Set(L"step", TextOf(each, L"step"));
+                line.Set(L"command", TextOf(each, L"command"));
+            }
+            log.Append(line);
+        }
+        auto problem = chore->Problem == L"noAgent" ? Strings::Get(L"ChoreNoAgent")
+                     : !running && chore->Failed && log.Items().empty() ? Strings::Get(L"ChoreStopped") : std::wstring();
+        if (!problem.empty())
+        {
+            auto line = Value::MakeObject();
+            line.Set(L"problem", problem);
+            log.Append(line);
+        }
+        view.Set(L"log", log);
+        if (running) view.Set(L"working", Strings::Get(chore->What == L"sync" ? L"ChoreSyncing" : L"ChoreCommitting"));
+        else view.Set(L"failed", chore->Failed);
+        return view;
     }
 
     void ChangesPanel::ShowSize()
@@ -378,7 +419,7 @@ namespace winrt::Agentur::implementation
         {
             if (auto file = FileIn(m_inCommit[commit], key)) m_services->Git->DiffIn(m_folder, commit, *file, then, whole);
         }
-        else if (m_tab == L"now" && InGit())
+        else if (InGit())
         {
             if (auto file = FileIn(m_services->Git->Of(m_folder)->Now.Files, key)) m_services->Git->Diff(m_folder, *file, then, whole);
         }
@@ -408,6 +449,7 @@ namespace winrt::Agentur::implementation
             SetCover(false);
             auto texts = Value::MakeObject();
             for (auto key : PageTexts) texts.Set(key, Strings::Get(key));
+            for (auto key : ::Agentur::FileView::Texts) texts.Set(key, Strings::Get(key));
             auto hello = Value::MakeObject();
             hello.Set(L"type", L"texts");
             hello.Set(L"texts", texts);
@@ -416,7 +458,6 @@ namespace winrt::Agentur::implementation
             Post(hello);
             Draw();
         }
-        else if (type == L"tab") Choose(id);
         else if (type == L"open") OpenFile(id, TextOf(*message, L"commit"));
         else if (type == L"whole")
         {
@@ -424,6 +465,38 @@ namespace winrt::Agentur::implementation
             OpenFile(id, TextOf(*message, L"commit"), true);
         }
         else if (type == L"shut") SetCover(false);
+        else if (type == L"chore")
+        {
+            auto chore = m_services->Chores.find(m_folder);
+            bool running = chore != m_services->Chores.end() && chore->second.Running;
+            if (running || !InGit() || !m_services->Settings.Trusts(m_folder)) return;
+            auto ask = Link::Make(Link::Type::DoChore);
+            ask.Set(L"folder", m_folder);
+            ask.Set(L"what", id);
+            ask.Set(L"language", Strings::Language());
+            if (id == L"commit")
+            {
+                // The files the user unticked, of those that have changed.
+                auto const& files = m_services->Git->Of(m_folder)->Now.Files;
+                auto leave = Value::MakeArray();
+                size_t left = 0;
+                if (auto list = message->Find(L"leave"))
+                    for (auto const& each : list->Items())
+                        if (auto path = each.AsString(); path && FileIn(files, *path))
+                        {
+                            leave.Append(*path);
+                            ++left;
+                        }
+                if (!files.empty() && left >= files.size()) return;
+                if (left) ask.Set(L"leave", leave);
+            }
+            m_services->Send(ask);
+        }
+        else if (type == L"unchore")
+        {
+            if (auto found = m_services->Chores.find(m_folder); found != m_services->Chores.end() && !found->second.Running) m_services->Chores.erase(found);
+            Draw();
+        }
         else if (type == L"commit")
         {
             // Only one that is on the list.
@@ -446,8 +519,12 @@ namespace winrt::Agentur::implementation
             auto repository = m_services->Git->Of(m_folder);
             if (repository && repository->Git && path.find(L':') == std::wstring::npos) path = repository->Top + L"/" + path;
             std::replace(path.begin(), path.end(), L'/', L'\\');
-            ::Agentur::Native::Editor::Open(path, m_folder);
+            ::Agentur::FileView::Open(*m_services->Git, path, m_folder, [weak = get_weak()](Value const& told)
+            {
+                if (auto self = weak.get(); self && !self->m_heard.empty()) self->Post(told);
+            });
         }
+        else if (type == L"edit") ::Agentur::FileView::Edit(TextOf(*message, L"path"));
         else if (type == L"close")
         {
             if (Close) Close();

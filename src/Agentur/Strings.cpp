@@ -114,4 +114,13 @@ namespace Agentur::Strings
             if (level == value) return Get(key);
         return Core::Chat::Humanize(level);
     }
+
+    std::wstring Mode(std::wstring const& value, std::wstring const& name)
+    {
+        constexpr std::pair<wchar_t const*, wchar_t const*> known[]{ { L"default", L"ModeManual" }, { L"acceptEdits", L"ModeEdits" },
+            { L"plan", L"ModePlan" }, { L"auto", L"ModeAuto" }, { L"bypassPermissions", L"ModeBypass" } };
+        for (auto const& [mode, key] : known)
+            if (value == mode) return Get(key);
+        return name.empty() ? Core::Chat::Humanize(value) : name;
+    }
 }
