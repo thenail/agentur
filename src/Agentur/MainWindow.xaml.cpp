@@ -142,7 +142,7 @@ namespace winrt::Agentur::implementation
             auto state = Ui::MainModel::StateOf(*status);
             if (!title.empty() && (state == Ui::Showing::Waiting || state == Ui::Showing::Queued))
                 title += L" \x00B7 " + Strings::Get(state == Ui::Showing::Waiting ? L"StateWaiting" : L"StateQueued");
-            if (!title.empty() && !TextOf(*status, L"phone").empty()) title += L" \x00B7 " + Strings::Get(L"PhoneLabel");
+            if (!title.empty() && !TextOf(*status, L"phone").empty()) title += L" \x00B7 " + Strings::Get(L"PhoneTag");
         }
         // The chat has no heading then.
         AppTitleBar().Subtitle(collapsed ? title : L"");

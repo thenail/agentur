@@ -1125,9 +1125,6 @@
   <data name="PhoneTitle" xml:space="preserve">
     <value>Беседа с телефона</value>
   </data>
-  <data name="PhoneLabel" xml:space="preserve">
-    <value>Телефон</value>
-  </data>
   <data name="PhoneTag" xml:space="preserve">
     <value>Удалённо</value>
   </data>

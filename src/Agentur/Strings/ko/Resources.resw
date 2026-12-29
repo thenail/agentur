@@ -1125,9 +1125,6 @@
   <data name="PhoneTitle" xml:space="preserve">
     <value>휴대폰에서 대화하기</value>
   </data>
-  <data name="PhoneLabel" xml:space="preserve">
-    <value>휴대폰</value>
-  </data>
   <data name="PhoneTag" xml:space="preserve">
     <value>원격</value>
   </data>

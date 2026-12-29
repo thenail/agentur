@@ -80,7 +80,7 @@ TEST(Main_SaysWhatThePhoneCanReach)
     given.Conversations[0].Set(L"phone", L"on");
     auto rows = given.Rows();
     CHECK_EQ(rows[1].Labels.size(), size_t{ 1 });
-    CHECK_EQ(rows[1].Labels[0], std::wstring(L"Phone"));
+    CHECK_EQ(rows[1].Labels[0], std::wstring(L"Remote"));
     CHECK(rows[2].Labels.empty());
 }
 

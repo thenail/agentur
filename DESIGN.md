@@ -495,7 +495,7 @@ Agentur uses Claude Code's own and adds no server, protocol or phone app.
 
 - **Available on your phone** is a switch in a Claude conversation's **…** menu, off by
   default. Typing `/rc` or `/remote-control` does the same, as in Anthropic's VS Code
-  extension. While on, the left side shows a **Phone** label (§8), and the menu
+  extension. While on, the left side shows a **Remote** label (§8), and the menu
   has **Open in browser** and **Copy link**. The bar under the message box has a
   **Remote** tag in the accent color right after the model; it opens the same two and a
   way to turn it off.
@@ -626,7 +626,7 @@ It is Agentur's own drawing, not the Segoe glyph it resembles. Conversations on 
   folders and keep their room when there is none, so the titles are in line. The tooltip and Narrator say
   it in words, with what the agent is doing ("Editing Host.cpp").
 - Small labels before the time tell what differs from the usual, so most rows
-  have none: **Worktree** (§11) and **Phone** while Remote Control is on (§6). Each comes with its feature, so M2 has the
+  have none: **Worktree** (§11) and **Remote** while Remote Control is on (§6). Each comes with its feature, so M2 has the
   place for them but nothing to put there. With too little room the text is cut
   before the labels are. Narrator reads the title, the state and then the labels.
 - Which agent a conversation has (**Copilot** or **Claude**) is not on the row, where the title needs the room. When the
@@ -1449,8 +1449,8 @@ describe them, since it has no colours for backgrounds and text, so they are bui
 | Borders | `#444d56` | `#d1d9e0` |
 | Text | `#e1e4e8` | `#1f2328` |
 | Secondary and faintest text | `#a3abb3` | `#59636e` |
-| Links and accent | `#79b8ff` | `#0969da` |
-| Main button, with white text | `#005cc5` | `#0969da` |
+| Links and accent | `#e879f9` | `#a21caf` |
+| Main button, with white text | `#c026d3` | `#c026d3` |
 | Good, and the green dot | `#34d058` | `#1a7f37` |
 | Needs an answer, the orange dot | `#ffab70` | `#9a6700` |
 | Bad | `#f97583` | `#d1242f` |
@@ -1468,7 +1468,7 @@ from Primer, GitHub's design system (`@primer/primitives` 11.10.1). In Midnight,
 GitHub's `#959da5` and `#6a737d`, bad has the colour of its errors in code, and the changed part of an added line is fainter,
 so that all can be read well enough. The left side is as the window, where GitHub's is `#1f2428`.
 
-- The main button is blue, where GitHub's is green: green means that something went well in Agentur.
+- The accent is the logo's fuchsia, not GitHub's blue: the main button has its darker colour (`#c026d3`, [brand/mark.svg](brand/mark.svg)), and links have its lighter one in Midnight, which can be read on the dark, and a darker one in Daylight. GitHub's main button is green, but green means that something went well in Agentur.
 - The window has one plain colour in Mica's place, with no wallpaper and no veil. The pages show it through their
   holes, as they do a picture.
 - WinUI's controls and the pages take their colours from the same table, so that the two cannot differ.

@@ -1125,9 +1125,6 @@
   <data name="PhoneTitle" xml:space="preserve">
     <value>通过手机对话</value>
   </data>
-  <data name="PhoneLabel" xml:space="preserve">
-    <value>手机</value>
-  </data>
   <data name="PhoneTag" xml:space="preserve">
     <value>远程</value>
   </data>

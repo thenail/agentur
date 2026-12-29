@@ -204,7 +204,7 @@ namespace Agentur::Core::Ui
             // Which agent is not on the row, where the title needs the room: only in the tip and for Narrator.
             auto agent = several ? Agents::Of(TextOf(each, L"agent")).Short : std::wstring();
             if (!TextOf(each, L"worktree").empty()) row.Labels.push_back(say(L"WorktreeLabel", {}));
-            if (!TextOf(each, L"phone").empty()) row.Labels.push_back(say(L"PhoneLabel", {}));
+            if (!TextOf(each, L"phone").empty()) row.Labels.push_back(say(L"PhoneTag", {}));
             row.When = Time::Short(Number(each, L"used"), now, say);
             row.Tip = row.Title + L"\n" + (row.Bold ? say(L"UnreadAnswer", {}) + L" \x00B7 " : L"") + row.Second + (agent.empty() ? L"" : L" \x00B7 " + agent);
             row.Spoken = row.Title + L", " + (row.Bold ? say(L"SpokenUnread", {}) + L", " : L"") + row.Second;

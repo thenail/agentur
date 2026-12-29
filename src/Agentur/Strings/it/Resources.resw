@@ -1125,9 +1125,6 @@
   <data name="PhoneTitle" xml:space="preserve">
     <value>Conversazione dal telefono</value>
   </data>
-  <data name="PhoneLabel" xml:space="preserve">
-    <value>Telefono</value>
-  </data>
   <data name="PhoneTag" xml:space="preserve">
     <value>Remoto</value>
   </data>

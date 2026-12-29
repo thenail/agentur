@@ -1125,9 +1125,6 @@
   <data name="PhoneTitle" xml:space="preserve">
     <value>Conversation from the phone</value>
   </data>
-  <data name="PhoneLabel" xml:space="preserve">
-    <value>Phone</value>
-  </data>
   <data name="PhoneTag" xml:space="preserve">
     <value>Remote</value>
   </data>
