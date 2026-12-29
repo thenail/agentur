@@ -15,11 +15,30 @@ Packaged, the app does some things differently, decided at run time:
 - **Agents and terminals** are started outside the package, so that what they install or write under `AppData` is where other programs see it.
 - **Notifications** use the package's own identity.
 
-## Before the first submission
+## The app in the Store
 
-1. Reserve the name **Agentur** in [Partner Center](https://partner.microsoft.com/dashboard/apps-and-games/overview). The `Identity Name` in [Package.appxmanifest](Package.appxmanifest) is a guess until then: take the real one from **Product management > Product identity**.
-2. Get an answer from Anthropic on its terms.
-3. Put the website in place ([site](../../site/README.md)): the listing links to its privacy page. Create the address agentur@nagel.se, which the site, the listing and **Report this answer** use.
+| | |
+|---|---|
+| Store ID | **9NQCCZ17FXKJ** |
+| Page, once live | https://apps.microsoft.com/detail/9NQCCZ17FXKJ |
+| Identity name | `10870thenail.Agentur` |
+| Publisher | `CN=29C2969E-723A-4E87-9379-787C2F8BA50C` (thenail) |
+
+[Package.appxmanifest](Package.appxmanifest) holds the identity from **Product management > Product identity** in [Partner Center](https://partner.microsoft.com/dashboard/products/9NQCCZ17FXKJ/overview); `python -I tools\store.py identity` compares the two. The website, with the privacy page the listing links to, is [site](../../site/README.md).
+
+Before the first submission: an answer from Anthropic on its terms. The address agentur@nagel.se, which the site, the listing and **Report this answer** use, is a Cloudflare Email Routing rule on nagel.se that forwards to the same inbox as kabelpost@nagel.se.
+
+## Uploading
+
+[tools/store.py](../../tools/store.py) is Kabelpost's: it talks to the Store's submission API with the Entra app that Partner Center trusts (credentials in the file `AGENTUR_STORE_ENV` names, by default the same as Kabelpost's; never printed). It takes `build\store\Agentur-store-*.msix`.
+
+```powershell
+python -I tools\store.py status
+python -I tools\store.py draft             # first submission: fills the draft from listing.json, uploads; no commit
+python -I tools\store.py update notes.txt  # later versions: packages replaced, release notes, committed
+```
+
+The age ratings, the generative-AI declaration and the `runFullTrust` reason are set in Partner Center only, so the first submission is finished and submitted there. A draft's upload URL runs out after a day or so: `store.py discard`, then `draft` again. The Store refuses a package whose version is not higher than the last.
 
 ## The submission
 
@@ -34,7 +53,7 @@ Packaged, the app does some things differently, decided at run time:
 
 ## Listing
 
-[listing.json](listing.json) has the text in all 19 languages the app speaks: what every language shares at the top, and under `listings` each language's short description, description, features, search terms, release notes and picture captions. It has the same form as Kabelpost's, whose `tools\store.py` can send it.
+[listing.json](listing.json) has the text in all 19 languages the app speaks: what every language shares at the top, and under `listings` each language's short description, description, features, search terms, release notes and picture captions. `tools\store.py draft` sends every language there, each with its own screenshots or the English ones.
 
 The names Claude Code, GitHub Copilot, Anthropic and GitHub are used only to say what Agentur works with. Their logos are not used, and the text says that Agentur is not affiliated with them.
 

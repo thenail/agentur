@@ -2,7 +2,7 @@
 
 Agentur's website: a start page, the privacy statement and the terms of use, in English and Swedish.
 Static HTML built from `content/<lang>/*.html` by `build.mjs`, to be served by a Cloudflare Worker
-(`src/worker.js`) in the same way as kabelpost.nagel.se. **It has not been deployed yet.**
+(`src/worker.js`) in the same way as kabelpost.nagel.se, at https://agentur.nagel.se/ since 29 December 2026.
 
 - **Edit a page:** change `content/en/<page>.html` and `content/sv/<page>.html` together. The first
   line of each is its title and description as JSON.

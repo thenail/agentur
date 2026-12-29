@@ -6,8 +6,8 @@
 
   Identity Name, Publisher and PublisherDisplayName must be exactly the values
   Partner Center gives the app (Product management > Product identity). The
-  publisher's are the account's own, as for Kabelpost. The NAME IS A GUESS
-  until "Agentur" is reserved there: check it before the first upload.
+  publisher's are the account's own, as for Kabelpost. Store ID 9NQCCZ17FXKJ;
+  python -I tools\store.py identity checks them.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
