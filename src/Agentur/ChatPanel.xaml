@@ -31,8 +31,47 @@
 
         <!-- All that the models have written in the conversation. Never together with the heading -->
         <Grid x:Name="Above" Margin="32,0,32,0" MaxWidth="812">
-            <Button x:Name="TokensButton" HorizontalAlignment="Right" Style="{StaticResource SubtleButton}" Width="Auto" MinWidth="28" Height="Auto" MinHeight="28" Padding="8,0,8,0" Click="OnTokens" Visibility="Collapsed">
+            <Button x:Name="TokensButton" HorizontalAlignment="Right" Style="{StaticResource SubtleButton}" Width="Auto" MinWidth="28" Height="Auto" MinHeight="28" Padding="8,0,8,0" Visibility="Collapsed">
                 <TextBlock x:Name="TokensText" Style="{StaticResource SecondaryCaption}" />
+                <Button.Flyout>
+                    <!-- How fast it has written in the last minute, as Task Manager draws the processor -->
+                    <Flyout x:Name="PaceFlyout" Placement="BottomEdgeAlignedRight">
+                        <Grid Width="320" RowSpacing="4" ColumnSpacing="12">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PaceHeading" Style="{StaticResource StrongText}" VerticalAlignment="Bottom" />
+                            <TextBlock x:Name="PaceTop" Grid.Column="1" Style="{StaticResource SecondaryCaption}" VerticalAlignment="Bottom" />
+                            <Border x:Name="PaceGraph" Grid.Row="1" Grid.ColumnSpan="2" Width="320" Height="110" BorderThickness="1"
+                                    BorderBrush="{ThemeResource AccentFillColorDefaultBrush}">
+                                <Canvas Width="318" Height="108">
+                                    <Path x:Name="PaceGrid" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="1" Opacity="0.22" />
+                                    <Polygon x:Name="PaceArea" Fill="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.18" />
+                                    <Polyline x:Name="PaceLine" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" />
+                                </Canvas>
+                            </Border>
+                            <TextBlock x:Name="PaceSpan" Grid.Row="2" Style="{StaticResource SecondaryCaption}" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="0" Style="{StaticResource SecondaryCaption}" />
+                            <TextBlock x:Name="PaceNowText" Grid.Row="3" Margin="0,8,0,0" />
+                            <TextBlock x:Name="PaceNow" Grid.Row="3" Grid.Column="1" Margin="0,8,0,0" Style="{StaticResource StrongText}" HorizontalAlignment="Right" />
+                            <TextBlock x:Name="PaceHighestText" Grid.Row="4" />
+                            <TextBlock x:Name="PaceHighest" Grid.Row="4" Grid.Column="1" HorizontalAlignment="Right" />
+                            <TextBlock x:Name="PaceAverageText" Grid.Row="5" />
+                            <TextBlock x:Name="PaceAverage" Grid.Row="5" Grid.Column="1" HorizontalAlignment="Right" />
+                            <HyperlinkButton x:Name="PaceAll" Grid.Row="6" Grid.ColumnSpan="2" Margin="-12,4,0,-4" Click="OnTokens" />
+                        </Grid>
+                    </Flyout>
+                </Button.Flyout>
             </Button>
         </Grid>
 
@@ -86,17 +125,6 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <!-- While Remote Control is on, as VS Code shows a remote at the left of its status bar -->
-                        <Button x:Name="RemoteTag" MinHeight="24" Height="24" Padding="8,0,9,1" Margin="0,0,2,0" CornerRadius="4" Visibility="Collapsed"
-                                Style="{StaticResource AccentButtonStyle}">
-                            <Button.Flyout>
-                                <MenuFlyout x:Name="RemoteMenu" Placement="TopEdgeAlignedLeft" />
-                            </Button.Flyout>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE8EA;" FontSize="12" />
-                                <TextBlock x:Name="RemoteText" Style="{StaticResource ChoiceText}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
-                            </StackPanel>
-                        </Button>
                         <Button x:Name="AttachButton" Width="28" Height="28" Padding="0" Background="Transparent" BorderBrush="Transparent" Click="OnAttach">
                             <FontIcon Glyph="&#xE710;" FontSize="16" />
                         </Button>
@@ -118,13 +146,31 @@
                         <FontIcon x:Name="CacheIcon" Glyph="&#xE823;" FontSize="16" Style="{StaticResource SecondaryIcon}" />
                         <TextBlock x:Name="CacheMinutes" Style="{StaticResource SecondaryCaption}" VerticalAlignment="Center" />
                     </StackPanel>
-                    <Button x:Name="ModelButton" Grid.Column="3" MinHeight="24" Padding="10,0,10,1" Margin="4,0,0,0" CornerRadius="12"
-                            Background="{ThemeResource SubtleFillColorSecondaryBrush}" BorderBrush="Transparent">
-                        <Button.Flyout>
-                            <MenuFlyout x:Name="ModelMenu" Placement="Top" />
-                        </Button.Flyout>
-                        <TextBlock x:Name="ModelText" Style="{StaticResource ChoiceText}" TextTrimming="CharacterEllipsis"><Run x:Name="ModelName" /><Run x:Name="ModelEffort" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></TextBlock>
-                    </Button>
+                    <!-- Left-aligned, so the tag follows the model and the model's name gives way when space runs out -->
+                    <Grid Grid.Column="3" HorizontalAlignment="Left" ColumnSpacing="6" Margin="4,0,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="ModelButton" MinHeight="24" Padding="10,0,10,1" CornerRadius="12"
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}" BorderBrush="Transparent">
+                            <Button.Flyout>
+                                <MenuFlyout x:Name="ModelMenu" Placement="Top" />
+                            </Button.Flyout>
+                            <TextBlock x:Name="ModelText" Style="{StaticResource ChoiceText}" TextTrimming="CharacterEllipsis"><Run x:Name="ModelName" /><Run x:Name="ModelEffort" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></TextBlock>
+                        </Button>
+                        <!-- While Remote Control is on -->
+                        <Button x:Name="RemoteTag" Grid.Column="1" MinHeight="24" Height="24" Padding="8,0,9,1" CornerRadius="4" Visibility="Collapsed"
+                                Style="{StaticResource AccentButtonStyle}">
+                            <Button.Flyout>
+                                <MenuFlyout x:Name="RemoteMenu" Placement="TopEdgeAlignedLeft" />
+                            </Button.Flyout>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8EA;" FontSize="12" />
+                                <TextBlock x:Name="RemoteText" Style="{StaticResource ChoiceText}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                     <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
                         <!-- How much of the model's context the conversation takes up -->
                         <Button x:Name="ContextButton" Width="28" Height="28" Padding="0" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed">

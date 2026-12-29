@@ -39,6 +39,9 @@ namespace Agentur::Core::Ui
         value.Set(L"cpuLimit", CpuLimit);
         value.Set(L"memoryLimit", MemoryLimit);
         value.Set(L"fullSpeed", FullSpeed);
+        value.Set(L"folders", FoldersToJson(Folders));
+        value.Set(L"instructions", Instructions);
+        value.Set(L"servers", Serve::ToJson(Servers));
         return value;
     }
 
@@ -46,7 +49,24 @@ namespace Agentur::Core::Ui
     {
         return { static_cast<long long>(Number(value, L"id")), TextOf(value, L"folder"), static_cast<int>(Number(value, L"position")),
                  IsSet(value, L"closed"), IsSet(value, L"hidden"), IsSet(value, L"gone"),
-                 static_cast<int>(Number(value, L"cpuLimit")), static_cast<int>(Number(value, L"memoryLimit")), IsSet(value, L"fullSpeed") };
+                 static_cast<int>(Number(value, L"cpuLimit")), static_cast<int>(Number(value, L"memoryLimit")), IsSet(value, L"fullSpeed"),
+                 FoldersFromJson(value.Find(L"folders")), TextOf(value, L"instructions"), Serve::FromJson(value.Find(L"servers")) };
+    }
+
+    Value FoldersToJson(std::vector<std::wstring> const& folders)
+    {
+        auto all = Value::MakeArray();
+        for (auto const& each : folders) all.Append(each);
+        return all;
+    }
+
+    std::vector<std::wstring> FoldersFromJson(Value const* value)
+    {
+        std::vector<std::wstring> folders;
+        if (value)
+            for (auto const& each : value->Items())
+                if (auto text = each.AsString(); text && !text->empty()) folders.push_back(*text);
+        return folders;
     }
 
     Showing MainModel::StateOf(Value const& conversation)
@@ -125,10 +145,12 @@ namespace Agentur::Core::Ui
                         if (!blank) sorted.Latest = (std::max)(sorted.Latest, Number(each, L"used"));
                     }
             bool selected = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return TextOf(*c, L"id") == m_selected; });
-            bool busy = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return StateOf(*c) != Showing::Idle || IsSet(*c, L"pinned"); });
+            auto servers = ServersOf(project.Id);
+            bool busy = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return StateOf(*c) != Showing::Idle || IsSet(*c, L"pinned"); }) ||
+                        std::any_of(servers.begin(), servers.end(), [](auto s) { return TextOf(*s, L"state") == L"running"; });
             sorted.Old = !selected && !busy && !project.Position && now - sorted.Latest > Recent;
             // Nothing to show, and nobody asked for it.
-            if (sorted.Conversations.empty() && !project.Position) continue;
+            if (sorted.Conversations.empty() && !project.Position && servers.empty()) continue;
             std::stable_sort(sorted.Conversations.begin(), sorted.Conversations.end(), [](auto a, auto b)
             {
                 auto order = [](Value const& c) { return TextOf(c, L"title").empty() ? -1 : StateOf(c) == Showing::Waiting ? 0 : IsSet(c, L"pinned") ? 1 : 2; };
@@ -325,6 +347,36 @@ namespace Agentur::Core::Ui
                     continue;
                 }
 
+                // Its servers first, all of them: they are few, and the user set them up.
+                for (auto each : ServersOf(project.Project->Id))
+                {
+                    Row server;
+                    server.Is = Row::Kind::Server;
+                    server.Id = TextOf(*each, L"id");
+                    server.Under = project.Project->Id;
+                    server.Title = TextOf(*each, L"name");
+                    server.Gone = row.Gone;
+                    auto state = TextOf(*each, L"state");
+                    auto code = Number(*each, L"code");
+                    if (state == L"running")
+                    {
+                        server.State = Showing::Background;
+                        server.Shows = Sign::Background;
+                        server.Second = server.When = say(L"ServerRunning", {});
+                    }
+                    else if (state == L"failed")
+                    {
+                        server.State = Showing::Failed;
+                        server.Shows = Sign::Failed;
+                        server.When = say(L"ServerFailed", {});
+                        server.Second = code ? say(L"ServerFailedCode", { std::to_wstring(static_cast<long long>(code)) }) : server.When;
+                    }
+                    else server.Second = say(state == L"ended" ? L"ServerEnded" : L"ServerStopped", {});
+                    auto url = TextOf(*each, L"url");
+                    server.Tip = server.Title + L"\n" + TextOf(*each, L"command") + L"\n" + server.Second + (url.empty() || state != L"running" ? L"" : L" \x00B7 " + url);
+                    server.Spoken = server.Title + L", " + say(L"ServerSpoken", {}) + L", " + server.Second;
+                    rows.push_back(server);
+                }
                 auto more = m_more.find(project.Project->Id);
                 auto said = std::find_if(project.Conversations.begin(), project.Conversations.end(), [](auto c) { return !TextOf(*c, L"title").empty(); });
                 bool several = std::any_of(said, project.Conversations.end(),
@@ -354,6 +406,15 @@ namespace Agentur::Core::Ui
             divide();
         }
         return rows;
+    }
+
+    std::vector<Value const*> MainModel::ServersOf(long long project) const
+    {
+        std::vector<Value const*> found;
+        if (m_servers)
+            for (auto const& each : *m_servers)
+                if (static_cast<long long>(Number(each, L"project")) == project) found.push_back(&each);
+        return found;
     }
 
     std::vector<Value const*> MainModel::ForAll() const

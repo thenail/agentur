@@ -26,6 +26,8 @@ namespace Agentur
         /// (Conversations::Status).
         std::vector<Core::Json::Value> Conversations;
         std::vector<Core::Ui::Project> Projects;
+        /// The projects' servers, stopped ones too (DevServers::Status).
+        std::vector<Core::Json::Value> DevServers;
         /// Written and not sent, by conversation; "" is the empty chat's.
         std::map<std::wstring, Core::Agents::Message> Drafts;
         /// What the app put in the empty chat's box last, for the user to send.
@@ -79,6 +81,9 @@ namespace Agentur
         /// The id of one that is new or changed, and whether to show it.
         Event<std::wstring const&, bool> ConversationChanged;
         Event<> ProjectsChanged;
+        Event<> DevServersChanged;
+        /// What a server has written, for the one the window watches.
+        Event<Core::Json::Value const&> ServerOutputArrived;
         Event<> AgentsChanged;
         Event<> UsageChanged;
         Event<Core::Json::Value const&> ItemsArrived;

@@ -161,6 +161,170 @@ function serversOf(section) {
     make('div', { class: 'why' }, section.note))]
 }
 
+/** What the project's agents read: its instruction files, the user's own
+ * words for it, and more folders. */
+function readsOf(reads) {
+  const file = (f) => make('div', { class: 'tick server' },
+    make('span', { class: 'what' }, make('a', { tabIndex: 0, 'data-key': f.key, onclick: () => post('button', { key: f.key }) }, f.name),
+      make('span', { class: 'about' }, f.about)))
+  const folder = (f) => make('div', { class: 'row folder' },
+    make('span', { class: 'what' }, make('span', { class: 'title', title: f.name }, f.name), f.about && make('span', { class: 'about' }, f.about)),
+    make('span', { class: 'tools' }, make('button', { class: 'delete', title: reads.remove, 'aria-label': `${reads.remove}, ${f.name}`, 'data-key': f.key, onclick: () => post('button', { key: f.key }) }, signs.delete)))
+  return [
+    make('h2', {}, reads.filesName), make('div', { class: 'limits' }, ...reads.files.map(file),
+      reads.filesNone && make('div', {}, reads.filesNone),
+      make('div', { class: 'why' }, reads.filesNote)),
+    make('h2', {}, reads.ownName), make('div', { class: 'limits' },
+      make('textarea', { class: 'own', rows: 5, maxLength: reads.ownMost, placeholder: reads.ownHint, 'aria-label': reads.ownName, 'data-key': 'instructions', value: reads.own,
+        // When it is left, as a number is.
+        onchange: (e) => post('button', { key: 'instructions ' + e.target.value }) }),
+      make('div', { class: 'why' }, reads.ownNote)),
+    make('h2', {}, reads.foldersName), make('div', { class: 'limits' }, ...reads.folders.map(folder),
+      reads.foldersNone && make('div', {}, reads.foldersNone),
+      reads.add && make('div', {}, make('button', { class: 'button', 'data-key': 'folders add', onclick: () => post('button', { key: 'folders add' }) }, reads.add)),
+      make('div', { class: 'why' }, reads.foldersNote)),
+  ]
+}
+
+// ------------------------------------------------------------ servers
+
+/** What is typed for a new server, kept while the page is drawn again. */
+const typed = { name: '', command: '' }
+
+/** A project's servers under its Settings: each with Remove, those the folder
+ * suggests, and a name and a command for another. */
+function runsOf(runs) {
+  const row = (r) => make('div', { class: 'row folder' },
+    make('span', { class: 'what' }, make('span', { class: 'title', title: r.name }, r.name), make('span', { class: 'about command' }, r.about)),
+    make('span', { class: 'tools' }, make('button', { class: 'delete', title: runs.remove, 'aria-label': `${runs.remove}, ${r.name}`, 'data-key': r.key, onclick: () => post('button', { key: r.key }) }, signs.delete)))
+  const add = () => {
+    if (!typed.command.trim()) return document.querySelector('[data-key="runs command"]')?.focus()
+    post('button', { key: `runs new ${typed.name.trim() || typed.command.trim().split(/\s+/).pop()}\n${typed.command.trim()}` })
+    typed.name = typed.command = ''
+  }
+  const field = (key, text, hint, most, wide) => make('label', { class: 'limit' + (wide ? ' wide' : '') }, make('span', {}, text), make('input', {
+    type: 'text', placeholder: hint, maxLength: most, value: typed[key], spellcheck: false, 'data-key': 'runs ' + key,
+    oninput: (e) => { typed[key] = e.target.value },
+    onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); add() } },
+  }))
+  return [make('h2', {}, runs.name), make('div', { class: 'limits' }, ...runs.rows.map(row),
+    runs.none && make('div', {}, runs.none),
+    runs.suggested?.length > 0 && make('div', { class: 'periods suggested' }, ...runs.suggested.map((s) =>
+      make('button', { class: 'button', 'data-key': s.key, onclick: () => post('button', { key: s.key }) }, s.text))),
+    runs.add && field('name', runs.nameText, runs.nameHint, runs.mostName, false),
+    runs.add && field('command', runs.commandText, runs.commandHint, runs.mostCommand, true),
+    runs.add && make('div', {}, make('button', { class: 'button', 'data-key': 'runs new', onclick: add }, runs.add)),
+    runs.full && make('div', { class: 'why' }, runs.full),
+    make('div', { class: 'why' }, runs.note))]
+}
+
+/** The output of the server on show: kept between drawings, so that what is
+ * selected in it stays, and only what is new is added. */
+const output = { id: '', first: 0, box: null, lines: [] }
+const MostLines = 2000
+
+function outLineOf(line) {
+  const el = make('div', { class: 'out' })
+  if (typeof line === 'string') el.textContent = line || '​'
+  else for (const [text, look] of line) el.append(look ? make('span', { class: look.split(' ').map((l) => 'a-' + l).join(' ') }, text) : text)
+  return el
+}
+
+function boxOf(server) {
+  if (output.id !== server.id || !output.box) {
+    output.id = server.id
+    output.first = 0
+    output.lines = []
+    output.box = make('div', { class: 'output', tabIndex: 0, role: 'log', 'aria-label': server.label })
+  }
+  output.box.dataset.empty = server.empty
+  return output.box
+}
+
+/** The line being typed for the server on show, kept between drawings as the
+ * output is, and those sent before, for Up and Down. */
+const typing = { id: '', el: null, sent: [], back: -1 }
+
+function inputOf(server) {
+  if (!server.input) return null
+  if (typing.id !== server.id || !typing.el) {
+    typing.id = server.id
+    typing.sent = []
+    typing.back = -1
+    typing.el = make('input', { type: 'text', spellcheck: false, autocomplete: 'off', 'data-key': 'server input', onkeydown: typeKey })
+  }
+  typing.el.placeholder = server.input.hint
+  typing.el.maxLength = server.input.most
+  typing.el.setAttribute('aria-label', server.input.label)
+  return make('div', { class: 'typing' }, typing.el)
+}
+
+function typeKey(e) {
+  const el = e.target
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    // Enter alone too: some ask for it to go on.
+    post('button', { key: 'input\n' + el.value })
+    if (el.value && typing.sent.at(-1) !== el.value) typing.sent.push(el.value)
+    if (typing.sent.length > 50) typing.sent.shift()
+    typing.back = -1
+    el.value = ''
+    if (output.box) output.box.scrollTop = output.box.scrollHeight
+  } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && typing.sent.length) {
+    e.preventDefault()
+    let at = (typing.back < 0 ? typing.sent.length : typing.back) + (e.key === 'ArrowUp' ? -1 : 1)
+    if (at < 0) at = 0
+    typing.back = at < typing.sent.length ? at : -1
+    el.value = typing.back < 0 ? '' : typing.sent[at]
+  }
+}
+
+function fitBox() {
+  const box = output.box
+  if (!box?.isConnected) return
+  const below = typing.el?.isConnected ? typing.el.parentElement.offsetHeight + 8 : 0
+  box.style.height = `${Math.max(160, innerHeight - box.getBoundingClientRect().top - 24 - below)}px`
+}
+addEventListener('resize', fitBox)
+
+function serverOf(server) {
+  return [
+    make('div', { class: 'periods' }, ...server.buttons.map((b) => make('button', { class: 'button', 'data-key': b.key, onclick: () => post('button', { key: b.key }) }, b.text))),
+    make('div', { class: 'serving' },
+      make('div', { class: 'state' + (server.good ? ' good' : server.bad ? ' bad' : ''), role: 'status' }, server.state),
+      make('div', { class: 'command' }, server.command),
+      server.other && make('div', { class: 'why' }, server.other)),
+    boxOf(server),
+    inputOf(server),
+  ].filter(Boolean)
+}
+
+/** What the host sends of the output: those from first on take the place of
+ * what is there from first on. */
+function takeOutput(data) {
+  if (data.id !== output.id || !output.box) return
+  const box = output.box
+  const following = box.scrollHeight - box.scrollTop - box.clientHeight < 24
+  if (data.whole) {
+    box.replaceChildren()
+    output.lines = []
+    output.first = data.first
+  }
+  // Those that may have changed, the last one being written, go.
+  let keep = Math.max(0, data.first - output.first)
+  while (output.lines.length > keep) output.lines.pop().remove()
+  if (output.lines.length === 0) output.first = data.first
+  const made = data.lines.map(outLineOf)
+  box.append(...made)
+  output.lines.push(...made)
+  while (output.lines.length > MostLines) {
+    output.lines.shift().remove()
+    output.first++
+  }
+  box.classList.toggle('blank', output.lines.length === 0)
+  if (following || data.whole) box.scrollTop = box.scrollHeight
+}
+
 function tableOf(table) {
   const cell = (tag, text, i, key) => make(tag, { class: i < table.words ? '' : 'number' }, key && i === 0 ? make('a', { tabIndex: 0, 'data-key': key, onclick: () => post('under', { key }) }, text) : text)
   return [make('h2', {}, table.name), make('div', { class: 'table' }, make('table', { class: 'figures' },
@@ -191,20 +355,28 @@ function tokenLines() {
   if (view.action) lines.push(make('div', { class: 'periods' }, make('button', { class: 'button', 'data-key': view.action.key, onclick: () => post('button', { key: view.action.key }) }, view.action.text)))
   if (view.choices) lines.push(make('div', { class: 'periods' }, ...view.choices.map((c) => make('button', { class: 'button', 'aria-pressed': String(!!c.on), 'data-key': 'choice ' + c.key, onclick: () => post('button', { key: c.key }) }, c.text))))
   if (view.charts) lines.push(make('div', { class: 'charts' }, ...view.charts.map(graphOf)))
+  if (view.reads) lines.push(...readsOf(view.reads))
+  if (view.runs) lines.push(...runsOf(view.runs))
   if (view.limits) lines.push(...limitsOf(view.limits))
   for (const section of view.servers ?? []) lines.push(...serversOf(section))
   return lines.concat((view.tables ?? []).flatMap(tableOf))
 }
 
 function draw() {
-  // Not under someone who is writing a number.
+  // Not under someone who is writing a number, or instructions.
+  // A server's line is kept as it is, and may be typed while it is drawn.
   const writing = document.activeElement
-  if (writing?.type === 'number') return writing.addEventListener('blur', () => setTimeout(draw), { once: true })
+  if (writing !== typing.el && (writing?.type === 'number' || writing?.type === 'text' || writing?.tagName === 'TEXTAREA')) return writing.addEventListener('blur', () => setTimeout(draw), { once: true })
   const focused = document.activeElement?.dataset?.key
-  const lines = (view.tabs ? [tabsOf(view.tabs)] : []).concat(tokenLines(),
+  const lines = view.server ? serverOf(view.server) : (view.tabs ? [tabsOf(view.tabs)] : []).concat(tokenLines(),
     view.nothing ? [make('div', { class: 'nothing' }, view.nothing)] : [], (view.groups ?? []).flatMap(linesOf))
   if (view.note) lines.push(make('div', { class: 'remark' }, view.note))
   main.replaceChildren(...lines)
+  main.classList.toggle('serves', !!view.server)
+  if (view.server) {
+    output.box.classList.toggle('blank', output.lines.length === 0)
+    fitBox()
+  }
   if (focused) document.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true })
 }
 
@@ -237,6 +409,7 @@ app.addEventListener('message', ({ data }) => {
     }
     draw()
   } else if (data.type === 'details') fill(data)
+  else if (data.type === 'output') takeOutput(data)
 })
 
 document.addEventListener('keydown', (e) => {

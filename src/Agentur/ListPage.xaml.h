@@ -20,6 +20,13 @@ namespace winrt::Agentur::implementation
         void Tell(std::wstring const& key, Value const& details);
         /// A file, over the page: what FileView::Open sends.
         void ShowFile(Value const& opened) { Post(opened); }
+        /// What a server has written (Link::Type::ServerOutput), for the view
+        /// with a server in it.
+        void Output(Value message)
+        {
+            message.Set(L"type", L"output");
+            Post(message);
+        }
         void Leave();
         /// The text size from Settings, when it changes.
         void ShowSize();
@@ -32,6 +39,9 @@ namespace winrt::Agentur::implementation
         std::function<void(std::wstring const& key)> Link, Button;
         /// Keys pressed in the page that are the window's.
         std::function<void(std::wstring const&)> Key;
+        /// The page can be told things now; what was told before is lost, but
+        /// for the view.
+        std::function<void()> Ready;
 
         /// For the probe.
         Microsoft::UI::Xaml::Controls::WebView2 View() { return Page(); }

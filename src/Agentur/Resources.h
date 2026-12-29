@@ -34,7 +34,8 @@ namespace Agentur
         std::function<void(long long project)> RunsOut;
 
         /// The jobs that this agent of this project is started in, the
-        /// outermost first.
+        /// outermost first. Without a program for what is not an agent, such
+        /// as a server, which stands back as builds do.
         std::vector<std::shared_ptr<Native::Job>> JobsFor(Core::Store::ProjectRecord const& project, std::wstring const& program);
 
         /// Those of the settings and the projects, on what already runs too.

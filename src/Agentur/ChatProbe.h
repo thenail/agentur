@@ -23,7 +23,8 @@ namespace Agentur
     /// one before is over: a message; stop:<message> stops the turn after eight
     /// seconds; task:<message> stops its background task after eight;
     /// menu:<seconds> shows the
-    /// models; pane:<seconds> presses the pane button;
+    /// models; pace:<seconds> opens the graph of how fast it writes;
+    /// pane:<seconds> presses the pane button;
     /// open:<title> shows a conversation; search:<text> searches, and after
     /// two seconds opens the first found; top:<seconds> scrolls up;
     /// copy:<seconds> goes on in a copy of the one shown; draft:<text> writes
@@ -60,6 +61,9 @@ namespace Agentur
 
     private:
         winrt::fire_and_forget Tick();
+        /// The graph that pace: opened.
+        winrt::Windows::Foundation::IAsyncAction PhotographPace();
+        int m_paceShot{ -1 };
         /// list: the page of lists, not the chat.
         winrt::Windows::Foundation::IAsyncAction Photograph(std::wstring what, bool list = false);
 

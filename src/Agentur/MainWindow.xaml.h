@@ -187,7 +187,8 @@ namespace winrt::Agentur::implementation
         fire_and_forget ReadStartAsync();
         /// The settings that are only on or off, and their switches.
         std::vector<std::pair<Microsoft::UI::Xaml::Controls::ToggleSwitch, bool*>> Switches();
-        enum class Shown { Chat, Settings, Use, Plans, Permissions, Tokens, Todo };
+        /// Server: one of a project's servers (DESIGN.md section 8, "Servers").
+        enum class Shown { Chat, Settings, Use, Plans, Permissions, Tokens, Todo, Server };
         /// chat: the conversation about to be shown, if the page is the chats
         /// and it is not the one that is there.
         void ShowPage(Shown page, std::optional<std::wstring> const& chat = {});
@@ -419,6 +420,33 @@ namespace winrt::Agentur::implementation
         ::Agentur::Core::Json::Value ServersOf(long long project) const;
         /// "<agent> <0 or 1> <server>".
         void SwitchServer(std::wstring const& what);
+        /// What a project's agents read (DESIGN.md section 5, "What the
+        /// agents read"): its instruction files, the user's own words for it,
+        /// and more folders. None for "All projects".
+        ::Agentur::Core::Json::Value ReadsOf(::Agentur::Core::Ui::Project const& project) const;
+        /// They go on the agent's command line, which Windows keeps short.
+        static constexpr size_t MostInstructions = 8000, MostFolders = 20;
+        /// "instructions <text>", "folders add", "folders remove <folder>",
+        /// or "file <path>" to show one of the files.
+        void SetReads(std::wstring const& what);
+        fire_and_forget AddFolderAsync(long long project);
+
+        // A project's servers (MainWindow.Servers.cpp)
+        /// Its page, with what it writes.
+        void ShowServer(std::wstring const& id);
+        void DrawServer();
+        ::Agentur::Core::Json::Value const* ServerStatus(std::wstring const& id) const;
+        /// "start", "stop", "restart" or "open", with the server's id after it.
+        void DoServer(std::wstring const& what, std::wstring const& id);
+        /// Those of a project, under its Settings.
+        ::Agentur::Core::Json::Value RunsOf(::Agentur::Core::Ui::Project const& project) const;
+        /// "runs new <name>", a line break and the command; "runs add <n>"
+        /// for a suggestion; or "runs remove <name>".
+        void SetRuns(std::wstring const& what);
+        /// The one whose page is on show.
+        std::wstring m_server;
+        /// The host sends what it writes.
+        bool m_watchingServer{ false };
 
         void ShowFound(::Agentur::Core::Json::Value const& message);
         ::Agentur::Core::Json::Value const* Status(std::wstring const& id) const;

@@ -155,6 +155,7 @@
     <ClInclude Include="Event.h" />
     <ClInclude Include="ChatProbe.h" />
     <ClInclude Include="Conversations.h" />
+    <ClInclude Include="DevServers.h" />
     <ClInclude Include="Host.h" />
     <ClInclude Include="Icons.h" />
     <ClInclude Include="Rings.h" />
@@ -228,10 +229,12 @@
     <ClCompile Include="Conversations.Git.cpp" />
     <ClCompile Include="Conversations.Agents.cpp" />
     <ClCompile Include="Conversations.Others.cpp" />
+    <ClCompile Include="DevServers.cpp" />
     <ClCompile Include="MainWindow.Agents.cpp" />
     <ClCompile Include="Native\Credentials.cpp" />
     <ClCompile Include="MainWindow.Git.cpp" />
     <ClCompile Include="MainWindow.Lists.cpp" />
+    <ClCompile Include="MainWindow.Servers.cpp" />
     <ClCompile Include="ListPage.xaml.cpp">
       <DependentUpon>ListPage.xaml</DependentUpon>
     </ClCompile>

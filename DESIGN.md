@@ -72,7 +72,7 @@ Kabelpost", Kabelpost's `DESIGN.md` has the details.
   in the command-line tools work as they do there.
 - Agents in WSL or over SSH.
 - Interactive pages supplied by MCP servers (MCP Apps), and card plug-ins (§8).
-- A built-in terminal.
+- A built-in terminal. A project's **servers** (§8) run commands that keep going, show what they write and read a line typed for them, but are no console.
 - Changing tasks in Agentur: adding, ticking off, moving. The user asks the agent.
 - Git commands for the user to run: staging, committing, pushing, switching branch,
   discarding. The user asks the agent.
@@ -290,6 +290,28 @@ work that should be apart.
   the next one, and says whom it is from and that it is from another agent, not the user. It shows in the chat as what was sent.
 - There is no bar that suggests a worktree: agents that know of each other could share the folder without one.
 
+**What the agents read.** A project's **Settings** tab begins with three sections, in the manner of a claude.ai Project's
+knowledge and instructions, but with the folder as the knowledge. "All projects" has none of them: it has its own (above).
+
+- **Instructions the agents read** lists the instruction files that are there, and which agents read them, as their makers'
+  documentation names them (`Instructions.h`): in the folder `CLAUDE.md`, `.claude\CLAUDE.md`, `CLAUDE.local.md`,
+  `.claude\rules\*.md`, `AGENTS.md`, `.github\copilot-instructions.md`, `.github\instructions\**\*.instructions.md` and
+  `GEMINI.md`; and the user's own `CLAUDE.md` (in `CLAUDE_CONFIG_DIR` if set), `.copilot\copilot-instructions.md` and
+  `.config\opencode\AGENTS.md`, marked as read in every project. OpenCode reads a `CLAUDE.md` only where there is no
+  `AGENTS.md`. Folders above the project and files that one takes in are not looked for. A file opens in the viewer (§8); Agentur
+  does not change them, an agent does.
+- **Your own instructions** are text the user gives Agentur for the project, at most 8,000 characters, since they go on the
+  command line. They are kept in the store, never in the folder, so they are not committed, and work in every worktree of the
+  project. Claude Code gets them with `--append-system-prompt`, Copilot CLI as `project.instructions.md` in a folder of its own for
+  the project (`project-rules\<id>`), named in `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` beside `agent-rules`. They are said to be the
+  user's, given to Agentur, and not to be written into any file. OpenCode does not get them.
+- **Folders the agents may also read**: specifications, designs or a library kept elsewhere, at most 20. They go with `--add-dir`
+  to Claude Code and Copilot CLI, which may then read there without asking; changes are asked for as in the project. A folder
+  that is not there is shown as not found and left out until it is. Adding one is trusting it: there is no question as for a
+  project. OpenCode does not get them.
+- A change is saved at once and reaches an agent when its process next starts; one that is running keeps what it had. A
+  conversation started in a terminal or another editor gets none of it.
+
 **Finding existing conversations.** The host looks at startup, when the window
 opens, and when the folders change.
 
@@ -474,9 +496,9 @@ Agentur uses Claude Code's own and adds no server, protocol or phone app.
 - **Available on your phone** is a switch in a Claude conversation's **…** menu, off by
   default. Typing `/rc` or `/remote-control` does the same, as in Anthropic's VS Code
   extension. While on, the left side shows a **Phone** label (§8), and the menu
-  has **Open in browser** and **Copy link**. The bar under the message box starts
-  with a **Remote** tag in the accent color, as VS Code shows a remote at the left of its
-  status bar; it opens the same two and a way to turn it off.
+  has **Open in browser** and **Copy link**. The bar under the message box has a
+  **Remote** tag in the accent color right after the model; it opens the same two and a
+  way to turn it off.
 - **Turning it on** is a control request to the running process,
   `{"subtype": "remote_control", "enabled": true, "name": "<title>"}`, so nothing
   restarts. Whether it can be sent in the middle of a turn is tested in M0. This is what
@@ -593,7 +615,7 @@ It is Agentur's own drawing, not the Segoe glyph it resembles. Conversations on 
 
 **Left side**
 
-- Projects, each with its conversations, the ones needing the user first and
+- Projects, each with its servers (below) and then its conversations, the ones needing the user first and
   then by latest activity. A closed project shows the sign that matters most among its conversations, and how many need the user when
   they are several.
 - A project in git shows how many files are changed and not committed, such as **3 files**. With
@@ -965,10 +987,17 @@ top and the effort levels of the chosen model below.
 - For Narrator it is a button named "2 agents running".
 
 **Above the messages**, at the right, are all tokens that the models have written in the conversation, rounded: "51.9k tokens",
-"3.5M tokens". The tip has the exact figure and what they read too, and a click opens its **Token use**. While the agent works,
+"3.5M tokens". The tip has the exact figure and what they read too. While the agent works,
 how fast it writes now follows: "51.9k tokens · 42/s", over the last five seconds, from the reply's own count as it grows (about
 four letters a token until the service has counted), and falling to nothing when nothing comes. The tip says "Per second now: 42
 tokens". Another program's conversation has no such count.
+
+A click opens **the last minute of it as a graph**, drawn as Task Manager draws the processor: a line in the accent color over
+a pale area, in a grid whose columns of six seconds move to the left with the time, the newest second at the right. The top is
+the first of 10, 20, 50, 100 ... per second that the highest of the minute does not go above, and stands above the graph; "60
+seconds" and "0" stand below it. Under it are now, the highest and the average of the minute, and a link to the conversation's
+**Token use**. While it is open the graph goes on each second, also when the agent has stopped; it is kept for the conversation
+as long as it is the one on show. For Narrator the graph is named with all three figures.
 
 **The question stays.** When what the user wrote has gone out of sight above, its first line stays at the top until the next
 one comes. A click goes back to it.
@@ -1337,6 +1366,47 @@ how many tools it has, whether it could not start or needs a sign-in, and a swit
 - Conversations of the project that are open and do nothing end their process, as when the key changes, and have the
   change with their next message. One at work keeps what it has until then.
 - Copilot keeps no such list for a folder, only `--disable-mcp-server` for one run. It is to be added with a list of Agentur's own.
+
+**Servers.** A project often needs a command that keeps running while one works in it, such as a dev server (`npm run dev`) or
+a watcher. In VS Code it starts in a terminal of its own. In Agentur it is a **server** of the project: a row on the left like a
+conversation, with its output on the right. It is not a conversation: nothing is said in it, kept or searched, and no agent has it.
+
+- **Defined** under the project's **Settings**, with a name and a command, at most ten. The command runs as `cmd.exe /d /s /c`
+  would run it, in the project's folder, so `cd web && npm run dev` works. Suggestions come from the folder: the scripts
+  `dev`, `start`, `serve`, `watch` and `preview` in `package.json`, with the package manager its lock file names (npm, pnpm,
+  yarn or bun), and the tasks in `.vscode\tasks.json` that are marked `isBackground`. Nothing is started by itself.
+- **On the left** the servers are first under their project, all of them, before its conversations. A row has the name and
+  its state at the end: nothing while stopped, **Running** with the green ring of Background (§5), or **Failed** with the red
+  disc when it ended by itself with an error. A closed project does not show them. Right-click: start, stop, restart, open in
+  the browser, and the project's settings.
+- **Its page** has the name, the state and the command, **Start** or **Stop**, **Restart**, and **Open in browser** once the
+  output has named an address on this PC (`http://localhost:5173/`, with `0.0.0.0` and `127.0.0.1` read as localhost).
+  Below is what it has written, its standard output and errors together, in the colours it asked for (ANSI, 16 colours,
+  bold, dim, italic and underline; other escapes are left out). The latest 2,000 lines are kept, in the host's memory only:
+  output is not stored, can hold secrets, and goes with Agentur. The page follows the end unless the user has scrolled up.
+- **Output** comes through pipes, not a console, so the program sees no terminal: `FORCE_COLOR=1` is set so that it still
+  colours, and keys that some servers take only from a console (Vite's `r` to restart) do nothing.
+- **Input** is a line: under the output while it runs, a box sends what is typed, with a line ending (CR LF), to its standard
+  input when Enter is pressed, also an empty one for those that wait for Enter. The line shows in the output after what it
+  had written on the line it was on, in the accent colour, as a console would show it. Up and Down bring back the lines sent
+  since the page was opened. Agents do not type into servers.
+- **The host owns it**, as it owns the agents (§3): it goes on when the window is closed. It is in the project's job, so the
+  limits and Resource use count it for the project, and stopping it ends all that it started. Quitting asks first, and names
+  the servers that would end, with the agents' work. A server that ended by itself says how, and does not start again.
+- **The agents know of them.** `agentur-others` (§5) has the tools `servers`, which lists the project's servers with state,
+  address and command, `server_output`, which gives the last lines, and `start_server`, `stop_server` and `restart_server`. They run
+  only what is defined, so they are allowed without asking. `add_server` (name, command) defines one, so that "start the servers"
+  works in a project that has none yet: the agent finds the commands in the project and adds them. A server runs whatever it is
+  given, so the agent asks the user first, as before a command: Claude Code's `--allowedTools` and Copilot's `--allow-tool` name
+  each of the other tools rather than the whole server, and OpenCode has the rule `agentur-others_add_server` with the mode's
+  answer. In Bypass it is not asked, as a command is not. It only adds, under a name not taken, within the 10; changing or removing
+  one stays with the user, in Settings. The server's instructions name the servers, and ask the agent to use them, or to add one,
+  not to start the same command itself: two conversations would otherwise each start a dev server on one port, and one started as
+  a background task lives in the agent's process and keeps it for days (§3). A worktree is not told of them, since they serve the
+  project's own folder.
+- The host writes `servers.json` in its own folder when a state changes, and each running server's latest output, without
+  colours, in `server-output\` at most every two seconds. A tool's request is left in `server-requests\`, which the host
+  looks in every second while an agent runs; the tool waits up to five seconds to say what came of it.
 
 **Settings** is one page with few controls. The groups are Agents (one row each: version and how it is paid for, and a button
 only for what is missing), Conversations (how many work at once, whether commands show their output, the permission history, deleting what Agentur has stored), Taskbar and quick

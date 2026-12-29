@@ -26,6 +26,9 @@ namespace Agentur::Native
             /// A full path to an .exe. Never through a shell.
             std::wstring Program;
             std::vector<std::wstring> Arguments;
+            /// Instead of Arguments, after the program: as it is, for cmd.exe,
+            /// which reads quotes its own way.
+            std::wstring Command;
             std::wstring Folder;
             /// Added to this process's own environment.
             std::vector<std::pair<std::wstring, std::wstring>> Environment;
@@ -34,6 +37,8 @@ namespace Agentur::Native
             std::vector<std::shared_ptr<Job>> Within;
             /// Only for the probe that shows why the default is what it is.
             bool InsidePackage{ false };
+            /// Its errors come with its output, in the order they were written.
+            bool ErrorsAsOutput{ false };
             std::function<void(std::string_view)> Line;
             /// Instead of Line: as it comes, for what is not lines.
             std::function<void(std::string_view)> Raw;

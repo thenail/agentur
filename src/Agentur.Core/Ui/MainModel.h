@@ -7,6 +7,7 @@
 #include <vector>
 #include "Chat/Words.h"
 #include "Json.h"
+#include "Serve/Serve.h"
 
 /// What the left side of the window shows, and why (DESIGN.md section 8). The
 /// window only draws it.
@@ -28,10 +29,17 @@ namespace Agentur::Core::Ui
         /// As in the store's ProjectRecord.
         int CpuLimit{ 0 }, MemoryLimit{ 0 };
         bool FullSpeed{ false };
+        std::vector<std::wstring> Folders;
+        std::wstring Instructions;
+        std::vector<Serve::Server> Servers;
 
         Json::Value ToJson() const;
         static Project FromJson(Json::Value const& value);
     };
+
+    /// A project's Folders, as the host and the window tell them each other.
+    Json::Value FoldersToJson(std::vector<std::wstring> const& folders);
+    std::vector<std::wstring> FoldersFromJson(Json::Value const* value);
 
     /// The states of section 5, those that need the user first.
     enum class Showing { Waiting, Working, Queued, Failed, Background, Idle };
@@ -44,7 +52,8 @@ namespace Agentur::Core::Ui
     {
         /// Line: below the favorites, or what is unread. Place: where the
         /// first favorite is dropped. Heading: over what is unread.
-        enum class Kind { Project, Conversation, More, MoreProjects, Line, Place, Heading };
+        /// Server: one of a project's servers (Serve.h), first under it.
+        enum class Kind { Project, Conversation, More, MoreProjects, Line, Place, Heading, Server };
         Kind Is{ Kind::Conversation };
         /// The conversation's id; the project's number for the others.
         std::wstring Id;
@@ -96,6 +105,9 @@ namespace Agentur::Core::Ui
 
         /// The conversations as the host tells of them (Conversations::Status).
         void SetConversations(std::vector<Json::Value> const& conversations) { m_conversations = &conversations; }
+        /// The servers as the host tells of them (DevServers::Status), stopped
+        /// ones too.
+        void SetServers(std::vector<Json::Value> const& servers) { m_servers = &servers; }
         void SetProjects(std::vector<Project> projects) { m_projects = std::move(projects); }
 
         /// The projects that take much of the PC (Usage::Labels).
@@ -185,6 +197,8 @@ namespace Agentur::Core::Ui
         std::vector<Json::Value const*> ForAll() const;
 
         std::vector<Json::Value> const* m_conversations{};
+        std::vector<Json::Value> const* m_servers{};
+        std::vector<Json::Value const*> ServersOf(long long project) const;
         std::vector<Project> m_projects;
         std::map<long long, int> m_more;
         std::map<long long, std::wstring> m_takes;

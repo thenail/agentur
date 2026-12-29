@@ -97,9 +97,11 @@ namespace winrt::Agentur::implementation
         bool PressSendNow();
         void OpenModels() { ModelMenu().ShowAt(ModelButton()); }
         void OpenModes() { ModeMenu().ShowAt(ModeButton()); }
+        void OpenPace() { PaceFlyout().ShowAt(TokensButton()); }
+        Microsoft::UI::Xaml::UIElement PaceView() { return PaceFlyout().Content(); }
         /// Shift+Tab: all but the one that asks about nothing.
         void NextMode();
-        void OnTokens(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Tokens) Tokens(); }
+        void OnTokens(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { PaceFlyout().Hide(); if (Tokens) Tokens(); }
         void OnModeClicked(IInspectable const&, Microsoft::UI::Xaml::Controls::ItemClickEventArgs const&);
         void Submit();
         bool PageReady() const { return m_pageReady; }
@@ -139,7 +141,7 @@ namespace winrt::Agentur::implementation
         /// cannot be shown there.
         void OpenFile(std::wstring const& place);
         void ShowContext();
-        /// The Remote Control tag at the left of the bar under the message box.
+        /// The Remote Control tag after the model in the bar under the message box.
         void ShowRemote(::Agentur::Core::Json::Value const* status);
         /// The tokens at the top: those written in all, and how fast now.
         void ShowTokens(::Agentur::Core::Json::Value const* status);
@@ -231,6 +233,12 @@ namespace winrt::Agentur::implementation
         ::Agentur::Core::Chat::Speed m_speed;
         /// The conversation m_speed is of.
         std::wstring m_speedOf;
+        /// The last minute of m_speed, for the graph; and the conversation it
+        /// is of. While the graph is open, it goes on also when nothing comes.
+        ::Agentur::Core::Chat::Pace m_pace;
+        std::wstring m_paceOf;
+        bool m_paceOpen{ false };
+        void ShowPace();
         bool m_warm{ false };
         std::wstring m_sendIcon;
         std::wstring m_remote;

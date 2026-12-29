@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Conversations.h"
 #include "Central.h"
+#include "Instructions.h"
 #include "Ui/MainModel.h"
 #include "Agents/Turns.h"
 #include "Chat/Describe.h"
@@ -236,6 +237,18 @@ namespace Agentur
             }
         });
         m_resources->Limit(m_projects);
+        m_devServers = std::make_unique<DevServers>(m_dispatcher, [this](Core::Store::ProjectRecord const& project) { return m_resources->JobsFor(project, {}); }, m_send);
+        m_devServers->Added = [this](long long project, Core::Serve::Server const& server)
+        {
+            for (auto& each : m_projects)
+                if (each.Id == project)
+                {
+                    each.Servers.push_back(server);
+                    Safely([&] { m_store->Put(each); });
+                }
+            TellProjects();
+        };
+        m_devServers->Projects(m_projects, m_gone);
         ForsakeCopies();
         for (auto const& agent : Agents::All()) m_tools[agent.Id];
 
@@ -270,6 +283,7 @@ namespace Agentur
 
     Conversations::~Conversations()
     {
+        m_devServers.reset();
         m_alive.reset();
         m_flush.Stop();
         m_rounds.Stop();
@@ -464,8 +478,13 @@ namespace Agentur
         auto launch = conversation.Who().Start(session, fork ? Stem(conversation.Is.History) : L"");
         // Of the project, also when it works in a copy of it.
         auto project = conversation.Is.Folder;
+        Core::Store::ProjectRecord const* record = nullptr;
         for (auto const& each : m_projects)
-            if (each.Id == conversation.Is.Project) project = each.Folder;
+            if (each.Id == conversation.Is.Project)
+            {
+                project = each.Folder;
+                record = &each;
+            }
         auto self = Native::Shell::ExecutablePath();
         bool central = Core::Central::Is(project);
         auto todo = self.substr(0, self.find_last_of(L'\\') + 1) + L"agentur-todo.exe";
@@ -490,6 +509,23 @@ namespace Agentur
             with(Core::Todo::ServerSettings(todo, project, others), launch);
             rules = Core::AppSettings::DefaultDirectory() + L"\\agent-rules";
             if (conversation.Who().RulesVariable.empty() || !Core::Todo::WriteRules(rules) || !Core::Others::WriteRules(rules)) rules.clear();
+        }
+        // What the user has given Agentur for the project, and more folders to
+        // read in (DESIGN.md section 5, "What the agents read").
+        if (record && !central)
+        {
+            auto about = Core::Instructions::About(record->Instructions);
+            std::vector<std::wstring> folders;
+            for (auto const& each : record->Folders)
+                if (auto is = GetFileAttributesW(each.c_str()); is != INVALID_FILE_ATTRIBUTES && (is & FILE_ATTRIBUTE_DIRECTORY)) folders.push_back(each);
+            if (auto join = conversation.Who().WithProjects; join && (!folders.empty() || !about.empty()))
+                for (auto& each : join(folders, about)) launch.Arguments.push_back(std::move(each));
+            if (!conversation.Who().RulesVariable.empty())
+            {
+                // Its own, since another project has other instructions.
+                auto own = Core::AppSettings::DefaultDirectory() + L"\\project-rules\\" + std::to_wstring(record->Id);
+                if (Core::Instructions::WriteRules(own, about) && !about.empty()) rules += (rules.empty() ? L"" : L",") + own;
+            }
         }
         if (!rules.empty())
         {
@@ -633,6 +669,7 @@ namespace Agentur
     {
         using namespace Link::Type;
         auto id = TextOf(message, L"id");
+        if (m_devServers->Take(type, message)) return true;
         if (type == Link::Type::Show)
         {
             Show(id, TextOf(message, L"at"));
@@ -679,7 +716,7 @@ namespace Agentur
             m_resources->Watch(Core::Json::IsSet(message, L"on"));
             return true;
         }
-        if (type == OrderProjects || type == CloseProject || type == HideProject || type == LimitProject)
+        if (type == OrderProjects || type == CloseProject || type == HideProject || type == LimitProject || type == ShapeProject || type == SetServers)
         {
             Safely([&]
             {
@@ -705,6 +742,14 @@ namespace Agentur
                             each.MemoryLimit = (std::max)(0, static_cast<int>(number(message.Find(L"memoryLimit"))));
                             each.FullSpeed = Core::Json::IsSet(message, L"fullSpeed");
                         }
+                        // What its agents are given the next time they start.
+                        else if (type == ShapeProject)
+                        {
+                            if (auto folders = message.Find(L"folders")) each.Folders = Core::Ui::FoldersFromJson(folders);
+                            if (auto text = message.Find(L"instructions")) each.Instructions = text->AsString().value_or(L"");
+                        }
+                        // What runs while one works in it (DESIGN.md section 8, "Servers").
+                        else if (type == SetServers) each.Servers = Core::Serve::FromJson(message.Find(L"servers"));
                         else each.Hidden = true;
                         if (!(each == before)) m_store->Put(each);
                     }
@@ -1182,11 +1227,15 @@ namespace Agentur
             each.Set(L"cpuLimit", project.CpuLimit);
             each.Set(L"memoryLimit", project.MemoryLimit);
             each.Set(L"fullSpeed", project.FullSpeed);
+            each.Set(L"folders", Core::Ui::FoldersToJson(project.Folders));
+            each.Set(L"instructions", project.Instructions);
+            each.Set(L"servers", Core::Serve::ToJson(project.Servers));
             projects.Append(each);
         }
         auto message = Link::Make(Link::Type::Projects);
         message.Set(L"projects", projects);
         m_send(message);
+        if (m_devServers) m_devServers->Projects(m_projects, m_gone);
     }
 
     void Conversations::TellAll()
@@ -1197,6 +1246,7 @@ namespace Agentur
         m_wantsLists = true;
         AskForLists();
         TellProjects();
+        m_devServers->TellAll();
         auto all = Value::MakeArray();
         for (auto& conversation : m_all)
         {
@@ -1935,6 +1985,7 @@ namespace Agentur
         OnShow({});
         for (auto const& each : m_all) each->Seen = false;
         m_resources->Watch(false);
+        m_devServers->NobodyLooks();
     }
 
     // -------------------------------------------------- for the taskbar
@@ -2033,6 +2084,7 @@ namespace Agentur
             if (each->Remote()) add(Strings::Get(L"PhoneOn"));
             all.push_back(each->Is.Title + L" \x2013 " + what);
         }
+        for (auto& each : m_devServers->WouldEnd()) all.push_back(std::move(each));
         return all;
     }
 
@@ -2210,7 +2262,11 @@ namespace Agentur
             EndProcess(*conversation);
         }
         // Only an agent's process has the tools to send with.
-        if (std::any_of(m_all.begin(), m_all.end(), [](auto const& each) { return each->Process != nullptr; })) Safely([&] { PassOn(); });
+        if (std::any_of(m_all.begin(), m_all.end(), [](auto const& each) { return each->Process != nullptr; }))
+        {
+            Safely([&] { PassOn(); });
+            m_devServers->Poll();
+        }
         if (!anything) m_rounds.Stop();
     }
 }

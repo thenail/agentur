@@ -783,6 +783,21 @@ namespace winrt::Agentur::implementation
         hear(m_services->UsageChanged, [this] { OnUse(); });
         hear(m_services->ReportArrived, [this](Value const& message) { OnReport(message); });
         hear(m_services->ServersArrived, [this](Value const& message) { OnServers(message); });
+        hear(m_services->DevServersChanged, [this]
+        {
+            DrawSoon();
+            if (m_page == Shown::Server)
+            {
+                // One that is gone leaves the chats on show.
+                if (!ServerStatus(m_server)) return ShowPage(Shown::Chat);
+                DrawServer();
+            }
+            DrawProjectSettings();
+        });
+        hear(m_services->ServerOutputArrived, [this](Value const& message)
+        {
+            if (m_list && m_page == Shown::Server && TextOf(message, L"id") == m_server) m_list->Output(message);
+        });
         hear(m_services->SettingsChanged, [this]
         {
             ShowSize();
@@ -962,6 +977,7 @@ namespace winrt::Agentur::implementation
     {
         bool compact = !Nav().IsPaneOpen();
         m_model.SetConversations(m_services->Conversations);
+        m_model.SetServers(m_services->DevServers);
         m_model.SetProjects(m_services->Projects);
         m_model.SetTakes(m_services->Takes);
         std::map<long long, int> files;
@@ -1009,7 +1025,7 @@ namespace winrt::Agentur::implementation
                 drawn.Item = NavigationViewItem();
                 drawn.Item.Tag(box_value(key));
                 if (row.Is != RowKind::Conversation) drawn.Item.SelectsOnInvoked(false);
-                if (row.Is == RowKind::Conversation || row.Is == RowKind::Project)
+                if (row.Is == RowKind::Conversation || row.Is == RowKind::Project || row.Is == RowKind::Server)
                     drawn.Item.ContextRequested([this](UIElement const& sender, Input::ContextRequestedEventArgs const& e) { OpenMenu(sender.as<NavigationViewItem>(), e); });
                 if (row.Is == RowKind::Conversation)
                 {
@@ -1046,6 +1062,18 @@ namespace winrt::Agentur::implementation
     void MainWindow::Select()
     {
         MarkAll();
+        if (m_page == Shown::Server)
+        {
+            Row server;
+            server.Is = RowKind::Server;
+            server.Id = m_server;
+            auto drawn = m_drawn.find(KeyOf(server));
+            auto item = drawn != m_drawn.end() ? drawn->second.Item : nullptr;
+            m_syncing = true;
+            if (Nav().SelectedItem() != item) Nav().SelectedItem(item);
+            m_syncing = false;
+            return;
+        }
         if (m_page != Shown::Chat) return;
         Row wanted;
         wanted.Id = Panel()->Id();
@@ -1156,6 +1184,18 @@ namespace winrt::Agentur::implementation
             Grid::SetColumn(end, 1);
             line.Children().Append(end);
         }
+        else if (row.Is == RowKind::Server)
+        {
+            // Its name, and at the end how it is when it runs or has failed.
+            auto title = text(row.Title, nullptr);
+            title.VerticalAlignment(VerticalAlignment::Center);
+            line.Children().Append(title);
+            auto state = text(row.When, L"RowSecond");
+            state.HorizontalAlignment(HorizontalAlignment::Right);
+            state.VerticalAlignment(VerticalAlignment::Center);
+            Grid::SetColumn(state, 1);
+            line.Children().Append(state);
+        }
         else
         {
             auto title = text(row.Title, row.Is == RowKind::More || row.Is == RowKind::Place ? L"RowSecond" : nullptr);
@@ -1228,7 +1268,7 @@ namespace winrt::Agentur::implementation
         item.Content(line);
         line.Opacity(row.Gone ? 0.6 : 1);
 
-        bool inside = !compact && (row.Is == RowKind::Conversation || row.Is == RowKind::More);
+        bool inside = !compact && (row.Is == RowKind::Conversation || row.Is == RowKind::More || row.Is == RowKind::Server);
         // The signs stand under the projects' folders, open or not, so that the
         // titles are in line and nothing moves when they are left out.
         if (row.Is == RowKind::More && compact)
@@ -1241,7 +1281,16 @@ namespace winrt::Agentur::implementation
         else if (!drawn.Shows.Id.size() || drawn.Shows.Shows != row.Shows || drawn.Compact != compact)
         {
             // A closed project speaks for its conversations when there is no room beside it.
-            if (row.Is == RowKind::More || row.Is == RowKind::Conversation || (compact && row.Is == RowKind::Project && row.Shows != Ui::Sign::None)) item.Icon(::Agentur::Icons::Of(row.Shows, !compact));
+            if (row.Is == RowKind::Server && row.Shows == Ui::Sign::None)
+            {
+                // Stopped: what it is, since there is nothing to tell of how.
+                FontIcon prompt;
+                prompt.Glyph(L"\xE756");
+                prompt.Style(style(L"SecondaryIcon"));
+                item.Icon(prompt);
+            }
+            else if (row.Is == RowKind::More || row.Is == RowKind::Conversation || row.Is == RowKind::Server || (compact && row.Is == RowKind::Project && row.Shows != Ui::Sign::None))
+                item.Icon(::Agentur::Icons::Of(row.Shows, !compact));
             else if (row.Is == RowKind::Place)
             {
                 FontIcon star;
@@ -1369,6 +1418,20 @@ namespace winrt::Agentur::implementation
             bool any = !older.empty();
             add(L"MenuHideOlder", [this, older = std::move(older)] { for (auto const& each : older) Hide(each); }, any);
             add(L"MenuHide", [this, row] { Hide(row.Id); });
+        }
+        else if (row.Is == RowKind::Server)
+        {
+            auto status = ServerStatus(row.Id);
+            bool running = status && TextOf(*status, L"state") == L"running";
+            if (running)
+            {
+                add(L"ServerStop", [this, row] { DoServer(L"stop", row.Id); });
+                add(L"ServerRestart", [this, row] { DoServer(L"restart", row.Id); });
+            }
+            else add(L"ServerStart", [this, row] { DoServer(L"start", row.Id); }, !row.Gone);
+            if (running && !TextOf(*status, L"url").empty()) add(L"ServerOpen", [this, row] { DoServer(L"open", row.Id); });
+            menu.Items().Append(MenuFlyoutSeparator());
+            add(L"ServerEdit", [this, row] { DoServer(L"settings", row.Id); });
         }
         else
         {
@@ -1756,6 +1819,11 @@ namespace winrt::Agentur::implementation
             DispatcherQueue().TryEnqueue([strong = get_strong(), id = std::stoll(row.Id), open = row.Open] { strong->PressProject(id, open); });
             return;
         }
+        else if (row.Is == RowKind::Server)
+        {
+            DispatcherQueue().TryEnqueue([strong = get_strong(), id = row.Id] { strong->ShowServer(id); });
+            return;
+        }
         else if (row.Is == RowKind::More) m_model.ShowMore(row.Under);
         else if (row.Is == RowKind::MoreProjects) m_model.ToggleOldProjects();
         else return;
@@ -1904,6 +1972,7 @@ namespace winrt::Agentur::implementation
         {
             if (each.Project && std::none_of(m_services->Projects.begin(), m_services->Projects.end(), [&](auto const& project) { return project.Id == each.Project && !project.Hidden; })) return false;
             if (each.Of.empty() || each.Of == New) return true;
+            if (each.Page == Shown::Server) return ServerStatus(each.Of) != nullptr;
             auto status = Status(each.Of);
             return status && !IsSet(*status, L"hidden");
         }, now);
@@ -1924,6 +1993,9 @@ namespace winrt::Agentur::implementation
             case Shown::Plans: return ShowPlansPage();
             case Shown::Todo: return ShowTodo();
             case Shown::Permissions: return ShowPermissions();
+            case Shown::Server:
+                if (ServerStatus(to->Of)) return ShowServer(to->Of);
+                break;
             case Shown::Tokens:
                 ShowTokens(to->Of, to->Project, to->Tab == ProjectTab::Tasks);
                 if (to->Tab != m_projectTab) ShowProjectTab(to->Tab);
@@ -1966,7 +2038,7 @@ namespace winrt::Agentur::implementation
         // Another chat on the board may have been chosen since it was shown.
         auto from = m_page == Shown::Chat ? chats : m_place;
         m_page = page;
-        m_place = page == Shown::Tokens ? Place{ page, m_tokensOf, m_tokensProject, m_projectTab } : page != Shown::Chat ? Place{ page } : !chat ? chats : *chat == New ? Place{ page, New } : PlaceOf(*chat);
+        m_place = page == Shown::Tokens ? Place{ page, m_tokensOf, m_tokensProject, m_projectTab } : page == Shown::Server ? Place{ page, m_server } : page != Shown::Chat ? Place{ page } : !chat ? chats : *chat == New ? Place{ page, New } : PlaceOf(*chat);
         // The first conversation takes the place of none.
         bool first = page == Shown::Chat && from.Page == Shown::Chat && from.Of.empty();
         if (!std::exchange(m_returning, false) && !first) m_visited.Leave(from, m_place);

@@ -10,6 +10,7 @@
 #include "Agents/Message.h"
 #include "Chat/Item.h"
 #include "Chat/Permissions.h"
+#include "Serve/Serve.h"
 #include "Store/Query.h"
 #include "Usage/Tokens.h"
 
@@ -41,6 +42,12 @@ namespace Agentur::Core::Store
         int CpuLimit{ 0 }, MemoryLimit{ 0 };
         /// Its agents do not stand back for other programs.
         bool FullSpeed{ false };
+        /// More folders its agents may read in, and what they are told
+        /// besides the project's own instructions (Instructions.h).
+        std::vector<std::wstring> Folders;
+        std::wstring Instructions;
+        /// Commands that keep running while one works in it (Serve.h).
+        std::vector<Serve::Server> Servers;
         bool operator==(ProjectRecord const&) const = default;
     };
 

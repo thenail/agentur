@@ -103,6 +103,8 @@ namespace Agentur::Core::Agents
         /// More arguments for Start, for a conversation about all projects
         /// (Central.h): lets it read in their folders without asking, and
         /// tells it about them. One with a RulesVariable reads that there.
+        /// In another project: the folders the user has added to it, and the
+        /// user's own instructions for it (Instructions.h); about may be empty.
         std::vector<std::wstring> (*WithProjects)(std::vector<std::wstring> const& folders, std::wstring const& about){ nullptr };
         /// Names more folders to read instructions from, separated by commas.
         /// For an agent that is not told by the tools how to keep the list.

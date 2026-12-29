@@ -1695,6 +1695,21 @@
   <data name="TokensNow" xml:space="preserve">
     <value>Sekunnissa nyt</value>
   </data>
+  <data name="TokensGraph" xml:space="preserve">
+    <value>Tokenia sekunnissa</value>
+  </data>
+  <data name="TokensCurrent" xml:space="preserve">
+    <value>Nyt</value>
+  </data>
+  <data name="TokensSeconds" xml:space="preserve">
+    <value>{0} sekuntia</value>
+  </data>
+  <data name="TokensHighest" xml:space="preserve">
+    <value>Suurin</value>
+  </data>
+  <data name="TokensAverage" xml:space="preserve">
+    <value>Keskiarvo</value>
+  </data>
   <data name="TokensModel" xml:space="preserve">
     <value>Malli</value>
   </data>
@@ -1919,5 +1934,134 @@
   </data>
   <data name="SplitterRows" xml:space="preserve">
     <value>Keskustelujen korkeus</value>
+  </data>
+  <data name="ReadsFilesTitle" xml:space="preserve">
+    <value>Ohjeet, jotka agentit lukevat</value>
+  </data>
+  <data name="ReadsFilesNone" xml:space="preserve">
+    <value>Täällä ei ole ohjetiedostoja, kuten CLAUDE.md tai AGENTS.md.</value>
+  </data>
+  <data name="ReadsFilesNote" xml:space="preserve">
+    <value>Projektin kansion ja oman kansiosi tiedostot, jotka kukin agentti lukee käynnistyessään, sen tekijöiden kuvauksen mukaan. Napsauta tiedostoa nähdäksesi sen. Jos haluat muuttaa jotakin, pyydä agenttia.</value>
+  </data>
+  <data name="ReadsEverywhere" xml:space="preserve">
+    <value>omasi, kaikissa projekteissa</value>
+  </data>
+  <data name="ReadsOwnTitle" xml:space="preserve">
+    <value>Omat ohjeesi</value>
+  </data>
+  <data name="ReadsOwnHint" xml:space="preserve">
+    <value>Esimerkiksi: Vastaa suomeksi. Aja testit ennen kuin sanot, että jokin toimii.</value>
+  </data>
+  <data name="ReadsOwnNote" xml:space="preserve">
+    <value>Tallennetaan Agenturiin, ei projektin kansioon, joten niitä ei koskaan commitoida. {0} ja {1} saavat ne seuraavan kerran käynnistyessään; {2} ei saa.</value>
+  </data>
+  <data name="ReadsFoldersTitle" xml:space="preserve">
+    <value>Kansiot, joita agentit saavat myös lukea</value>
+  </data>
+  <data name="ReadsFoldersNone" xml:space="preserve">
+    <value>Ei yhtään: agentit lukevat vain projektin kansiossa.</value>
+  </data>
+  <data name="ReadsFoldersAdd" xml:space="preserve">
+    <value>Lisää kansio…</value>
+  </data>
+  <data name="ReadsFoldersRemove" xml:space="preserve">
+    <value>Poista</value>
+  </data>
+  <data name="ReadsFoldersGone" xml:space="preserve">
+    <value>Ei löydy: jätetään pois, kunnes se on taas olemassa</value>
+  </data>
+  <data name="ReadsFoldersNote" xml:space="preserve">
+    <value>Kuten määrittelyt, suunnitelmat tai muualla oleva kirjasto. {0} ja {1} saavat lukea niissä kysymättä seuraavasta käynnistyksestä alkaen; muutoksista kysytään kuten projektissa. {2} ei saa niitä.</value>
+  </data>
+  <data name="ServerRunning" xml:space="preserve">
+    <value>Käynnissä</value>
+  </data>
+  <data name="ServerStopped" xml:space="preserve">
+    <value>Pysäytetty</value>
+  </data>
+  <data name="ServerEnded" xml:space="preserve">
+    <value>Päättyi itsestään</value>
+  </data>
+  <data name="ServerFailed" xml:space="preserve">
+    <value>Epäonnistui</value>
+  </data>
+  <data name="ServerFailedCode" xml:space="preserve">
+    <value>Epäonnistui, lopetuskoodi {0}</value>
+  </data>
+  <data name="ServerSpoken" xml:space="preserve">
+    <value>palvelin</value>
+  </data>
+  <data name="ServerQuit" xml:space="preserve">
+    <value>{0} projektissa {1}, käynnissä oleva palvelin</value>
+  </data>
+  <data name="ServerStart" xml:space="preserve">
+    <value>Käynnistä</value>
+  </data>
+  <data name="ServerStop" xml:space="preserve">
+    <value>Pysäytä</value>
+  </data>
+  <data name="ServerRestart" xml:space="preserve">
+    <value>Käynnistä uudelleen</value>
+  </data>
+  <data name="ServerOpen" xml:space="preserve">
+    <value>Avaa selaimessa</value>
+  </data>
+  <data name="ServerEdit" xml:space="preserve">
+    <value>Muuta projektin asetuksissa</value>
+  </data>
+  <data name="ServerNoFolder" xml:space="preserve">
+    <value>Projektin kansiota ei ole.</value>
+  </data>
+  <data name="ServerNoStart" xml:space="preserve">
+    <value>Windows ei voinut käynnistää sitä.</value>
+  </data>
+  <data name="ServerRunsOther" xml:space="preserve">
+    <value>Se suorittaa komentoa, joka sillä oli käynnistyessään: {0}</value>
+  </data>
+  <data name="ServerNothing" xml:space="preserve">
+    <value>Ei vielä tulostetta.</value>
+  </data>
+  <data name="ServerNotRunning" xml:space="preserve">
+    <value>Se ei ole käynnissä. Käynnistä se nähdäksesi, mitä se tulostaa.</value>
+  </data>
+  <data name="ServerOutput" xml:space="preserve">
+    <value>Tuloste</value>
+  </data>
+  <data name="RunsTitle" xml:space="preserve">
+    <value>Palvelimet</value>
+  </data>
+  <data name="RunsNone" xml:space="preserve">
+    <value>Ei vielä yhtään.</value>
+  </data>
+  <data name="RunsAddSuggested" xml:space="preserve">
+    <value>Lisää {0}</value>
+  </data>
+  <data name="RunsName" xml:space="preserve">
+    <value>Nimi</value>
+  </data>
+  <data name="RunsNameHint" xml:space="preserve">
+    <value>dev</value>
+  </data>
+  <data name="RunsCommand" xml:space="preserve">
+    <value>Komento</value>
+  </data>
+  <data name="RunsCommandHint" xml:space="preserve">
+    <value>npm run dev</value>
+  </data>
+  <data name="RunsAdd" xml:space="preserve">
+    <value>Lisää</value>
+  </data>
+  <data name="RunsMost" xml:space="preserve">
+    <value>Projektilla voi olla enintään {0}.</value>
+  </data>
+  <data name="RunsNote" xml:space="preserve">
+    <value>Komennot, jotka pysyvät käynnissä työskennellessäsi, kuten kehityspalvelin tai tiedostojen seuraaja. Ne ovat vasemmalla ensimmäisinä projektin alla, missä käynnistät ne ja näet, mitä ne tulostavat. Agentur suorittaa ne projektin kansiossa; agentit näkevät ne, voivat lukea niiden tulosteen ja käynnistää ne tai käynnistää ne uudelleen, mutta eivät muuttaa niitä.</value>
+  </data>
+  <data name="ServerInput" xml:space="preserve">
+    <value>Syöte palvelimelle</value>
+  </data>
+  <data name="ServerInputHint" xml:space="preserve">
+    <value>Kirjoita sille luettava rivi ja paina Enteriä</value>
   </data>
 </root>

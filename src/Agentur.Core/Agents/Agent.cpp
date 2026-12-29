@@ -50,13 +50,19 @@ namespace Agentur::Core::Agents
               },
               L"https://claude.ai/settings/usage",
               { L"default", L"acceptEdits", L"plan", L"bypassPermissions" },
-              [](std::wstring const& settings, Launch& launch) { launch.Arguments.insert(launch.Arguments.end(), { L"--mcp-config", settings, L"--allowedTools", std::wstring(L"mcp__") + Todo::ServerName + L",mcp__" + Others::ServerName }); },
+              [](std::wstring const& settings, Launch& launch)
+              {
+                  // Each of the others' tools by name, so that it asks before add_server.
+                  auto allowed = std::wstring(L"mcp__") + Todo::ServerName;
+                  for (auto const& tool : Others::FreeTools()) allowed += std::wstring(L",mcp__") + Others::ServerName + L"__" + tool;
+                  launch.Arguments.insert(launch.Arguments.end(), { L"--mcp-config", settings, L"--allowedTools", allowed });
+              },
               [](std::vector<std::wstring> const& folders, std::wstring const& about)
               {
                   std::vector<std::wstring> arguments;
                   if (!folders.empty()) arguments.push_back(L"--add-dir");
                   arguments.insert(arguments.end(), folders.begin(), folders.end());
-                  arguments.insert(arguments.end(), { L"--append-system-prompt", about });
+                  if (!about.empty()) arguments.insert(arguments.end(), { L"--append-system-prompt", about });
                   return arguments;
               },
               {},
@@ -77,7 +83,12 @@ namespace Agentur::Core::Agents
               [] { return Acp::Marks(); }, [](std::wstring const& session) { return Acp::Changed(session); },
               [](std::wstring const& session) { return std::vector<std::wstring>{ L"--resume=" + session }; },
               Acp::PlanArguments(), Acp::PlanQuestion, Acp::PlanAnswer, nullptr, nullptr, L"https://github.com/settings/copilot", {},
-              [](std::wstring const& settings, Launch& launch) { launch.Arguments.insert(launch.Arguments.end(), { L"--additional-mcp-config", settings, std::wstring(L"--allow-tool=") + Todo::ServerName, std::wstring(L"--allow-tool=") + Others::ServerName }); },
+              [](std::wstring const& settings, Launch& launch)
+              {
+                  launch.Arguments.insert(launch.Arguments.end(), { L"--additional-mcp-config", settings, std::wstring(L"--allow-tool=") + Todo::ServerName });
+                  // Each of the others' tools by name, so that it asks before add_server.
+                  for (auto const& tool : Others::FreeTools()) launch.Arguments.push_back(std::wstring(L"--allow-tool=") + Others::ServerName + L"(" + tool + L")");
+              },
               [](std::vector<std::wstring> const& folders, std::wstring const&)
               {
                   std::vector<std::wstring> arguments;

@@ -43,4 +43,31 @@ namespace Agentur::Core::Chat
         /// When, and how many had been written by then, in this turn.
         std::vector<std::pair<double, double>> m_seen;
     };
+
+    /// What Speed said, a second at a time, for the graph of the last minute
+    /// that a click on it opens, drawn as Task Manager draws the processor.
+    class Pace
+    {
+    public:
+        /// second: whole seconds, on the same clock as Speed's. The seconds in
+        /// between, of which nothing was told, wrote nothing; the same second
+        /// again takes the place of what it said before.
+        void Add(long long second, double perSecond);
+        /// Oldest first, the last of them now; at most Length.
+        std::vector<double> const& Values() const { return m_values; }
+        /// The second of the last value; 0 while there is none.
+        long long Last() const { return m_last; }
+        double Highest() const;
+        double Average() const;
+        void Clear() { *this = {}; }
+        /// A minute from the first to the last.
+        static constexpr size_t Length = 61;
+        /// The top of the graph: the first of 10, 20, 50, 100, 200 ... that
+        /// highest does not go above.
+        static double Top(double highest);
+
+    private:
+        std::vector<double> m_values;
+        long long m_last{ 0 };
+    };
 }

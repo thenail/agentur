@@ -61,6 +61,13 @@ namespace Agentur::Link
         inline constexpr wchar_t SetMode[] = L"setMode";                 // { id, mode }: what it asks about, Agents::Mode
         inline constexpr wchar_t EndAgent[] = L"endAgent";               // { id }: with all it runs
         inline constexpr wchar_t LimitProject[] = L"limitProject";       // { project, cpuLimit, memoryLimit, fullSpeed }
+        inline constexpr wchar_t ShapeProject[] = L"shapeProject";       // { project, folders?, instructions? }: what its agents read
+        inline constexpr wchar_t SetServers[] = L"setServers";           // { project, servers: [Serve::Server] }: all of them
+        inline constexpr wchar_t StartServer[] = L"startServer";         // { id }
+        inline constexpr wchar_t StopServer[] = L"stopServer";           // { id }
+        inline constexpr wchar_t RestartServer[] = L"restartServer";     // { id }
+        inline constexpr wchar_t WatchServer[] = L"watchServer";         // { id }: its output, now and as it comes; empty for none
+        inline constexpr wchar_t ServerInput[] = L"serverInput";         // { id, text }: a line for it to read
         inline constexpr wchar_t SetPhone[] = L"setPhone";               // { id, on }: the agent's own app can follow and steer it
         inline constexpr wchar_t Seen[] = L"seen";                       // { ids }: those in the window that is in front
         // { id, path? }: which files it has changed, or how one of them; answered with { id, files: [{ path, new, added, removed }] } or { id, path, blocks }
@@ -91,6 +98,9 @@ namespace Agentur::Link
         // { folder, what } and one of: begun; part: { text } or { step, command }; over, with failed and problem: noAgent, busy
         inline constexpr wchar_t Chore[] = L"chore";
         inline constexpr wchar_t Deleted[] = L"deleted";                 // { id }
+        inline constexpr wchar_t DevServers[] = L"devServers";           // { servers: [DevServers::Status] }: all of them
+        // { id, first, lines: [Serve::Line], whole }: those from first on; the window's from there are replaced, and with whole all of them
+        inline constexpr wchar_t ServerOutput[] = L"serverOutput";
         inline constexpr wchar_t Conversation[] = L"conversation";       // { conversation, show? } - new, or changed
         inline constexpr wchar_t Conversations[] = L"conversations";     // { conversations, drafts? } - all of them
         inline constexpr wchar_t Commands[] = L"commands";               // { id, commands: [{ name, about, hint }] }

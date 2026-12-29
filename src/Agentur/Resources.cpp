@@ -47,7 +47,8 @@ namespace Agentur
     {
         // As Windows will name it: it may be found through a link.
         std::error_code none;
-        auto real = std::filesystem::canonical(program, none);
+        auto real = program.empty() ? std::filesystem::path() : std::filesystem::canonical(program, none);
+        if (!program.empty())
         {
             std::lock_guard guard(m_lock);
             m_agents.insert(none ? program : real.wstring());

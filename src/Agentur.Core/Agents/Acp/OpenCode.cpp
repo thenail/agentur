@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Agents/Acp/OpenCode.h"
+#include "Others/Others.h"
 #include <algorithm>
 
 namespace Agentur::Core::Agents::Acp::OpenCode
@@ -13,6 +14,8 @@ namespace Agentur::Core::Agents::Acp::OpenCode
         auto permission = Value::MakeObject();
         permission.Set(L"edit", rule);
         permission.Set(L"bash", rule);
+        // Its tools of a server are named server_tool. A server runs whatever it is given, so adding one is asked about as a command is.
+        permission.Set(std::wstring(Others::ServerName) + L"_" + Others::AskedTool, rule);
         auto settings = Value::MakeObject();
         settings.Set(L"permission", permission);
         settings.Set(L"autoupdate", false);

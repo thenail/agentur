@@ -1,5 +1,7 @@
 #include "Test.h"
 #include "Others/Others.h"
+#include "Serve/Serve.h"
+#include <thread>
 #include "Todo/TodoServer.h"
 #include <windows.h>
 #include <filesystem>
@@ -83,7 +85,15 @@ TEST(Others_AnAgentLearnsWhoIsBesideIt)
     CHECK(!server.Answer(R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
 
     auto tools = *Ask(server, "tools/list", "{}").Find(L"result")->Find(L"tools");
-    CHECK_EQ(size_t(2), tools.Items().size());
+    CHECK_EQ(size_t(8), tools.Items().size());
+    // All but the one that adds a server may be called without asking.
+    auto free = Others::FreeTools();
+    CHECK_EQ(tools.Items().size() - 1, free.size());
+    for (auto const& tool : tools.Items())
+    {
+        auto name = TextOf(tool, L"name");
+        CHECK((name == Others::AskedTool) != (std::find(free.begin(), free.end(), name) != free.end()));
+    }
     CHECK_EQ(std::wstring(L"list"), TextOf(tools.Items()[0], L"name"));
     CHECK_EQ(std::wstring(L"send"), TextOf(tools.Items()[1], L"name"));
 
@@ -157,4 +167,87 @@ TEST(Others_RulesAreWrittenForAnAgentThatReadsAFolder)
     CHECK(text.starts_with("---\napplyTo: \"**\"\n---\n"));
     CHECK(text.find("agentur-others") != std::string::npos);
     CHECK(Others::WriteRules(place.Data()));
+}
+
+TEST(Others_AgentsUseTheProjectsServers)
+{
+    Place place;
+    auto log = (place.Folder / L"dev.txt").wstring();
+    std::ofstream(log, std::ios::binary) << "one\ntwo\nthree\n";
+    std::vector<Serve::Told> servers{ { L"C:\\Dev\\A", L"dev", L"npm run dev", L"running", L"http://localhost:5173/", 0, 1, log },
+                                      { L"C:\\Dev\\A", L"api", L"dotnet watch", L"failed", L"", 3, 1, L"" },
+                                      { L"C:\\Dev\\B", L"other", L"vite", L"running", L"", 0, 1, L"" } };
+    CHECK(Serve::PutFile(Serve::StatePath(place.Data()), Serve::Write(servers)));
+    CHECK(Serve::Read(Serve::StatePath(place.Data())) == servers);
+    Others::Server server(place.Data(), L"c2", L"c:\\dev\\a\\");
+
+    // Named in the instructions, with what to do.
+    auto hello = *Ask(server, "initialize", R"({"protocolVersion":"2025-03-26","capabilities":{}})").Find(L"result");
+    auto told = TextOf(hello, L"instructions");
+    CHECK(Has(told, L"\"dev\": running at http://localhost:5173/. Command: npm run dev"));
+    CHECK(Has(told, L"\"api\": failed with exit code 3"));
+    CHECK(!Has(told, L"\"other\""));
+    CHECK(Has(told, L"Do not start the same command yourself"));
+
+    auto list = Call(server, "servers", "{}");
+    CHECK(Has(list, L"\"dev\"") && Has(list, L"\"api\"") && !Has(list, L"\"other\""));
+    CHECK(Has(Call(server, "server_output", R"({"name":"DEV","lines":2})"), L"Its last lines:\ntwo\nthree\n"));
+    CHECK(Has(Call(server, "server_output", R"({"name":"nope"})"), L"! There is no server named"));
+    CHECK(Has(Call(server, "start_server", R"({"name":"dev"})"), L"It runs already."));
+    CHECK(Has(Call(server, "stop_server", R"({"name":"api"})"), L"It does not run."));
+
+    // Agentur takes the request and starts it again.
+    std::thread host([&]
+    {
+        for (int i = 0; i < 40; ++i)
+        {
+            Sleep(50);
+            auto asked = Serve::Take(Serve::RequestPath(place.Data()));
+            if (asked.empty()) continue;
+            CHECK(asked.size() == 1 && asked[0].Name == L"dev" && asked[0].What == L"restart");
+            auto now = servers;
+            now[0].Starts = 2;
+            Serve::PutFile(Serve::StatePath(place.Data()), Serve::Write(now));
+            return;
+        }
+    });
+    auto again = Call(server, "restart_server", R"({"name":"dev"})");
+    host.join();
+    CHECK(Has(again, L"Started again."));
+    CHECK(Has(again, L"three"));
+    CHECK(Serve::Take(Serve::RequestPath(place.Data())).empty());
+}
+
+TEST(Others_AgentsAddServers)
+{
+    Place place;
+    std::vector<Serve::Told> servers{ { L"C:\\Dev\\A", L"dev", L"npm run dev", L"stopped", L"", 0, 0, L"" } };
+    CHECK(Serve::PutFile(Serve::StatePath(place.Data()), Serve::Write(servers)));
+    Others::Server server(place.Data(), L"c2", L"C:\\Dev\\A");
+
+    CHECK(Has(Call(server, "add_server", R"({"name":"Dev","command":"npm run dev"})"), L"It is there already."));
+    CHECK(Has(Call(server, "add_server", R"({"name":"dev","command":"vite"})"), L"! There is another server named \"dev\""));
+    CHECK(Has(Call(server, "add_server", R"({"name":"api","command":"  "})"), L"! It needs a name and a command."));
+    CHECK(Serve::Take(Serve::RequestPath(place.Data())).empty());
+
+    // Agentur takes it for the project, and tells of it.
+    std::thread host([&]
+    {
+        for (int i = 0; i < 40; ++i)
+        {
+            Sleep(50);
+            auto asked = Serve::Take(Serve::RequestPath(place.Data()));
+            if (asked.empty()) continue;
+            CHECK(asked.size() == 1 && asked[0].What == L"add" && asked[0].Name == L"api" && asked[0].Folder == L"C:\\Dev\\A");
+            CHECK_EQ(std::wstring(L"dotnet run --project src\\Api"), asked[0].Command);
+            auto now = servers;
+            now.push_back({ L"C:\\Dev\\A", L"api", asked[0].Command, L"stopped", L"", 0, 0, L"" });
+            Serve::PutFile(Serve::StatePath(place.Data()), Serve::Write(now));
+            return;
+        }
+    });
+    auto added = Call(server, "add_server", R"({"name":" api ","command":"dotnet run --project src\\Api"})");
+    host.join();
+    CHECK(Has(added, L"Added. It does not run yet"));
+    CHECK(Has(added, L"\"api\": stopped. Command: dotnet run --project src\\Api"));
 }

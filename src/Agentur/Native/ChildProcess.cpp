@@ -54,7 +54,8 @@ namespace Agentur::Native
     {
         HANDLE childInput{}, childOutput{}, childErrors{};
         bool ok = MakePipe(m_input, childInput, true) && MakePipe(m_output, childOutput, false) &&
-                  MakePipe(m_errors, childErrors, false);
+                  (m_options.ErrorsAsOutput ? DuplicateHandle(GetCurrentProcess(), childOutput, GetCurrentProcess(), &childErrors, 0, TRUE, DUPLICATE_SAME_ACCESS) != 0
+                                            : MakePipe(m_errors, childErrors, false));
 
         m_job = std::make_shared<Job>();
         ok = ok && m_job->Handle();
@@ -94,7 +95,8 @@ namespace Agentur::Native
             startup.lpAttributeList = attributes;
 
             auto environment = m_options.Environment.empty() ? std::wstring() : EnvironmentWith(m_options.Environment);
-            auto command = Core::Process::CommandLine(m_options.Program, m_options.Arguments);
+            auto command = m_options.Command.empty() ? Core::Process::CommandLine(m_options.Program, m_options.Arguments)
+                                                     : Core::Process::Quote(m_options.Program) + L" " + m_options.Command;
             auto start = [&]
             {
                 return CreateProcessW(m_options.Program.c_str(), command.data(), nullptr, nullptr, TRUE,
@@ -132,7 +134,7 @@ namespace Agentur::Native
         m_process = process.hProcess;
         m_id = process.dwProcessId;
         m_lineReader = std::thread([this] { ReadLines(); });
-        m_errorReader = std::thread([this] { ReadErrors(); });
+        if (m_errors) m_errorReader = std::thread([this] { ReadErrors(); });
     }
 
     ChildProcess::~ChildProcess()

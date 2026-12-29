@@ -1695,6 +1695,21 @@
   <data name="TokensNow" xml:space="preserve">
     <value>Por segundo ahora</value>
   </data>
+  <data name="TokensGraph" xml:space="preserve">
+    <value>Tokens por segundo</value>
+  </data>
+  <data name="TokensCurrent" xml:space="preserve">
+    <value>Ahora</value>
+  </data>
+  <data name="TokensSeconds" xml:space="preserve">
+    <value>{0} segundos</value>
+  </data>
+  <data name="TokensHighest" xml:space="preserve">
+    <value>Máximo</value>
+  </data>
+  <data name="TokensAverage" xml:space="preserve">
+    <value>Promedio</value>
+  </data>
   <data name="TokensModel" xml:space="preserve">
     <value>Modelo</value>
   </data>
@@ -1919,5 +1934,134 @@
   </data>
   <data name="SplitterRows" xml:space="preserve">
     <value>Alto de los chats</value>
+  </data>
+  <data name="ReadsFilesTitle" xml:space="preserve">
+    <value>Instrucciones que leen los agentes</value>
+  </data>
+  <data name="ReadsFilesNone" xml:space="preserve">
+    <value>Aquí no hay archivos de instrucciones, como CLAUDE.md o AGENTS.md.</value>
+  </data>
+  <data name="ReadsFilesNote" xml:space="preserve">
+    <value>Los archivos de la carpeta del proyecto y de la tuya que cada agente lee al iniciarse, según los describen sus creadores. Haz clic en uno para verlo. Para cambiar uno, pídeselo a un agente.</value>
+  </data>
+  <data name="ReadsEverywhere" xml:space="preserve">
+    <value>tuyo, en todos los proyectos</value>
+  </data>
+  <data name="ReadsOwnTitle" xml:space="preserve">
+    <value>Tus propias instrucciones</value>
+  </data>
+  <data name="ReadsOwnHint" xml:space="preserve">
+    <value>Por ejemplo: Responde en español. Ejecuta las pruebas antes de decir que algo funciona.</value>
+  </data>
+  <data name="ReadsOwnNote" xml:space="preserve">
+    <value>Se guardan en Agentur, no en la carpeta del proyecto, así que nunca se confirman. {0} y {1} las reciben la próxima vez que se inician; {2} no.</value>
+  </data>
+  <data name="ReadsFoldersTitle" xml:space="preserve">
+    <value>Carpetas que los agentes también pueden leer</value>
+  </data>
+  <data name="ReadsFoldersNone" xml:space="preserve">
+    <value>Ninguna: los agentes solo leen en la carpeta del proyecto.</value>
+  </data>
+  <data name="ReadsFoldersAdd" xml:space="preserve">
+    <value>Agregar carpeta…</value>
+  </data>
+  <data name="ReadsFoldersRemove" xml:space="preserve">
+    <value>Quitar</value>
+  </data>
+  <data name="ReadsFoldersGone" xml:space="preserve">
+    <value>No se encuentra: se omite hasta que vuelva a estar</value>
+  </data>
+  <data name="ReadsFoldersNote" xml:space="preserve">
+    <value>Como especificaciones, diseños o una biblioteca guardada en otro lugar. {0} y {1} pueden leer en ellas sin preguntar a partir de su próximo inicio; los cambios allí se piden como en el proyecto. {2} no las recibe.</value>
+  </data>
+  <data name="ServerRunning" xml:space="preserve">
+    <value>En ejecución</value>
+  </data>
+  <data name="ServerStopped" xml:space="preserve">
+    <value>Detenido</value>
+  </data>
+  <data name="ServerEnded" xml:space="preserve">
+    <value>Terminó por sí solo</value>
+  </data>
+  <data name="ServerFailed" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="ServerFailedCode" xml:space="preserve">
+    <value>Error con código de salida {0}</value>
+  </data>
+  <data name="ServerSpoken" xml:space="preserve">
+    <value>servidor</value>
+  </data>
+  <data name="ServerQuit" xml:space="preserve">
+    <value>{0} en {1}, un servidor en ejecución</value>
+  </data>
+  <data name="ServerStart" xml:space="preserve">
+    <value>Iniciar</value>
+  </data>
+  <data name="ServerStop" xml:space="preserve">
+    <value>Detener</value>
+  </data>
+  <data name="ServerRestart" xml:space="preserve">
+    <value>Reiniciar</value>
+  </data>
+  <data name="ServerOpen" xml:space="preserve">
+    <value>Abrir en el navegador</value>
+  </data>
+  <data name="ServerEdit" xml:space="preserve">
+    <value>Cambiar en la configuración del proyecto</value>
+  </data>
+  <data name="ServerNoFolder" xml:space="preserve">
+    <value>La carpeta del proyecto no existe.</value>
+  </data>
+  <data name="ServerNoStart" xml:space="preserve">
+    <value>Windows no pudo iniciarlo.</value>
+  </data>
+  <data name="ServerRunsOther" xml:space="preserve">
+    <value>Ejecuta el comando que tenía al iniciarse: {0}</value>
+  </data>
+  <data name="ServerNothing" xml:space="preserve">
+    <value>Todavía no ha escrito nada.</value>
+  </data>
+  <data name="ServerNotRunning" xml:space="preserve">
+    <value>No se está ejecutando. Inícialo para ver lo que escribe.</value>
+  </data>
+  <data name="ServerOutput" xml:space="preserve">
+    <value>Salida</value>
+  </data>
+  <data name="RunsTitle" xml:space="preserve">
+    <value>Servidores</value>
+  </data>
+  <data name="RunsNone" xml:space="preserve">
+    <value>Ninguno todavía.</value>
+  </data>
+  <data name="RunsAddSuggested" xml:space="preserve">
+    <value>Agregar {0}</value>
+  </data>
+  <data name="RunsName" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="RunsNameHint" xml:space="preserve">
+    <value>dev</value>
+  </data>
+  <data name="RunsCommand" xml:space="preserve">
+    <value>Comando</value>
+  </data>
+  <data name="RunsCommandHint" xml:space="preserve">
+    <value>npm run dev</value>
+  </data>
+  <data name="RunsAdd" xml:space="preserve">
+    <value>Agregar</value>
+  </data>
+  <data name="RunsMost" xml:space="preserve">
+    <value>Un proyecto puede tener {0} como máximo.</value>
+  </data>
+  <data name="RunsNote" xml:space="preserve">
+    <value>Comandos que siguen ejecutándose mientras trabajas, como un servidor de desarrollo o un watcher. Aparecen primero bajo el proyecto, a la izquierda, donde los inicias y ves lo que escriben. Agentur los ejecuta en la carpeta del proyecto; los agentes pueden verlos, leer lo que escriben e iniciarlos o reiniciarlos, pero no cambiarlos.</value>
+  </data>
+  <data name="ServerInput" xml:space="preserve">
+    <value>Entrada para el servidor</value>
+  </data>
+  <data name="ServerInputHint" xml:space="preserve">
+    <value>Escribe una línea para que la lea y pulsa Entrar</value>
   </data>
 </root>

@@ -62,6 +62,7 @@ namespace winrt::Agentur::implementation
         m_pageReady = false;
         Page().Close();
         Open = Link = Button = Key = nullptr;
+        Ready = nullptr;
     }
 
     void ListPage::Show(std::wstring const& title, Value const& view)
@@ -111,6 +112,7 @@ namespace winrt::Agentur::implementation
             ::Agentur::Native::TextScale::Tell(hello, XamlRoot());
             Post(hello);
             if (!m_view.IsNull()) Post(m_view);
+            if (Ready) Ready();
         }
         else if (type == L"open" && Open) Open(key);
         else if (type == L"under" && Link) Link(key);

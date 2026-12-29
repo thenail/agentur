@@ -66,6 +66,7 @@
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="FlyoutPlacementTests.cpp" />
     <ClCompile Include="JsonTests.cpp" />
+    <ClCompile Include="InstructionsTests.cpp" />
     <ClCompile Include="SettingsTests.cpp" />
     <ClCompile Include="WindowsThemeTests.cpp" />
     <ClCompile Include="LinesTests.cpp" />
@@ -91,6 +92,7 @@
     <ClCompile Include="PermissionsTests.cpp" />
     <ClCompile Include="TasksTests.cpp" />
     <ClCompile Include="OthersTests.cpp" />
+    <ClCompile Include="ServeTests.cpp" />
     <ClCompile Include="TodoTests.cpp" />
   </ItemGroup>
   <ItemGroup>

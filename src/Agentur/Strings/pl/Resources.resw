@@ -1695,6 +1695,21 @@
   <data name="TokensNow" xml:space="preserve">
     <value>Na sekundę teraz</value>
   </data>
+  <data name="TokensGraph" xml:space="preserve">
+    <value>Tokeny na sekundę</value>
+  </data>
+  <data name="TokensCurrent" xml:space="preserve">
+    <value>Teraz</value>
+  </data>
+  <data name="TokensSeconds" xml:space="preserve">
+    <value>{0} sekund</value>
+  </data>
+  <data name="TokensHighest" xml:space="preserve">
+    <value>Najwyżej</value>
+  </data>
+  <data name="TokensAverage" xml:space="preserve">
+    <value>Średnio</value>
+  </data>
   <data name="TokensModel" xml:space="preserve">
     <value>Model</value>
   </data>
@@ -1919,5 +1934,134 @@
   </data>
   <data name="SplitterRows" xml:space="preserve">
     <value>Wysokość czatów</value>
+  </data>
+  <data name="ReadsFilesTitle" xml:space="preserve">
+    <value>Instrukcje czytane przez agentów</value>
+  </data>
+  <data name="ReadsFilesNone" xml:space="preserve">
+    <value>Nie ma tu plików z instrukcjami, takich jak CLAUDE.md czy AGENTS.md.</value>
+  </data>
+  <data name="ReadsFilesNote" xml:space="preserve">
+    <value>Pliki w folderze projektu i w Twoim własnym, które każdy agent czyta przy starcie, tak jak opisują to jego twórcy. Kliknij plik, aby go zobaczyć. Aby któryś zmienić, poproś agenta.</value>
+  </data>
+  <data name="ReadsEverywhere" xml:space="preserve">
+    <value>Twój, w każdym projekcie</value>
+  </data>
+  <data name="ReadsOwnTitle" xml:space="preserve">
+    <value>Twoje własne instrukcje</value>
+  </data>
+  <data name="ReadsOwnHint" xml:space="preserve">
+    <value>Na przykład: Odpowiadaj po polsku. Uruchom testy, zanim powiesz, że coś działa.</value>
+  </data>
+  <data name="ReadsOwnNote" xml:space="preserve">
+    <value>Przechowywane w Agentur, nie w folderze projektu, więc nigdy nie trafiają do commita. {0} i {1} dostaną je przy następnym uruchomieniu; {2} nie.</value>
+  </data>
+  <data name="ReadsFoldersTitle" xml:space="preserve">
+    <value>Foldery, które agenci mogą też czytać</value>
+  </data>
+  <data name="ReadsFoldersNone" xml:space="preserve">
+    <value>Brak: agenci czytają tylko w folderze projektu.</value>
+  </data>
+  <data name="ReadsFoldersAdd" xml:space="preserve">
+    <value>Dodaj folder…</value>
+  </data>
+  <data name="ReadsFoldersRemove" xml:space="preserve">
+    <value>Usuń</value>
+  </data>
+  <data name="ReadsFoldersGone" xml:space="preserve">
+    <value>Nie znaleziono: pomijany, dopóki znów nie będzie dostępny</value>
+  </data>
+  <data name="ReadsFoldersNote" xml:space="preserve">
+    <value>Na przykład specyfikacje, projekty lub biblioteka przechowywana gdzie indziej. {0} i {1} mogą w nich czytać bez pytania od następnego uruchomienia; o zmiany w nich pytają jak w projekcie. {2} ich nie dostaje.</value>
+  </data>
+  <data name="ServerRunning" xml:space="preserve">
+    <value>Działa</value>
+  </data>
+  <data name="ServerStopped" xml:space="preserve">
+    <value>Zatrzymany</value>
+  </data>
+  <data name="ServerEnded" xml:space="preserve">
+    <value>Zakończył się sam</value>
+  </data>
+  <data name="ServerFailed" xml:space="preserve">
+    <value>Niepowodzenie</value>
+  </data>
+  <data name="ServerFailedCode" xml:space="preserve">
+    <value>Niepowodzenie, kod wyjścia {0}</value>
+  </data>
+  <data name="ServerSpoken" xml:space="preserve">
+    <value>serwer</value>
+  </data>
+  <data name="ServerQuit" xml:space="preserve">
+    <value>{0} w {1}, działający serwer</value>
+  </data>
+  <data name="ServerStart" xml:space="preserve">
+    <value>Uruchom</value>
+  </data>
+  <data name="ServerStop" xml:space="preserve">
+    <value>Zatrzymaj</value>
+  </data>
+  <data name="ServerRestart" xml:space="preserve">
+    <value>Uruchom ponownie</value>
+  </data>
+  <data name="ServerOpen" xml:space="preserve">
+    <value>Otwórz w przeglądarce</value>
+  </data>
+  <data name="ServerEdit" xml:space="preserve">
+    <value>Zmień w ustawieniach projektu</value>
+  </data>
+  <data name="ServerNoFolder" xml:space="preserve">
+    <value>Folder projektu nie istnieje.</value>
+  </data>
+  <data name="ServerNoStart" xml:space="preserve">
+    <value>System Windows nie mógł go uruchomić.</value>
+  </data>
+  <data name="ServerRunsOther" xml:space="preserve">
+    <value>Wykonuje polecenie, które miał przy uruchomieniu: {0}</value>
+  </data>
+  <data name="ServerNothing" xml:space="preserve">
+    <value>Jeszcze nic nie wypisano.</value>
+  </data>
+  <data name="ServerNotRunning" xml:space="preserve">
+    <value>Nie działa. Uruchom go, aby zobaczyć, co wypisuje.</value>
+  </data>
+  <data name="ServerOutput" xml:space="preserve">
+    <value>Wyjście</value>
+  </data>
+  <data name="RunsTitle" xml:space="preserve">
+    <value>Serwery</value>
+  </data>
+  <data name="RunsNone" xml:space="preserve">
+    <value>Jeszcze brak.</value>
+  </data>
+  <data name="RunsAddSuggested" xml:space="preserve">
+    <value>Dodaj {0}</value>
+  </data>
+  <data name="RunsName" xml:space="preserve">
+    <value>Nazwa</value>
+  </data>
+  <data name="RunsNameHint" xml:space="preserve">
+    <value>dev</value>
+  </data>
+  <data name="RunsCommand" xml:space="preserve">
+    <value>Polecenie</value>
+  </data>
+  <data name="RunsCommandHint" xml:space="preserve">
+    <value>npm run dev</value>
+  </data>
+  <data name="RunsAdd" xml:space="preserve">
+    <value>Dodaj</value>
+  </data>
+  <data name="RunsMost" xml:space="preserve">
+    <value>Projekt może mieć najwyżej {0}.</value>
+  </data>
+  <data name="RunsNote" xml:space="preserve">
+    <value>Polecenia, które działają, gdy pracujesz, takie jak serwer deweloperski czy watcher. Są pierwsze pod projektem po lewej, gdzie je uruchamiasz i widzisz, co wypisują. Agentur uruchamia je w folderze projektu; agenci mogą je widzieć, czytać, co wypisują, oraz uruchamiać je lub uruchamiać ponownie, ale nie mogą ich zmieniać.</value>
+  </data>
+  <data name="ServerInput" xml:space="preserve">
+    <value>Dane wejściowe dla serwera</value>
+  </data>
+  <data name="ServerInputHint" xml:space="preserve">
+    <value>Wpisz wiersz, który ma odczytać, i naciśnij Enter</value>
   </data>
 </root>

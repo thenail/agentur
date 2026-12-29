@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "MainWindow.xaml.h"
 #include "Central.h"
+#include "Instructions.h"
 #include "Chat/Words.h"
 #include "Icons.h"
 #include "Link.h"
@@ -11,6 +12,7 @@
 #include "Times.h"
 #include "Todo/TodoView.h"
 #include "Trace.h"
+#include <shobjidl.h>
 
 // The pages that are lists of lines which open (DESIGN.md section 8): a
 // project's tasks and history, what the user has allowed and denied, and the tokens.
@@ -76,8 +78,14 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::PlaceList()
     {
-        bool shown = m_page == Shown::Permissions || m_page == Shown::Tokens || m_page == Shown::Todo;
+        bool shown = m_page == Shown::Permissions || m_page == Shown::Tokens || m_page == Shown::Todo || m_page == Shown::Server;
         ListPlace().Visibility(shown ? Visibility::Visible : Visibility::Collapsed);
+        // What a server writes is sent only while its page is on show.
+        if (m_watchingServer && m_services)
+        {
+            m_watchingServer = false;
+            Ask(Link::Type::WatchServer, { { L"id", L"" } });
+        }
         // Its page takes memory of its own, and is soon made again.
         if (m_list)
         {
@@ -161,6 +169,8 @@ namespace winrt::Agentur::implementation
                 }
                 if (key.starts_with(L"limit ")) return SetLimit(key.substr(6));
                 if (key.starts_with(L"server ")) return SwitchServer(key.substr(7));
+                if (key.starts_with(L"instructions ") || key.starts_with(L"folders ") || key.starts_with(L"file ")) return SetReads(key);
+                if (key.starts_with(L"runs ")) return SetRuns(key);
                 if (m_projectTab != ProjectTab::Tokens) return beginTask(key);
                 m_tokens.Days = _wtoi(key.c_str());
                 DrawTokens();
@@ -174,6 +184,17 @@ namespace winrt::Agentur::implementation
             };
             m_tokensKnown = false;
             ShowProjectTab(m_projectTab);
+        }
+        else if (m_page == Shown::Server)
+        {
+            m_list->Button = [this, later](std::wstring const& key) { later([this, key, id = m_server] { DoServer(key, id); }); };
+            // All that it has written, once the page can take it, and then what comes.
+            m_list->Ready = [this]
+            {
+                m_watchingServer = true;
+                Ask(Link::Type::WatchServer, { { L"id", m_server } });
+            };
+            DrawServer();
         }
         else if (m_page == Shown::Todo)
         {
@@ -652,6 +673,11 @@ namespace winrt::Agentur::implementation
             if (each.Id != m_tokensProject) continue;
             auto view = Value::MakeObject();
             view.Set(L"tabs", ProjectTabs());
+            if (!::Agentur::Core::Central::Is(each.Folder))
+            {
+                view.Set(L"reads", ReadsOf(each));
+                view.Set(L"runs", RunsOf(each));
+            }
             view.Set(L"limits", LimitsOf(each));
             view.Set(L"servers", ServersOf(each.Id));
             m_list->Show(Chat::Visible(Strings::Project(each.Folder)), view);
@@ -767,6 +793,121 @@ namespace winrt::Agentur::implementation
         is.Set(L"refused", false);
         DrawProjectSettings();
         Ask(Link::Type::SwitchServer, { { L"project", static_cast<double>(m_tokensProject) }, { L"agent", agent }, { L"server", server }, { L"on", on } });
+    }
+
+    Value MainWindow::ReadsOf(::Agentur::Core::Ui::Project const& project) const
+    {
+        namespace Instructions = ::Agentur::Core::Instructions;
+        auto home = Instructions::Home();
+        auto files = Value::MakeArray();
+        for (auto const& file : Instructions::In(project.Folder, home, Instructions::ClaudeHome(home)))
+        {
+            // From the project's folder, or ~ for the user's own.
+            auto name = file.Path;
+            auto from = [&](std::wstring const& folder, std::wstring const& instead)
+            {
+                if (folder.empty() || name.size() <= folder.size() + 1 || _wcsnicmp(name.c_str(), folder.c_str(), folder.size()) != 0 || name[folder.size()] != L'\\') return false;
+                name = instead + name.substr(folder.size() + 1);
+                return true;
+            };
+            if (!from(project.Folder, L"")) from(home, L"~\\");
+            std::wstring about;
+            for (auto const& agent : Agents::All())
+                if (std::find(file.Agents.begin(), file.Agents.end(), agent.Id) != file.Agents.end()) about += (about.empty() ? L"" : L" · ") + agent.Names.Agent;
+            if (file.Everywhere) about += L" · " + Strings::Get(L"ReadsEverywhere");
+            auto row = Value::MakeObject();
+            row.Set(L"key", L"file " + file.Path);
+            row.Set(L"name", name);
+            row.Set(L"about", about);
+            files.Append(row);
+        }
+        auto const& claude = Agents::Of(L"claude").Names.Agent;
+        auto const& copilot = Agents::Of(L"copilot").Names.Agent;
+        auto const& openCode = Agents::Of(L"opencode").Names.Agent;
+        auto reads = Value::MakeObject();
+        reads.Set(L"filesName", Strings::Get(L"ReadsFilesTitle"));
+        reads.Set(L"files", files);
+        if (files.Items().empty()) reads.Set(L"filesNone", Strings::Get(L"ReadsFilesNone"));
+        reads.Set(L"filesNote", Strings::Get(L"ReadsFilesNote"));
+
+        reads.Set(L"ownName", Strings::Get(L"ReadsOwnTitle"));
+        reads.Set(L"own", project.Instructions);
+        reads.Set(L"ownMost", static_cast<double>(MostInstructions));
+        reads.Set(L"ownHint", Strings::Get(L"ReadsOwnHint"));
+        reads.Set(L"ownNote", Strings::Format(L"ReadsOwnNote", { claude, copilot, openCode }));
+
+        auto folders = Value::MakeArray();
+        for (auto const& each : project.Folders)
+        {
+            auto row = Value::MakeObject();
+            row.Set(L"key", L"folders remove " + each);
+            row.Set(L"name", each);
+            if (auto is = GetFileAttributesW(each.c_str()); is == INVALID_FILE_ATTRIBUTES || !(is & FILE_ATTRIBUTE_DIRECTORY)) row.Set(L"about", Strings::Get(L"ReadsFoldersGone"));
+            folders.Append(row);
+        }
+        reads.Set(L"foldersName", Strings::Get(L"ReadsFoldersTitle"));
+        reads.Set(L"folders", folders);
+        if (folders.Items().empty()) reads.Set(L"foldersNone", Strings::Get(L"ReadsFoldersNone"));
+        if (project.Folders.size() < MostFolders) reads.Set(L"add", Strings::Get(L"ReadsFoldersAdd"));
+        reads.Set(L"remove", Strings::Get(L"ReadsFoldersRemove"));
+        reads.Set(L"foldersNote", Strings::Format(L"ReadsFoldersNote", { claude, copilot, openCode }));
+        return reads;
+    }
+
+    void MainWindow::SetReads(std::wstring const& what)
+    {
+        auto found = std::find_if(m_services->Projects.begin(), m_services->Projects.end(), [&](auto const& each) { return each.Id == m_tokensProject; });
+        if (found == m_services->Projects.end() || ::Agentur::Core::Central::Is(found->Folder)) return;
+        if (what.starts_with(L"file "))
+        {
+            // Only on the page it was clicked in.
+            ::Agentur::FileView::Open(*m_services->Git, what.substr(5), found->Folder, [weak = get_weak(), list = m_list](Value const& told)
+            {
+                if (auto self = weak.get(); self && self->m_list == list) list->ShowFile(told);
+            });
+            return;
+        }
+        if (what == L"folders add") return (void)AddFolderAsync(found->Id);
+        if (what.starts_with(L"folders remove "))
+        {
+            auto folders = found->Folders;
+            std::erase(folders, what.substr(15));
+            Ask(Link::Type::ShapeProject, { { L"project", static_cast<double>(found->Id) }, { L"folders", ::Agentur::Core::Ui::FoldersToJson(folders) } });
+            return;
+        }
+        auto text = what.substr(13);
+        if (text.size() > MostInstructions) text.resize(MostInstructions);
+        if (text != found->Instructions) Ask(Link::Type::ShapeProject, { { L"project", static_cast<double>(found->Id) }, { L"instructions", text } });
+    }
+
+    fire_and_forget MainWindow::AddFolderAsync(long long id)
+    {
+        if (m_asking) co_return;
+        auto strong = get_strong();
+        com_ptr<IFileOpenDialog> dialog;
+        if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dialog.put())))) co_return;
+        FILEOPENDIALOGOPTIONS options{};
+        dialog->GetOptions(&options);
+        dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
+        com_ptr<IShellItem> chosen;
+        PWSTR path{};
+        m_asking = true;
+        bool picked = dialog->Show(Microsoft::UI::GetWindowFromWindowId(AppWindow().Id())) == S_OK && dialog->GetResult(chosen.put()) == S_OK &&
+                      chosen->GetDisplayName(SIGDN_FILESYSPATH, &path) == S_OK;
+        m_asking = false;
+        if (!picked) co_return;
+        std::wstring folder = path;
+        CoTaskMemFree(path);
+        while (folder.size() > 3 && folder.back() == L'\\') folder.pop_back();
+        // As it is now: the host may have told of a change meanwhile.
+        auto found = std::find_if(m_services->Projects.begin(), m_services->Projects.end(), [&](auto const& each) { return each.Id == id; });
+        if (found == m_services->Projects.end() || found->Folders.size() >= MostFolders) co_return;
+        auto folders = found->Folders;
+        auto same = [&](std::wstring const& each) { return _wcsicmp(each.c_str(), folder.c_str()) == 0; };
+        // The project's own is read anyway.
+        if (same(found->Folder) || std::any_of(folders.begin(), folders.end(), same)) co_return;
+        folders.push_back(folder);
+        Ask(Link::Type::ShapeProject, { { L"project", static_cast<double>(id) }, { L"folders", ::Agentur::Core::Ui::FoldersToJson(folders) } });
     }
 
     Value MainWindow::LimitsOf(::Agentur::Core::Ui::Project const& project) const

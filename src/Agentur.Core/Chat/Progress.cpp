@@ -60,4 +60,40 @@ namespace Agentur::Core::Chat
         }
         return (m_sum - std::prev(after)->second) / Window;
     }
+
+    void Pace::Add(long long second, double perSecond)
+    {
+        if (!m_values.empty() && second <= m_last)
+        {
+            m_values.back() = perSecond;
+            return;
+        }
+        if (!m_values.empty())
+        {
+            auto missing = (std::min)(second - m_last - 1, static_cast<long long>(Length));
+            m_values.insert(m_values.end(), static_cast<size_t>(missing), 0.0);
+        }
+        m_values.push_back(perSecond);
+        m_last = second;
+        if (m_values.size() > Length) m_values.erase(m_values.begin(), m_values.end() - Length);
+    }
+
+    double Pace::Highest() const
+    {
+        return m_values.empty() ? 0 : *std::max_element(m_values.begin(), m_values.end());
+    }
+
+    double Pace::Average() const
+    {
+        double sum = 0;
+        for (auto value : m_values) sum += value;
+        return m_values.empty() ? 0 : sum / m_values.size();
+    }
+
+    double Pace::Top(double highest)
+    {
+        for (double power = 10;; power *= 10)
+            for (auto step : { 1.0, 2.0, 5.0 })
+                if (highest <= step * power || power > 1e12) return step * power;
+    }
 }

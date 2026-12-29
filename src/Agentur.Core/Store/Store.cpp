@@ -2,6 +2,7 @@
 #include "Store/Store.h"
 #include "Chat/Shorten.h"
 #include "Chat/Words.h"
+#include "Instructions.h"
 #include <algorithm>
 #include "Settings.h"
 #include "sqlite3.h"
@@ -13,7 +14,7 @@ namespace Agentur::Core::Store
 
     namespace
     {
-        constexpr int Version = 10;
+        constexpr int Version = 12;
 
         [[noreturn]] void Fail(sqlite3* db, wchar_t const* what)
         {
@@ -201,6 +202,15 @@ namespace Agentur::Core::Store
             if (version < 10) Execute(m_db, R"(
                 UPDATE project SET position = -1 WHERE position > 0;
                 PRAGMA user_version = 10;)");
+            // A line for each folder.
+            if (version < 11) Execute(m_db, R"(
+                ALTER TABLE project ADD COLUMN folders TEXT NOT NULL DEFAULT '';
+                ALTER TABLE project ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
+                PRAGMA user_version = 11;)");
+            // The servers as JSON (Serve.h).
+            if (version < 12) Execute(m_db, R"(
+                ALTER TABLE project ADD COLUMN servers TEXT NOT NULL DEFAULT '';
+                PRAGMA user_version = 12;)");
         });
     }
 
@@ -228,7 +238,7 @@ namespace Agentur::Core::Store
     std::vector<ProjectRecord> Store::Projects()
     {
         std::vector<ProjectRecord> projects;
-        Statement s(m_db, "SELECT id, folder, position, closed, hidden, cpu_limit, memory_limit, full_speed FROM project ORDER BY id");
+        Statement s(m_db, "SELECT id, folder, position, closed, hidden, cpu_limit, memory_limit, full_speed, folders, instructions, servers FROM project ORDER BY id");
         while (s.Step())
         {
             ProjectRecord p;
@@ -240,6 +250,9 @@ namespace Agentur::Core::Store
             p.CpuLimit = static_cast<int>(s.Int());
             p.MemoryLimit = static_cast<int>(s.Int());
             p.FullSpeed = s.Bool();
+            p.Folders = Instructions::Split(s.Text());
+            p.Instructions = s.Text();
+            p.Servers = Serve::Split(s.Text());
             projects.push_back(std::move(p));
         }
         return projects;
@@ -249,7 +262,7 @@ namespace Agentur::Core::Store
     {
         (Statement(m_db, "INSERT OR IGNORE INTO project (folder, hidden) VALUES (?, 1)") << folder).Run();
         // NOCASE knows only a to z, which is what the table goes by too.
-        Statement s(m_db, "SELECT id, folder, position, closed, hidden, cpu_limit, memory_limit, full_speed FROM project WHERE folder = ?");
+        Statement s(m_db, "SELECT id, folder, position, closed, hidden, cpu_limit, memory_limit, full_speed, folders, instructions, servers FROM project WHERE folder = ?");
         s << folder;
         ProjectRecord p;
         if (s.Step())
@@ -262,14 +275,17 @@ namespace Agentur::Core::Store
             p.CpuLimit = static_cast<int>(s.Int());
             p.MemoryLimit = static_cast<int>(s.Int());
             p.FullSpeed = s.Bool();
+            p.Folders = Instructions::Split(s.Text());
+            p.Instructions = s.Text();
+            p.Servers = Serve::Split(s.Text());
         }
         return p;
     }
 
     void Store::Put(ProjectRecord const& p)
     {
-        (Statement(m_db, "UPDATE project SET position = ?, closed = ?, hidden = ?, cpu_limit = ?, memory_limit = ?, full_speed = ? WHERE id = ?")
-            << p.Position << p.Closed << p.Hidden << p.CpuLimit << p.MemoryLimit << p.FullSpeed << p.Id).Run();
+        (Statement(m_db, "UPDATE project SET position = ?, closed = ?, hidden = ?, cpu_limit = ?, memory_limit = ?, full_speed = ?, folders = ?, instructions = ?, servers = ? WHERE id = ?")
+            << p.Position << p.Closed << p.Hidden << p.CpuLimit << p.MemoryLimit << p.FullSpeed << Instructions::Join(p.Folders) << p.Instructions << Serve::Join(p.Servers) << p.Id).Run();
     }
 
     void Store::Put(WorktreeRecord const& w)

@@ -78,6 +78,14 @@ namespace winrt::Agentur::implementation
         m_second = queue.CreateTimer();
         m_second.Interval(std::chrono::seconds(1));
         m_second.Tick([this](auto&&, auto&&) { ShowTokens(Status()); });
+        PaceHeading().Text(Strings::Get(L"TokensGraph"));
+        PaceSpan().Text(Strings::Format(L"TokensSeconds", { std::to_wstring(Core::Chat::Pace::Length - 1) }));
+        PaceNowText().Text(Strings::Get(L"TokensCurrent"));
+        PaceHighestText().Text(Strings::Get(L"TokensHighest"));
+        PaceAverageText().Text(Strings::Get(L"TokensAverage"));
+        PaceAll().Content(box_value(Strings::Get(L"TokenUse")));
+        PaceFlyout().Opened([this](auto&&, auto&&) { m_paceOpen = true; ShowTokens(Status()); });
+        PaceFlyout().Closed([this](auto&&, auto&&) { m_paceOpen = false; ShowTokens(Status()); });
         auto name = [](FrameworkElement const& element, wchar_t const* key)
         {
             ToolTipService::SetToolTip(element, box_value(Strings::Get(key)));
@@ -722,7 +730,8 @@ namespace winrt::Agentur::implementation
         bool working = status && TextOf(*status, L"state") == L"working";
         if (!working || std::exchange(m_speedOf, m_id) != m_id) m_speed.Clear();
         if (!working) m_speedOf.clear();
-        if (m_second) working ? m_second.Start() : m_second.Stop();
+        // The graph goes on while it is open, as Task Manager's does.
+        if (m_second) working || m_paceOpen ? m_second.Start() : m_second.Stop();
         auto now = static_cast<double>(GetTickCount64()) / 1000;
         if (working)
         {
@@ -730,6 +739,9 @@ namespace winrt::Agentur::implementation
             m_speed.Take(now, writing ? writing->AsNumber().value_or(0) : 0);
         }
         auto speed = std::round(m_speed.PerSecond(now));
+        if (std::exchange(m_paceOf, m_id) != m_id) m_pace.Clear();
+        m_pace.Add(static_cast<long long>(now), m_speed.PerSecond(now));
+        if (m_paceOpen) ShowPace();
         auto input = status ? status->Find(L"input") : nullptr, output = status ? status->Find(L"output") : nullptr;
         bool counted = input && output && output->AsNumber().value_or(0) > 0;
         TokensButton().Visibility((counted || speed >= 1) && Tokens && !m_several ? Visibility::Visible : Visibility::Collapsed);
@@ -753,6 +765,57 @@ namespace winrt::Agentur::implementation
         TokensText().Text(shown);
         ToolTipService::SetToolTip(TokensButton(), box_value(told));
         Automation::AutomationProperties::SetName(TokensButton(), named);
+    }
+
+    void ChatPanel::ShowPace()
+    {
+        using namespace Microsoft::UI::Xaml::Media;
+        using Core::Chat::Pace;
+        auto const& values = m_pace.Values();
+        // Within the border, the newest at the right.
+        double const width = 318, height = 108;
+        auto top = Pace::Top(m_pace.Highest());
+        auto step = width / (Pace::Length - 1);
+        auto first = width - step * (values.size() ? values.size() - 1 : 0);
+        PointCollection line, area;
+        for (size_t i = 0; i < values.size(); ++i)
+        {
+            Windows::Foundation::Point point{ static_cast<float>(first + step * i), static_cast<float>(height - (std::min)(values[i] / top, 1.0) * height) };
+            line.Append(point);
+            area.Append(point);
+        }
+        if (!values.empty())
+        {
+            area.Append({ static_cast<float>(width), static_cast<float>(height) });
+            area.Append({ static_cast<float>(first), static_cast<float>(height) });
+        }
+        PaceLine().Points(line);
+        PaceArea().Points(area);
+
+        // Ten columns of six seconds that move to the left with the time, and
+        // four rows.
+        GeometryGroup grid;
+        auto across = [&](double x1, double y1, double x2, double y2)
+        {
+            LineGeometry each;
+            each.StartPoint({ static_cast<float>(x1), static_cast<float>(y1) });
+            each.EndPoint({ static_cast<float>(x2), static_cast<float>(y2) });
+            grid.Children().Append(each);
+        };
+        for (int row = 1; row < 4; ++row) across(0, height * row / 4, width, height * row / 4);
+        for (auto x = width - step * (m_pace.Last() % 6); x > 0; x -= step * 6)
+            if (x < width) across(x, 0, x, height);
+        PaceGrid().Data(grid);
+
+        auto per = [](double value) { return Strings::Format(L"TokensPerSecond", { Core::Chat::Grouped(std::round(value)) }); };
+        auto now = values.empty() ? 0 : values.back();
+        PaceTop().Text(per(top));
+        PaceNow().Text(per(now));
+        PaceHighest().Text(per(m_pace.Highest()));
+        PaceAverage().Text(per(m_pace.Average()));
+        Automation::AutomationProperties::SetName(PaceGraph(), Strings::Get(L"TokensGraph") + L", " + PaceSpan().Text() + L". " +
+            Strings::Get(L"TokensCurrent") + L": " + per(now) + L", " + Strings::Get(L"TokensHighest") + L": " + per(m_pace.Highest()) + L", " +
+            Strings::Get(L"TokensAverage") + L": " + per(m_pace.Average()));
     }
 
     void ChatPanel::Refresh()

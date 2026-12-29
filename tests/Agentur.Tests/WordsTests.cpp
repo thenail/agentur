@@ -105,3 +105,39 @@ TEST(Words_TokensPerSecond)
     speed.Clear();
     CHECK_EQ(0.0, speed.PerSecond(22));
 }
+
+TEST(Words_TokensPace)
+{
+    Pace trace;
+    CHECK_EQ(0.0, trace.Highest());
+    CHECK_EQ(0.0, trace.Average());
+    trace.Add(100, 10);
+    // The same second again takes the place of what it said.
+    trace.Add(100, 30);
+    // The seconds that nothing was told of wrote nothing.
+    trace.Add(103, 50);
+    CHECK_EQ(size_t{ 4 }, trace.Values().size());
+    CHECK_EQ(30.0, trace.Values()[0]);
+    CHECK_EQ(0.0, trace.Values()[1]);
+    CHECK_EQ(50.0, trace.Values()[3]);
+    CHECK_EQ(103LL, trace.Last());
+    CHECK_EQ(50.0, trace.Highest());
+    CHECK_NEAR(20.0, trace.Average(), 0.001);
+    // A minute only, also after a long time without.
+    trace.Add(10000, 5);
+    CHECK_EQ(Pace::Length, trace.Values().size());
+    CHECK_EQ(5.0, trace.Highest());
+    for (long long second = 10001; second < 10100; ++second) trace.Add(second, 1);
+    CHECK_EQ(Pace::Length, trace.Values().size());
+    CHECK_EQ(1.0, trace.Values().front());
+    trace.Clear();
+    CHECK(trace.Values().empty());
+
+    CHECK_EQ(10.0, Pace::Top(0));
+    CHECK_EQ(10.0, Pace::Top(10));
+    CHECK_EQ(20.0, Pace::Top(11));
+    CHECK_EQ(50.0, Pace::Top(42));
+    CHECK_EQ(100.0, Pace::Top(51));
+    CHECK_EQ(200.0, Pace::Top(180));
+    CHECK_EQ(1000.0, Pace::Top(501));
+}

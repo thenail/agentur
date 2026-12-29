@@ -26,7 +26,7 @@ Packaged, the app does some things differently, decided at run time:
 
 [Package.appxmanifest](Package.appxmanifest) holds the identity from **Product management > Product identity** in [Partner Center](https://partner.microsoft.com/dashboard/products/9NQCCZ17FXKJ/overview); `python -I tools\store.py identity` compares the two. The website, with the privacy page the listing links to, is [site](../../site/README.md).
 
-Before the first submission: an answer from Anthropic on its terms. The address agentur@nagel.se, which the site, the listing and **Report this answer** use, is a Cloudflare Email Routing rule on nagel.se that forwards to the same inbox as kabelpost@nagel.se.
+The address agentur@nagel.se, which the site, the listing and **Report this answer** use, is a Cloudflare Email Routing rule on nagel.se that forwards to the same inbox as kabelpost@nagel.se.
 
 ## Uploading
 
@@ -45,17 +45,17 @@ The age ratings, the generative-AI declaration and the `runFullTrust` reason are
 - **Pricing and availability**: Free.
 - **Properties**: category *Developer tools*. Privacy policy `https://agentur.nagel.se/privacy`, website `https://agentur.nagel.se/`, support `agentur@nagel.se`.
 - **Generative AI** (Store policy 11.16): yes. The answers are written by the agent the user has chosen, with that agent's own service. Every answer has *Report this answer* in its right-click menu, which writes an email to the developer for the user to read and send.
-- **Dependencies on other software**: Agentur needs Claude Code or GitHub Copilot CLI, and an account with one of them. The description says so, and the app says what is missing and helps to install it.
+- **Dependencies on other software**: Agentur needs Claude Code, GitHub Copilot CLI or OpenCode. Claude Code and Copilot CLI need an account with their service; OpenCode has free models of its own and needs none. The description says so, and the app says what is missing and helps to install it.
 - **Age ratings**: the questionnaire. There are no purchases, and users do not meet each other. The answers come from an AI service.
 - **`runFullTrust`**: *Agentur is a desktop app built with WinUI 3 and Win32. It keeps a tray process that starts the agents' command-line programs in the folders the user has chosen, talks to them over stdin and stdout, and measures what they use of the PC, which need a full-trust process.*
-- **Notes for certification**: in [listing.json](listing.json). The tester needs an account with Claude or GitHub Copilot to see an answer.
+- **Notes for certification**: in [listing.json](listing.json). With OpenCode the tester sees an answer without an account; Claude Code and Copilot CLI need one.
 - **Packages**: both `.msix` files.
 
 ## Listing
 
 [listing.json](listing.json) has the text in all 19 languages the app speaks: what every language shares at the top, and under `listings` each language's short description, description, features, search terms, release notes and picture captions. `tools\store.py draft` sends every language there, each with its own screenshots or the English ones.
 
-The names Claude Code, GitHub Copilot, Anthropic and GitHub are used only to say what Agentur works with. Their logos are not used, and the text says that Agentur is not affiliated with them.
+The names Claude Code, GitHub Copilot, OpenCode, Anthropic and GitHub are used only to say what Agentur works with. Their logos are not used, and the text says that Agentur is not affiliated with them.
 
 ## Screenshots
 

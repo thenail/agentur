@@ -204,7 +204,7 @@ TEST(Store_TakesOverTheFirstVersion)
     sqlite3* db{};
     CHECK_EQ(SQLITE_OK, sqlite3_open(Json::ToUtf8(place.Path()).c_str(), &db));
     auto done = sqlite3_exec(db, "ALTER TABLE conversation DROP COLUMN agent; ALTER TABLE draft DROP COLUMN files; DROP TABLE waiting; "
-                             "ALTER TABLE project DROP COLUMN cpu_limit; ALTER TABLE project DROP COLUMN memory_limit; ALTER TABLE project DROP COLUMN full_speed; DROP TABLE worktree; DROP TABLE reply; DROP TABLE counted; DROP TABLE deleted; DROP TABLE choices; PRAGMA user_version = 1;", nullptr, nullptr, nullptr);
+                             "ALTER TABLE project DROP COLUMN cpu_limit; ALTER TABLE project DROP COLUMN memory_limit; ALTER TABLE project DROP COLUMN full_speed; ALTER TABLE project DROP COLUMN folders; ALTER TABLE project DROP COLUMN instructions; ALTER TABLE project DROP COLUMN servers; DROP TABLE worktree; DROP TABLE reply; DROP TABLE counted; DROP TABLE deleted; DROP TABLE choices; PRAGMA user_version = 1;", nullptr, nullptr, nullptr);
     sqlite3_close(db);
     CHECK_EQ(SQLITE_OK, done);
     for (int time = 0; time < 2; ++time)

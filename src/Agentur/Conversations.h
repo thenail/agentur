@@ -11,6 +11,7 @@
 #include "Agents/Acp/Listing.h"
 #include "Agents/Agent.h"
 #include "Agents/Claude/Session.h"
+#include "DevServers.h"
 #include "Json.h"
 #include "Library.h"
 #include "Native/ChildProcess.h"
@@ -349,6 +350,8 @@ namespace Agentur
         /// Settings.Modes, likewise.
         std::map<std::wstring, Core::AppSettings::ModeChoice> m_chosenModes;
         std::unique_ptr<Resources> m_resources;
+        /// After the resources, whose jobs they are in.
+        std::unique_ptr<DevServers> m_devServers;
         std::function<void(Core::Json::Value const&)> m_send;
         std::unique_ptr<Core::Store::Store> m_store;
         std::vector<std::unique_ptr<Conversation>> m_all;

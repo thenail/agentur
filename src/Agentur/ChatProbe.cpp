@@ -5,6 +5,7 @@
 #include <winrt/Microsoft.UI.Interop.h>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.Graphics.Imaging.h>
 #include "CommandLine.h"
 #include "Link.h"
 #include "Native/Credentials.h"
@@ -110,6 +111,30 @@ namespace Agentur
         stream.Close();
     }
 
+    winrt::Windows::Foundation::IAsyncAction ChatProbe::PhotographPace()
+    {
+        // A flyout is not in the page, so it is drawn by itself.
+        using namespace winrt::Windows::Storage;
+        using namespace winrt::Windows::Graphics::Imaging;
+        auto view = m_panel->PaceView();
+        if (!view || view.XamlRoot() == nullptr) co_return;
+        winrt::Microsoft::UI::Xaml::Media::Imaging::RenderTargetBitmap bitmap;
+        co_await bitmap.RenderAsync(view);
+        auto pixels = co_await bitmap.GetPixelsAsync();
+        wchar_t name[16];
+        swprintf_s(name, L"%02d-", ++m_pictures);
+        auto folder = co_await StorageFolder::GetFolderFromPathAsync(m_out);
+        auto file = co_await folder.CreateFileAsync(name + std::wstring(L"pace.png"), CreationCollisionOption::ReplaceExisting);
+        auto stream = co_await file.OpenAsync(FileAccessMode::ReadWrite);
+        auto encoder = co_await BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(), stream);
+        winrt::com_array<uint8_t> bytes(pixels.Length());
+        auto reader = winrt::Windows::Storage::Streams::DataReader::FromBuffer(pixels);
+        reader.ReadBytes(bytes);
+        encoder.SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Premultiplied, bitmap.PixelWidth(), bitmap.PixelHeight(), 96, 96, bytes);
+        co_await encoder.FlushAsync();
+        stream.Close();
+    }
+
     fire_and_forget ChatProbe::Tick()
     {
         if (!m_busy) m_panel = m_window.Panel();
@@ -143,6 +168,7 @@ namespace Agentur
                 m_services.Send(message);
             };
             auto view = m_panel->View().CoreWebView2();
+            if (m_paceShot > 0 && --m_paceShot == 0) co_await PhotographPace();
             if (m_wait > 0) --m_wait;
             else if (std::exchange(m_measuring, false))
                 for (auto const& each : m_window.Panels())
@@ -405,6 +431,12 @@ namespace Agentur
                     message.Set(L"agent", step);
                     m_services.Send(message);
                     m_wait = 6;
+                }
+                else if (is(L"pace:"))
+                {
+                    m_panel->OpenPace();
+                    m_wait = 2 * _wtoi(step.c_str());
+                    m_paceShot = m_wait - 1;
                 }
                 else if (is(L"menu:"))
                 {

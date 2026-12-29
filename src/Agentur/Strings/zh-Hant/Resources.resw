@@ -1695,6 +1695,21 @@
   <data name="TokensNow" xml:space="preserve">
     <value>目前每秒</value>
   </data>
+  <data name="TokensGraph" xml:space="preserve">
+    <value>每秒權杖數</value>
+  </data>
+  <data name="TokensCurrent" xml:space="preserve">
+    <value>目前</value>
+  </data>
+  <data name="TokensSeconds" xml:space="preserve">
+    <value>{0} 秒</value>
+  </data>
+  <data name="TokensHighest" xml:space="preserve">
+    <value>最高</value>
+  </data>
+  <data name="TokensAverage" xml:space="preserve">
+    <value>平均</value>
+  </data>
   <data name="TokensModel" xml:space="preserve">
     <value>模型</value>
   </data>
@@ -1919,5 +1934,134 @@
   </data>
   <data name="SplitterRows" xml:space="preserve">
     <value>聊天的高度</value>
+  </data>
+  <data name="ReadsFilesTitle" xml:space="preserve">
+    <value>代理讀取的說明</value>
+  </data>
+  <data name="ReadsFilesNone" xml:space="preserve">
+    <value>這裡沒有 CLAUDE.md 或 AGENTS.md 之類的說明檔案。</value>
+  </data>
+  <data name="ReadsFilesNote" xml:space="preserve">
+    <value>每個代理啟動時讀取的專案資料夾和你自己資料夾中的檔案（依其開發者的說明）。按一下即可檢視。若要變更，請讓代理來改。</value>
+  </data>
+  <data name="ReadsEverywhere" xml:space="preserve">
+    <value>你自己的，用於所有專案</value>
+  </data>
+  <data name="ReadsOwnTitle" xml:space="preserve">
+    <value>你自己的說明</value>
+  </data>
+  <data name="ReadsOwnHint" xml:space="preserve">
+    <value>例如：用中文回答。在說某個功能可用之前先執行測試。</value>
+  </data>
+  <data name="ReadsOwnNote" xml:space="preserve">
+    <value>儲存在 Agentur 中，而不是專案資料夾中，因此永遠不會被提交。{0} 和 {1} 會在下次啟動時取得它們；{2} 不會。</value>
+  </data>
+  <data name="ReadsFoldersTitle" xml:space="preserve">
+    <value>代理也可以讀取的資料夾</value>
+  </data>
+  <data name="ReadsFoldersNone" xml:space="preserve">
+    <value>無：代理只在專案資料夾中讀取。</value>
+  </data>
+  <data name="ReadsFoldersAdd" xml:space="preserve">
+    <value>新增資料夾…</value>
+  </data>
+  <data name="ReadsFoldersRemove" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="ReadsFoldersGone" xml:space="preserve">
+    <value>找不到：在它重新出現之前不使用</value>
+  </data>
+  <data name="ReadsFoldersNote" xml:space="preserve">
+    <value>例如放在別處的規格說明、設計或程式庫。{0} 和 {1} 從下次啟動起可以不經詢問讀取其中內容；在那裡做變更時會像在專案中一樣先詢問。{2} 不會取得它們。</value>
+  </data>
+  <data name="ServerRunning" xml:space="preserve">
+    <value>正在執行</value>
+  </data>
+  <data name="ServerStopped" xml:space="preserve">
+    <value>已停止</value>
+  </data>
+  <data name="ServerEnded" xml:space="preserve">
+    <value>已自行結束</value>
+  </data>
+  <data name="ServerFailed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
+  <data name="ServerFailedCode" xml:space="preserve">
+    <value>失敗，結束代碼 {0}</value>
+  </data>
+  <data name="ServerSpoken" xml:space="preserve">
+    <value>伺服器</value>
+  </data>
+  <data name="ServerQuit" xml:space="preserve">
+    <value>{1} 中的 {0}，一個正在執行的伺服器</value>
+  </data>
+  <data name="ServerStart" xml:space="preserve">
+    <value>啟動</value>
+  </data>
+  <data name="ServerStop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="ServerRestart" xml:space="preserve">
+    <value>重新啟動</value>
+  </data>
+  <data name="ServerOpen" xml:space="preserve">
+    <value>在瀏覽器中開啟</value>
+  </data>
+  <data name="ServerEdit" xml:space="preserve">
+    <value>在專案設定中變更</value>
+  </data>
+  <data name="ServerNoFolder" xml:space="preserve">
+    <value>專案資料夾不存在。</value>
+  </data>
+  <data name="ServerNoStart" xml:space="preserve">
+    <value>Windows 無法啟動它。</value>
+  </data>
+  <data name="ServerRunsOther" xml:space="preserve">
+    <value>它執行的是啟動時的命令：{0}</value>
+  </data>
+  <data name="ServerNothing" xml:space="preserve">
+    <value>尚無輸出。</value>
+  </data>
+  <data name="ServerNotRunning" xml:space="preserve">
+    <value>未在執行。啟動它即可檢視輸出。</value>
+  </data>
+  <data name="ServerOutput" xml:space="preserve">
+    <value>輸出</value>
+  </data>
+  <data name="RunsTitle" xml:space="preserve">
+    <value>伺服器</value>
+  </data>
+  <data name="RunsNone" xml:space="preserve">
+    <value>尚無。</value>
+  </data>
+  <data name="RunsAddSuggested" xml:space="preserve">
+    <value>新增 {0}</value>
+  </data>
+  <data name="RunsName" xml:space="preserve">
+    <value>名稱</value>
+  </data>
+  <data name="RunsNameHint" xml:space="preserve">
+    <value>dev</value>
+  </data>
+  <data name="RunsCommand" xml:space="preserve">
+    <value>命令</value>
+  </data>
+  <data name="RunsCommandHint" xml:space="preserve">
+    <value>npm run dev</value>
+  </data>
+  <data name="RunsAdd" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="RunsMost" xml:space="preserve">
+    <value>一個專案最多可以有 {0} 個。</value>
+  </data>
+  <data name="RunsNote" xml:space="preserve">
+    <value>在你工作時持續執行的命令，例如開發伺服器或監看程式。它們顯示在左側專案下的最前面，你可以在那裡啟動它們並檢視輸出。Agentur 在專案資料夾中執行它們；代理可以看到它們、讀取輸出，並啟動或重新啟動它們，但不能變更它們。</value>
+  </data>
+  <data name="ServerInput" xml:space="preserve">
+    <value>伺服器的輸入</value>
+  </data>
+  <data name="ServerInputHint" xml:space="preserve">
+    <value>輸入一行讓它讀取，然後按 Enter</value>
   </data>
 </root>
