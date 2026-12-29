@@ -20,8 +20,8 @@
   --ink2: #56606b;
   --ink3: #66707b;
   --rule: #dfe4ea;
-  --accent: #4f46e5;
-  --press: linear-gradient(135deg, #2563eb, #7c3aed);
+  --accent: #a21caf;
+  --press: linear-gradient(135deg, #c026d3, #a21caf);
   --serif: "Instrument Serif", Georgia, serif;
   --pad: clamp(1rem, 4vw, 3rem);
   font-family: InterVariable, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -39,7 +39,7 @@
     --ink2: #9aa5b1;
     --ink3: #85909c;
     --rule: #242c36;
-    --accent: #a5b4fc;
+    --accent: #f0abfc;
   }
 }
 

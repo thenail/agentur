@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Agentur in the tray</title>
+  <!-- The logo (mark.svg) as an outline, in white or black for the taskbar. TrayIcon.cpp draws it in code: change the two together. -->
+  <defs><mask id="cut"><rect width="64" height="64" fill="#fff"/><path d="M16.78 43.6A20.6 20.6 0 1 0 3.9 24.5L5 45.5Z" stroke="#000" stroke-width="10" stroke-linejoin="round"/></mask></defs>
+  <path d="M47.22 58.6A20.6 20.6 0 1 1 60.1 39.5L59 60.5Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" mask="url(#cut)"/>
+  <path d="M16.78 43.6A20.6 20.6 0 1 0 3.9 24.5L5 45.5Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="16" cy="24.5" r="2.9" fill="currentColor"/><circle cx="24.5" cy="24.5" r="2.9" fill="currentColor"/><circle cx="33" cy="24.5" r="2.9" fill="currentColor"/>
+</svg>

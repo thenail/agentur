@@ -17,9 +17,6 @@ namespace Agentur
 {
     namespace
     {
-        /// Two speech bubbles, in both of Windows' icon fonts.
-        constexpr wchar_t TrayGlyph = L'\uE8F2';
-
         enum MenuItem : UINT { MenuOpen = 1, MenuSettings, MenuQuit };
         constexpr int ShortcutId = 1;
         constexpr wchar_t MemoryTag[] = L"memory";
@@ -33,7 +30,7 @@ namespace Agentur
         m_link = std::make_unique<Link::Endpoint>(Link::HostClass().c_str(), [this](Link::Message const& m) { OnMessage(m); });
 
         MakeConversations();
-        m_tray = std::make_unique<TrayIcon>(TrayGlyph, [this] { TogglePanel(); }, [this] { OnTrayRightClick(); });
+        m_tray = std::make_unique<TrayIcon>([this] { TogglePanel(); }, [this] { OnTrayRightClick(); });
         m_tray->Pressed = [this] { Open(L"--quick"); };
         Apply();
         Look();

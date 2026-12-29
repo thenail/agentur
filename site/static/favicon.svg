@@ -1,9 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <title>Agentur</title>
+  <!-- Two chat bubbles and three dots: an agent at work. The tray icon (tray.svg) is the same drawing as an outline. -->
   <defs>
-    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3b82f6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
-    <linearGradient id="fold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a5f3fc"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e879f9"/><stop offset="1" stop-color="#c026d3"/></linearGradient>
+    <linearGradient id="back" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f3bdfc"/><stop offset="1" stop-color="#ee9bfa"/></linearGradient>
+    <mask id="gap"><rect width="64" height="64" fill="#fff"/><path d="M16.78 43.6A20.6 20.6 0 1 0 3.9 24.5L5 45.5Z" stroke="#000" stroke-width="10" stroke-linejoin="round"/></mask>
   </defs>
-  <path d="M9 6H55A8 8 0 0 1 63 14V40A8 8 0 0 1 55 48H49V56.8A2.2 2.2 0 0 1 45.4 58.4L34 48H9A8 8 0 0 1 1 40V14A8 8 0 0 1 9 6Z" fill="url(#body)"/>
-  <path d="M4.6 7.3L26.3 23.2A4.7 4.7 0 0 1 26.3 30.8L4.6 46.7A8 8 0 0 1 1 40V14A8 8 0 0 1 4.6 7.3Z" fill="url(#fold)"/>
+  <path d="M47.22 58.6A20.6 20.6 0 1 1 60.1 39.5L59 60.5Z" fill="url(#back)" stroke="url(#back)" stroke-width="4" stroke-linejoin="round" mask="url(#gap)"/>
+  <path d="M16.78 43.6A20.6 20.6 0 1 0 3.9 24.5L5 45.5Z" fill="url(#front)" stroke="url(#front)" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="16.5" cy="24.5" r="3" fill="#fff"/><circle cx="24.5" cy="24.5" r="3" fill="#fff"/><circle cx="32.5" cy="24.5" r="3" fill="#fff"/>
 </svg>

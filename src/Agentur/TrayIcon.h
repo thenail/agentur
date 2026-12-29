@@ -8,12 +8,12 @@ namespace Agentur
     /// (and Enter/Space when the icon has keyboard focus) opens the panel;
     /// right-click is the host's to answer, with a menu.
     ///
-    /// While something waits for the user, the glyph carries a
+    /// While something waits for the user, the icon carries a
     /// small accent-coloured dot (DESIGN.md section 9).
     class TrayIcon
     {
     public:
-        TrayIcon(wchar_t glyph, std::function<void()> clicked, std::function<void()> rightClicked);
+        TrayIcon(std::function<void()> clicked, std::function<void()> rightClicked);
         ~TrayIcon();
 
         TrayIcon(TrayIcon const&) = delete;
@@ -24,7 +24,7 @@ namespace Agentur
 
         /// Repaints for the current taskbar theme and accent colour. The icon
         /// lives for the whole session, so a theme switch would otherwise
-        /// strand a white glyph on a now-light taskbar.
+        /// strand a white icon on a now-light taskbar.
         void Repaint() { Update(); }
 
         /// The icon's window, for a context menu to belong to.
@@ -45,7 +45,6 @@ namespace Agentur
 
         HWND m_hwnd{};
         HICON m_icon{};
-        wchar_t m_glyph{};
         bool m_badge{ false };
         std::wstring m_tip;
         UINT m_taskbarCreated{};
@@ -53,8 +52,8 @@ namespace Agentur
         std::function<void()> m_rightClicked;
     };
 
-    /// Draws a Segoe Fluent Icons glyph into an HICON of the given pixel size,
-    /// in white or black to suit the taskbar, with the dot when
+    /// Draws Agentur's two bubbles, as an outline, into an HICON of the given
+    /// pixel size, in white or black to suit the taskbar, with the dot when
     /// badge is set. The caller destroys it.
-    HICON CreateGlyphIcon(wchar_t glyph, int size, bool badge = false);
+    HICON CreateTrayIcon(int size, bool badge = false);
 }

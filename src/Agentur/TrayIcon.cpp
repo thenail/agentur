@@ -3,7 +3,6 @@
 #include "Trace.h"
 
 #include <d2d1.h>
-#include <dwrite.h>
 
 namespace Agentur
 {
@@ -13,7 +12,7 @@ namespace Agentur
         constexpr UINT IconId = 1;
 
         /// The taskbar follows "Windows mode", not "App mode" - the two are
-        /// separate settings, and a white glyph on a light taskbar vanishes.
+        /// separate settings, and a white icon on a light taskbar vanishes.
         bool TaskbarIsDark()
         {
             DWORD value = 0, size = sizeof(value);
@@ -23,30 +22,6 @@ namespace Agentur
             return status == ERROR_SUCCESS && value == 0;
         }
 
-        /// Windows 11 ships Segoe Fluent Icons; Windows 10 only the older
-        /// Segoe MDL2 Assets. The sun glyph is in both.
-        wchar_t const* IconFontFamily(IDWriteFactory* factory)
-        {
-            winrt::com_ptr<IDWriteFontCollection> fonts;
-            if (FAILED(factory->GetSystemFontCollection(fonts.put())))
-                return nullptr;
-
-            for (auto family : { L"Segoe Fluent Icons", L"Segoe MDL2 Assets" })
-            {
-                UINT32 index = 0;
-                BOOL exists = FALSE;
-                if (SUCCEEDED(fonts->FindFamilyName(family, &index, &exists)) && exists)
-                    return family;
-            }
-            return nullptr;
-        }
-
-        /// Draws the glyph onto the DIB selected into dc, which starts fully
-        /// transparent. Direct2D and DirectWrite, the same text stack XAML
-        /// draws the in-app icons with, so the tray glyph gets the same
-        /// smooth edges. GDI's ANTIALIASED_QUALITY is only a request: at icon
-        /// sizes GDI often honours the font's small-size hinting instead and
-        /// draws hard, stair-stepped edges.
         /// The dot's colour: the accent, in the shade Windows itself uses on
         /// a taskbar of this brightness, so it reads on either.
         D2D1_COLOR_F BadgeColor(bool darkTaskbar)
@@ -64,17 +39,97 @@ namespace Agentur
             }
         }
 
-        bool DrawGlyph(HDC dc, wchar_t glyph, int size, bool light)
+        /// The logo's two bubbles and three dots (brand/mark.svg) as an
+        /// outline in the taskbar's own colour, the way Windows draws its own
+        /// tray symbols. In the logo's 64-unit square; brand/tray.svg is the
+        /// same drawing, to look at. Change the two together.
+        namespace Mark
+        {
+            /// A round bubble, two of the same size overlapping. Its outline
+            /// runs round the circle from one angle to another - degrees
+            /// clockwise from the right, y down, as in SVG - and back by way
+            /// of the tail's tip, which is given from the centre.
+            struct Bubble { float cx, cy, from, to, tipX, tipY; bool clockwise; };
+            constexpr Bubble Front{ 24.5f, 24.5f, 112.0f, 180.0f, -19.5f, 21.0f, false };
+            constexpr Bubble Back{ 39.5f, 39.5f, 68.0f, 0.0f, 19.5f, 21.0f, true };
+            constexpr float Radius = 20.6f;
+            /// One pixel at 16 px, as the Segoe glyphs beside it.
+            constexpr float Stroke = 4.0f;
+            /// Between the front bubble and the back one.
+            constexpr float Gap = 3.0f;
+            /// Further apart and smaller than the logo's, so that they stay
+            /// three dots at 16 px.
+            constexpr float Dots[] = { 16.0f, 24.5f, 33.0f };
+            constexpr float DotRadius = 2.9f;
+            /// What the stroke covers, to centre the drawing in the icon.
+            constexpr D2D1_RECT_F Bounds{ 1.9f, 1.9f, 62.1f, 62.5f };
+            /// A unit is a quarter of a pixel at 16 px; this is fine enough at 48 px too.
+            constexpr float Tolerance = 0.05f;
+
+            D2D1_POINT_2F At(Bubble const& b, float degrees)
+            {
+                float a = degrees * 3.14159265f / 180.0f;
+                return D2D1::Point2F(b.cx + Radius * std::cos(a), b.cy + Radius * std::sin(a));
+            }
+
+            /// A new path, written by write into its sink.
+            template <typename Write>
+            winrt::com_ptr<ID2D1PathGeometry> Path(ID2D1Factory* d2d, Write&& write)
+            {
+                winrt::com_ptr<ID2D1PathGeometry> path;
+                winrt::com_ptr<ID2D1GeometrySink> sink;
+                if (FAILED(d2d->CreatePathGeometry(path.put())) || FAILED(path->Open(sink.put())) ||
+                    FAILED(write(sink.get())) || FAILED(sink->Close()))
+                    return nullptr;
+                return path;
+            }
+
+            winrt::com_ptr<ID2D1PathGeometry> MakeBubble(ID2D1Factory* d2d, Bubble const& b)
+            {
+                return Path(d2d, [&](ID2D1GeometrySink* sink) {
+                    sink->BeginFigure(At(b, b.from), D2D1_FIGURE_BEGIN_FILLED);
+                    sink->AddArc(D2D1::ArcSegment(At(b, b.to), D2D1::SizeF(Radius, Radius), 0.0f,
+                                                  b.clockwise ? D2D1_SWEEP_DIRECTION_CLOCKWISE
+                                                              : D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
+                                                  D2D1_ARC_SIZE_LARGE));
+                    sink->AddLine(D2D1::Point2F(b.cx + b.tipX, b.cy + b.tipY));
+                    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                    return S_OK;
+                });
+            }
+
+            /// The back bubble's outline, less the front bubble and a gap
+            /// round it, so the front one is seen to be in front.
+            winrt::com_ptr<ID2D1PathGeometry> MakeBackOutline(ID2D1Factory* d2d, ID2D1Geometry* front,
+                                                              ID2D1Geometry* back, ID2D1StrokeStyle* round)
+            {
+                auto widen = [&](ID2D1Geometry* g, float width) {
+                    return Path(d2d, [&](ID2D1GeometrySink* sink) {
+                        return g->Widen(width, round, nullptr, Tolerance, sink);
+                    });
+                };
+                auto combine = [&](ID2D1Geometry* a, ID2D1Geometry* b, D2D1_COMBINE_MODE mode) {
+                    return Path(d2d, [&](ID2D1GeometrySink* sink) {
+                        return a->CombineWithGeometry(b, mode, nullptr, Tolerance, sink);
+                    });
+                };
+
+                auto ring = widen(front, Stroke + 2 * Gap);
+                auto outline = widen(back, Stroke);
+                if (!ring || !outline) return nullptr;
+                auto cut = combine(ring.get(), front, D2D1_COMBINE_MODE_UNION);
+                if (!cut) return nullptr;
+                return combine(outline.get(), cut.get(), D2D1_COMBINE_MODE_EXCLUDE);
+            }
+        }
+
+        /// Draws the mark onto the DIB selected into dc, which starts fully
+        /// transparent. Direct2D, as XAML draws the in-app icons, for the same
+        /// smooth edges; GDI draws hard, stair-stepped ones at icon sizes.
+        bool DrawMark(HDC dc, int size, bool light)
         {
             winrt::com_ptr<ID2D1Factory> d2d;
-            winrt::com_ptr<IDWriteFactory> dwrite;
-            if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d.put())) ||
-                FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-                                           reinterpret_cast<IUnknown**>(dwrite.put()))))
-                return false;
-
-            auto family = IconFontFamily(dwrite.get());
-            if (!family)
+            if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d.put())))
                 return false;
 
             // One pixel per DIP: the icon is already sized in real pixels.
@@ -93,27 +148,36 @@ namespace Agentur
                 FAILED(target->BindDC(dc, &rect)))
                 return false;
 
-            winrt::com_ptr<IDWriteTextFormat> format;
-            if (FAILED(dwrite->CreateTextFormat(family, nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
-                                                DWRITE_FONT_STRETCH_NORMAL, static_cast<float>(size), L"",
-                                                format.put())))
-                return false;
-            format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-            format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-
             winrt::com_ptr<ID2D1SolidColorBrush> brush;
             float tone = light ? 1.0f : 0.0f;
             if (FAILED(target->CreateSolidColorBrush(D2D1::ColorF(tone, tone, tone, 1.0f), brush.put())))
                 return false;
 
+            winrt::com_ptr<ID2D1StrokeStyle> round;
+            if (FAILED(d2d->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
+                                                                          D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND),
+                                              nullptr, 0, round.put())))
+                return false;
+
+            auto front = Mark::MakeBubble(d2d.get(), Mark::Front);
+            auto back = Mark::MakeBubble(d2d.get(), Mark::Back);
+            if (!front || !back) return false;
+            auto backOutline = Mark::MakeBackOutline(d2d.get(), front.get(), back.get(), round.get());
+            if (!backOutline) return false;
+
+            auto const& b = Mark::Bounds;
+            float scale = size / (b.right - b.left);
             target->BeginDraw();
             target->Clear(D2D1::ColorF(0, 0, 0, 0));
+            target->SetTransform(D2D1::Matrix3x2F::Translation(-(b.left + b.right) / 2, -(b.top + b.bottom) / 2) *
+                                 D2D1::Matrix3x2F::Scale(scale, scale) *
+                                 D2D1::Matrix3x2F::Translation(size / 2.0f, size / 2.0f));
 
-            // Grayscale: ClearType would bake colour fringes for one
-            // particular background into the icon.
-            target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-            target->DrawText(&glyph, 1, format.get(),
-                             D2D1::RectF(0, 0, static_cast<float>(size), static_cast<float>(size)), brush.get());
+            target->FillGeometry(backOutline.get(), brush.get());
+            target->DrawGeometry(front.get(), brush.get(), Mark::Stroke, round.get());
+            for (float x : Mark::Dots)
+                target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x, Mark::Front.cy), Mark::DotRadius, Mark::DotRadius),
+                                    brush.get());
 
             return SUCCEEDED(target->EndDraw());
         }
@@ -170,7 +234,7 @@ namespace Agentur
         }
     }
 
-    HICON CreateGlyphIcon(wchar_t glyph, int size, bool badge)
+    HICON CreateTrayIcon(int size, bool badge)
     {
         BITMAPINFO bmi{};
         bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
@@ -186,8 +250,8 @@ namespace Agentur
         HGDIOBJ oldBitmap = SelectObject(dc, color);
 
         bool dark = TaskbarIsDark();
-        if (!DrawGlyph(dc, glyph, size, dark))
-            Trace::Log(L"tray: could not draw the glyph");
+        if (!DrawMark(dc, size, dark))
+            Trace::Log(L"tray: could not draw the icon");
 
         // GDI may still hold drawing for the DIB; it must land before the
         // pixels are touched directly.
@@ -207,8 +271,8 @@ namespace Agentur
         return icon;
     }
 
-    TrayIcon::TrayIcon(wchar_t glyph, std::function<void()> clicked, std::function<void()> rightClicked)
-        : m_glyph(glyph), m_tip(L"Agentur"), m_clicked(std::move(clicked)), m_rightClicked(std::move(rightClicked))
+    TrayIcon::TrayIcon(std::function<void()> clicked, std::function<void()> rightClicked)
+        : m_tip(L"Agentur"), m_clicked(std::move(clicked)), m_rightClicked(std::move(rightClicked))
     {
         WNDCLASSEXW wc{ sizeof(wc) };
         wc.lpfnWndProc = WndProc;
@@ -242,7 +306,7 @@ namespace Agentur
 
     HICON TrayIcon::MakeIcon() const
     {
-        return CreateGlyphIcon(m_glyph, GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()), m_badge);
+        return CreateTrayIcon(GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()), m_badge);
     }
 
     void TrayIcon::SetBadge(bool badge, std::wstring const& tip)
