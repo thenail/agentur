@@ -390,9 +390,29 @@ namespace Agentur::Core::Usage
                 state.Shown = much;
                 state.Other = 0;
             }
-            // The last that was too much stays until the label goes.
-            if (much) state.Text = memory ? Bytes(std::round(use.Memory / Giga) * Giga) : L"CPU " + Percent(use.Cpu);
+            if (much) state.Memory = memory;
+            Write(state, use);
         }
+    }
+
+    void Labels::Refresh(Shares const& shares, double memoryOfPc)
+    {
+        for (auto& [id, state] : m_projects)
+        {
+            auto use = shares.Projects.find(id);
+            if (!state.Shown || use == shares.Projects.end()) continue;
+            // What is too much now says so; else what was, as it is now.
+            if (memoryOfPc > 0 && use->second.Memory > memoryOfPc * MemoryPart) state.Memory = true;
+            else if (use->second.Cpu > CpuPart) state.Memory = false;
+            Write(state, use->second);
+        }
+    }
+
+    void Labels::Write(State& state, Use const& use)
+    {
+        // Without an earlier reading the CPU is not known: it stays as it was.
+        if (state.Memory) state.Text = Bytes(use.Memory < Giga ? use.Memory : std::round(use.Memory / Giga) * Giga);
+        else if (use.Cpu >= 0) state.Text = L"CPU " + Percent(use.Cpu);
     }
 
     std::map<long long, std::wstring> Labels::Text() const

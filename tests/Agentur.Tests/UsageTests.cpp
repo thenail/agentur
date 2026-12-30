@@ -198,6 +198,34 @@ TEST(Usage_LabelNeedsTwoInARow)
     CHECK(labels.Text().empty());
 }
 
+TEST(Usage_LabelSaysHowItIsNow)
+{
+    Usage::Labels labels;
+    auto pc = 32 * Giga;
+    // Between checks, a label neither comes nor goes.
+    labels.Refresh(Taking(90, 1 * Giga), pc);
+    CHECK(labels.Text().empty());
+    labels.Check(Taking(78, 1 * Giga), pc);
+    labels.Check(Taking(78, 1 * Giga), pc);
+    CHECK_EQ(std::wstring(L"CPU 78 %"), Plain(labels.Text()[1]));
+    labels.Refresh(Taking(44, 1 * Giga), pc);
+    CHECK_EQ(std::wstring(L"CPU 44 %"), Plain(labels.Text()[1]));
+    // Not known without an earlier reading.
+    labels.Refresh(Taking(-1, 1 * Giga), pc);
+    CHECK_EQ(std::wstring(L"CPU 44 %"), Plain(labels.Text()[1]));
+    labels.Refresh(Taking(20, 9 * Giga), pc);
+    CHECK_EQ(std::wstring(L"9 GB"), Plain(labels.Text()[1]));
+    // Of memory until the CPU is too much again.
+    labels.Refresh(Taking(20, 0.5 * Giga), pc);
+    CHECK_EQ(std::wstring(L"512 MB"), Plain(labels.Text()[1]));
+    labels.Refresh(Taking(60, 0.5 * Giga), pc);
+    CHECK_EQ(std::wstring(L"CPU 60 %"), Plain(labels.Text()[1]));
+    labels.Check(Taking(5, 1 * Giga), pc);
+    CHECK_EQ(std::wstring(L"CPU 5 %"), Plain(labels.Text()[1]));
+    labels.Check(Taking(5, 1 * Giga), pc);
+    CHECK(labels.Text().empty());
+}
+
 TEST(Usage_ALimitCanBeWorkedWith)
 {
     CHECK_EQ(0, AppSettings::CpuLimitOf(0));

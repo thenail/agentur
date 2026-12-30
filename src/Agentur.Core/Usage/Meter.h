@@ -134,11 +134,15 @@ namespace Agentur::Core::Usage
     double Busiest(std::map<std::wstring, double> const& each);
 
     /// Which projects take so much that the left side says so: at two checks
-    /// in a row, until two in a row are below.
+    /// in a row, until two in a row are below. What a label says is how it
+    /// is now, also on the way out.
     class Labels
     {
     public:
         void Check(Shares const& shares, double memoryOfPc);
+        /// Between checks: the figures of the labels shown, which neither come
+        /// nor go by it.
+        void Refresh(Shares const& shares, double memoryOfPc);
         void Clear() { m_projects.clear(); }
         /// By project, as "8 GB" or "CPU 70 %".
         std::map<long long, std::wstring> Text() const;
@@ -148,8 +152,11 @@ namespace Agentur::Core::Usage
         {
             bool Shown{ false };
             int Other{ 0 }; // checks in a row that say otherwise
+            /// The label is of memory, not of the CPU.
+            bool Memory{ false };
             std::wstring Text;
         };
+        static void Write(State& state, Use const& use);
         std::map<long long, State> m_projects;
     };
 

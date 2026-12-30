@@ -9,8 +9,9 @@ namespace Agentur
     namespace
     {
         constexpr auto Watching = std::chrono::seconds(2), Otherwise = std::chrono::seconds(30);
-        /// A little less than Otherwise, which the timer may come before.
-        constexpr double BetweenChecks = 28;
+        /// A little less than Otherwise, which the timer may come before. While
+        /// the window can be seen, a label comes and goes in 8 to 16 seconds.
+        constexpr double BetweenChecks = 28, BetweenChecksWatched = 8;
         constexpr unsigned long long Giga = 1ull << 30;
     }
 
@@ -165,14 +166,15 @@ namespace Agentur
         MEMORYSTATUSEX pc{ sizeof(pc) };
         if (GlobalMemoryStatusEx(&pc))
             if (auto project = m_warning.Check(pc.dwMemoryLoad / 100.0, shares.Projects, m_memory); project && RunsOut) RunsOut(*project);
-        auto labels = m_labels.Text();
         if (!m_lastChecked) m_lastChecked = reading;
-        else if (reading.At - m_lastChecked->At >= BetweenChecks)
+        else if (reading.At - m_lastChecked->At >= (watched ? BetweenChecksWatched : BetweenChecks))
         {
             m_labels.Check(Core::Usage::Between(&*m_lastChecked, reading), m_memory);
-            labels = m_labels.Text();
             m_lastChecked = reading;
         }
+        // The figures as the rings at the top have them.
+        m_labels.Refresh(shares, m_memory);
+        auto labels = m_labels.Text();
         if (!soon)
         {
             m_before = std::move(m_last);
