@@ -101,6 +101,7 @@ namespace winrt::Agentur::implementation
         };
         name(CloseButton(), L"BoardOff");
         name(AttachButton(), L"AttachTip");
+        name(DictateButton(), L"DictateTip");
         Box().GotFocus([this](auto&&, auto&&) { m_focused = true; ShowEdge(); });
         Box().LostFocus([this](auto&&, auto&&) { m_focused = false; ShowEdge(); });
         Box().SizeChanged([this](auto&&, SizeChangedEventArgs const& e)
@@ -1789,6 +1790,24 @@ namespace winrt::Agentur::implementation
             CoTaskMemFree(path);
         }
         AttachAsync(std::move(paths));
+    }
+
+    void ChatPanel::OnDictate(IInspectable const&, RoutedEventArgs const&)
+    {
+        // Windows has no call that opens voice typing, so press its keys, Win+H, with
+        // the caret back in the box: what is said is typed where it stands.
+        if (!Composer().Focus(FocusState::Programmatic)) return;
+        INPUT keys[4]{};
+        WORD const order[4] = { VK_LWIN, 'H', 'H', VK_LWIN };
+        for (int i = 0; i < 4; ++i)
+        {
+            keys[i].type = INPUT_KEYBOARD;
+            keys[i].ki.wVk = order[i];
+            if (i >= 2) keys[i].ki.dwFlags = KEYEVENTF_KEYUP;
+        }
+        keys[0].ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+        keys[3].ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+        SendInput(4, keys, sizeof(INPUT));
     }
 
     void ChatPanel::OnDraggedOver(IInspectable const&, DragEventArgs const& e)

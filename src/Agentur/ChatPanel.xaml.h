@@ -78,6 +78,7 @@ namespace winrt::Agentur::implementation
         void OnClose(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Close) Close(); }
         void OnChanges(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { if (Changes) Changes(); }
         void OnAttach(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnDictate(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnDraggedOver(IInspectable const&, Microsoft::UI::Xaml::DragEventArgs const&);
         fire_and_forget OnDropped(IInspectable const&, Microsoft::UI::Xaml::DragEventArgs const&);
         void OnCaretMoved(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { ShowSuggestions(); }

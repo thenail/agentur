@@ -810,6 +810,9 @@
   <data name="AttachTip" xml:space="preserve">
     <value>Resim veya dosya ekle</value>
   </data>
+  <data name="DictateTip" xml:space="preserve">
+    <value>Dikte et (Windows sesle yazma)</value>
+  </data>
   <data name="AttachRemove" xml:space="preserve">
     <value>Kaldır: {0}</value>
   </data>

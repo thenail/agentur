@@ -810,6 +810,9 @@
   <data name="AttachTip" xml:space="preserve">
     <value>Allega immagini o file</value>
   </data>
+  <data name="DictateTip" xml:space="preserve">
+    <value>Detta (digitazione vocale di Windows)</value>
+  </data>
   <data name="AttachRemove" xml:space="preserve">
     <value>Rimuovi {0}</value>
   </data>

@@ -810,6 +810,9 @@
   <data name="AttachTip" xml:space="preserve">
     <value>画像やファイルを添付</value>
   </data>
+  <data name="DictateTip" xml:space="preserve">
+    <value>音声入力 (Windows の音声入力)</value>
+  </data>
   <data name="AttachRemove" xml:space="preserve">
     <value>{0} を削除</value>
   </data>

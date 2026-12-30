@@ -810,6 +810,9 @@
   <data name="AttachTip" xml:space="preserve">
     <value>附加圖片或檔案</value>
   </data>
+  <data name="DictateTip" xml:space="preserve">
+    <value>聽寫 (Windows 語音輸入)</value>
+  </data>
   <data name="AttachRemove" xml:space="preserve">
     <value>移除 {0}</value>
   </data>

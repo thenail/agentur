@@ -810,6 +810,9 @@
   <data name="AttachTip" xml:space="preserve">
     <value>Vedhæft billeder eller filer</value>
   </data>
+  <data name="DictateTip" xml:space="preserve">
+    <value>Dikter (Windows-stemmeindtastning)</value>
+  </data>
   <data name="AttachRemove" xml:space="preserve">
     <value>Fjern {0}</value>
   </data>

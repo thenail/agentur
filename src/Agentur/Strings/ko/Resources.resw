@@ -810,6 +810,9 @@
   <data name="AttachTip" xml:space="preserve">
     <value>사진 또는 파일 첨부</value>
   </data>
+  <data name="DictateTip" xml:space="preserve">
+    <value>받아쓰기 (Windows 음성 입력)</value>
+  </data>
   <data name="AttachRemove" xml:space="preserve">
     <value>{0} 제거</value>
   </data>

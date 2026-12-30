@@ -125,6 +125,11 @@
                         <Button x:Name="AttachButton" Width="28" Height="28" Padding="0" Background="Transparent" BorderBrush="Transparent" Click="OnAttach">
                             <FontIcon Glyph="&#xE710;" FontSize="16" />
                         </Button>
+                        <!-- Windows' own voice typing, into the box (DESIGN.md, "Dictation") -->
+                        <Button x:Name="DictateButton" Width="28" Height="28" Padding="0" Background="Transparent" BorderBrush="Transparent" Click="OnDictate"
+                                IsEnabled="{x:Bind Composer.IsEnabled, Mode=OneWay}">
+                            <FontIcon Glyph="&#xE720;" FontSize="16" />
+                        </Button>
                     </StackPanel>
                     <!-- Only until the first message: a conversation stays where it is -->
                     <StackPanel x:Name="StartButtons" Grid.Column="1" Orientation="Horizontal" Spacing="4">

@@ -810,6 +810,9 @@
   <data name="AttachTip" xml:space="preserve">
     <value>Вложить изображения или файлы</value>
   </data>
+  <data name="DictateTip" xml:space="preserve">
+    <value>Диктовать (голосовой ввод Windows)</value>
+  </data>
   <data name="AttachRemove" xml:space="preserve">
     <value>Удалить {0}</value>
   </data>
