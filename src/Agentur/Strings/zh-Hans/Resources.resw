@@ -1131,6 +1131,21 @@
   <data name="PhoneOn" xml:space="preserve">
     <value>可在手机上使用</value>
   </data>
+  <data name="SubAgentsOne" xml:space="preserve">
+    <value>{0} 个智能体</value>
+  </data>
+  <data name="SubAgentsMany" xml:space="preserve">
+    <value>{0} 个智能体</value>
+  </data>
+  <data name="SubAgentsRunningOne" xml:space="preserve">
+    <value>{0} 个智能体正在运行</value>
+  </data>
+  <data name="SubAgentsRunningMany" xml:space="preserve">
+    <value>{0} 个智能体正在运行</value>
+  </data>
+  <data name="SubAgentsHeading" xml:space="preserve">
+    <value>子智能体</value>
+  </data>
   <data name="PhoneRefused" xml:space="preserve">
     <value>可在手机上使用（你的帐户不支持）</value>
   </data>

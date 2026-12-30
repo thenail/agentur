@@ -1131,6 +1131,21 @@
   <data name="PhoneOn" xml:space="preserve">
     <value>Telefonunuzda kullanılabilir</value>
   </data>
+  <data name="SubAgentsOne" xml:space="preserve">
+    <value>{0} aracı</value>
+  </data>
+  <data name="SubAgentsMany" xml:space="preserve">
+    <value>{0} aracı</value>
+  </data>
+  <data name="SubAgentsRunningOne" xml:space="preserve">
+    <value>{0} aracı çalışıyor</value>
+  </data>
+  <data name="SubAgentsRunningMany" xml:space="preserve">
+    <value>{0} aracı çalışıyor</value>
+  </data>
+  <data name="SubAgentsHeading" xml:space="preserve">
+    <value>Alt aracılar</value>
+  </data>
   <data name="PhoneRefused" xml:space="preserve">
     <value>Telefonunuzda kullanılabilir (hesabınız için sunulmuyor)</value>
   </data>

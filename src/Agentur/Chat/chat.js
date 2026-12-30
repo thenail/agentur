@@ -804,6 +804,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('contextmenu', (e) => {
   post('menu', { item: e.target.closest?.('[data-id]')?.dataset.id ?? '' })
 })
+  else if (data.type === 'place') showPlace(data.id)
 // A file dropped on the page goes with the message; it must not replace the page.
 document.addEventListener('dragover', (e) => e.preventDefault())
 document.addEventListener('drop', (e) => {

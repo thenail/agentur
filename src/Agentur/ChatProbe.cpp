@@ -111,12 +111,13 @@ namespace Agentur
         stream.Close();
     }
 
-    winrt::Windows::Foundation::IAsyncAction ChatProbe::PhotographPace()
+    winrt::Windows::Foundation::IAsyncAction ChatProbe::PhotographPace() { co_await PhotographXaml(m_panel->PaceView(), L"pace"); }
+
+    winrt::Windows::Foundation::IAsyncAction ChatProbe::PhotographXaml(winrt::Microsoft::UI::Xaml::UIElement view, std::wstring what)
     {
         // A flyout is not in the page, so it is drawn by itself.
         using namespace winrt::Windows::Storage;
         using namespace winrt::Windows::Graphics::Imaging;
-        auto view = m_panel->PaceView();
         if (!view || view.XamlRoot() == nullptr) co_return;
         winrt::Microsoft::UI::Xaml::Media::Imaging::RenderTargetBitmap bitmap;
         co_await bitmap.RenderAsync(view);
@@ -124,7 +125,7 @@ namespace Agentur
         wchar_t name[16];
         swprintf_s(name, L"%02d-", ++m_pictures);
         auto folder = co_await StorageFolder::GetFolderFromPathAsync(m_out);
-        auto file = co_await folder.CreateFileAsync(name + std::wstring(L"pace.png"), CreationCollisionOption::ReplaceExisting);
+        auto file = co_await folder.CreateFileAsync(name + what + L".png", CreationCollisionOption::ReplaceExisting);
         auto stream = co_await file.OpenAsync(FileAccessMode::ReadWrite);
         auto encoder = co_await BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(), stream);
         winrt::com_array<uint8_t> bytes(pixels.Length());
@@ -169,6 +170,11 @@ namespace Agentur
             };
             auto view = m_panel->View().CoreWebView2();
             if (m_paceShot > 0 && --m_paceShot == 0) co_await PhotographPace();
+            if (m_agentsShot > 0 && --m_agentsShot == 0)
+            {
+                co_await PhotographXaml(m_panel->BoxView(), L"agents-tag");
+                co_await PhotographXaml(m_panel->SubAgentsView(), L"agents");
+            }
             if (m_wait > 0) --m_wait;
             else if (std::exchange(m_measuring, false))
                 for (auto const& each : m_window.Panels())
@@ -439,6 +445,12 @@ namespace Agentur
                     m_paceShot = m_wait - 1;
                 }
                 else if (is(L"menu:"))
+                else if (is(L"agents:"))
+                {
+                    m_panel->OpenSubAgents();
+                    m_wait = 2 * _wtoi(step.c_str());
+                    m_agentsShot = m_wait - 1;
+                }
                 {
                     m_panel->OpenModels();
                     m_wait = 2 * _wtoi(step.c_str());

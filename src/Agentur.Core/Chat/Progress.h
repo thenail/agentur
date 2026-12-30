@@ -24,6 +24,37 @@ namespace Agentur::Core::Chat
     /// items in their order; since is when the turn began, 0 when not known.
     Progress ProgressOf(std::vector<Item const*> const& items, double since, Setting const& setting);
 
+    /// A sub-agent that the agent has set to work, as the tag after the model
+    /// counts it and its window lists it.
+    struct SubAgent
+    {
+        /// Its call, where it stands in the chat.
+        std::wstring Id;
+        /// What it was given to do.
+        std::wstring Name;
+        /// Which kind of agent, such as "Explore"; empty for the usual one.
+        std::wstring Type;
+        /// What it does now; empty when it is not at work.
+        std::wstring Doing;
+        Chat::State State{ Chat::State::Running };
+        /// Its own tool calls.
+        int Steps{ 0 };
+        /// Milliseconds since 1970; 0 when not known, and Ended while it runs.
+        double Started{ 0 };
+        double Ended{ 0 };
+        /// Sent to the background, where it goes on after its call has returned;
+        /// and the task it is there, which Stop stops.
+        bool Background{ false };
+        std::wstring Task;
+        bool Running() const { return State == Chat::State::Running; }
+        bool operator==(SubAgent const&) const = default;
+    };
+
+    /// The sub-agents of the turn since the user's last message, and earlier
+    /// ones that still work in the background, in their order. items in
+    /// theirs, the sub-agents' own steps among them.
+    std::vector<SubAgent> SubAgentsOf(std::vector<Item const*> const& items, Setting const& setting);
+
     /// How fast the agent writes now: tokens a second over the last seconds,
     /// from what the session tells of the reply it is writing.
     class Speed

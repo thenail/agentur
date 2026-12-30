@@ -1131,6 +1131,21 @@
   <data name="PhoneOn" xml:space="preserve">
     <value>Disponível no seu telemóvel</value>
   </data>
+  <data name="SubAgentsOne" xml:space="preserve">
+    <value>{0} agente</value>
+  </data>
+  <data name="SubAgentsMany" xml:space="preserve">
+    <value>{0} agentes</value>
+  </data>
+  <data name="SubAgentsRunningOne" xml:space="preserve">
+    <value>{0} agente em execução</value>
+  </data>
+  <data name="SubAgentsRunningMany" xml:space="preserve">
+    <value>{0} agentes em execução</value>
+  </data>
+  <data name="SubAgentsHeading" xml:space="preserve">
+    <value>Subagentes</value>
+  </data>
   <data name="PhoneRefused" xml:space="preserve">
     <value>Disponível no seu telemóvel (não oferecido para a sua conta)</value>
   </data>

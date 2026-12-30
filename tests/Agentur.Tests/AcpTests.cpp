@@ -8,6 +8,7 @@
 #include "Agents/Acp/Session.h"
 #include "Agents/Acp/Tools.h"
 #include "Agents/Agent.h"
+#include "Chat/Progress.h"
 #include <algorithm>
 #include <memory>
 
@@ -245,6 +246,12 @@ TEST(Acp_InTheBackgroundAndASubAgent)
     auto agent = played->All(Kind::Activity, L"Agent")[0];
     CHECK_EQ(agent.Id, played->All(Kind::Activity, L"Read")[0].Parent);
     CHECK_EQ(std::wstring(L"Look at badge"), Line(agent));
+    // Copilot's call is the sub-agent, counted while it runs.
+    std::vector<Item const*> all;
+    for (auto const& item : played->Of->Items()) all.push_back(&item);
+    auto agents = Chat::SubAgentsOf(all, Recording::English());
+    CHECK_EQ(size_t(1), agents.size());
+    CHECK(!agents[0].Running() && agents[0].Steps >= 1);
 }
 
 TEST(Acp_CommandsAndErrors)

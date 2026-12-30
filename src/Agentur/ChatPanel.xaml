@@ -148,6 +148,7 @@
                     </StackPanel>
                     <!-- Left-aligned, so the tag follows the model and the model's name gives way when space runs out -->
                     <Grid Grid.Column="3" HorizontalAlignment="Left" ColumnSpacing="6" Margin="4,0,0,0">
+                            <ColumnDefinition Width="Auto" />
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -156,11 +157,41 @@
                                 Background="{ThemeResource SubtleFillColorSecondaryBrush}" BorderBrush="Transparent">
                             <Button.Flyout>
                                 <MenuFlyout x:Name="ModelMenu" Placement="Top" />
+                        <!-- While sub-agents work: how many, and a click lists them (DESIGN.md, "Agent count") -->
+                        <Button x:Name="AgentsTag" Grid.Column="1" MinHeight="24" Height="24" Padding="8,0,9,1" CornerRadius="4" Visibility="Collapsed"
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}" BorderBrush="Transparent">
+                            <Button.Flyout>
+                                <Flyout x:Name="AgentsFlyout" Placement="TopEdgeAlignedLeft">
+                                    <Flyout.FlyoutPresenterStyle>
+                                        <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+                                            <Setter Property="Padding" Value="0,8,0,4" />
+                                            <Setter Property="MaxWidth" Value="460" />
+                                        </Style>
+                                    </Flyout.FlyoutPresenterStyle>
+                                    <StackPanel Width="420">
+                                        <TextBlock x:Name="AgentsHeading" Margin="16,4,16,6" Style="{StaticResource SecondaryCaption}" />
+                                        <ListView x:Name="AgentsList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnSubAgentClicked" MaxHeight="360"
+                                                  AutomationProperties.LabeledBy="{x:Bind AgentsHeading}">
+                                            <ListView.ItemContainerStyle>
+                                                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                    <Setter Property="Padding" Value="12,8,12,8" />
+                                                </Style>
+                                            </ListView.ItemContainerStyle>
+                                        </ListView>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE99A;" FontSize="14" />
+                                <TextBlock x:Name="AgentsText" Style="{StaticResource ChoiceText}" />
+                            </StackPanel>
+                        </Button>
                             </Button.Flyout>
                             <TextBlock x:Name="ModelText" Style="{StaticResource ChoiceText}" TextTrimming="CharacterEllipsis"><Run x:Name="ModelName" /><Run x:Name="ModelEffort" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></TextBlock>
                         </Button>
                         <!-- While Remote Control is on -->
-                        <Button x:Name="RemoteTag" Grid.Column="1" MinHeight="24" Height="24" Padding="8,0,9,1" CornerRadius="4" Visibility="Collapsed"
+                        <Button x:Name="RemoteTag" Grid.Column="2" MinHeight="24" Height="24" Padding="8,0,9,1" CornerRadius="4" Visibility="Collapsed"
                                 Style="{StaticResource AccentButtonStyle}">
                             <Button.Flyout>
                                 <MenuFlyout x:Name="RemoteMenu" Placement="TopEdgeAlignedLeft" />

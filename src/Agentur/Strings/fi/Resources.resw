@@ -1131,6 +1131,21 @@
   <data name="PhoneOn" xml:space="preserve">
     <value>Käytettävissä puhelimessa</value>
   </data>
+  <data name="SubAgentsOne" xml:space="preserve">
+    <value>{0} agentti</value>
+  </data>
+  <data name="SubAgentsMany" xml:space="preserve">
+    <value>{0} agenttia</value>
+  </data>
+  <data name="SubAgentsRunningOne" xml:space="preserve">
+    <value>{0} agentti käynnissä</value>
+  </data>
+  <data name="SubAgentsRunningMany" xml:space="preserve">
+    <value>{0} agenttia käynnissä</value>
+  </data>
+  <data name="SubAgentsHeading" xml:space="preserve">
+    <value>Aliagentit</value>
+  </data>
   <data name="PhoneRefused" xml:space="preserve">
     <value>Käytettävissä puhelimessa (ei tarjolla tilillesi)</value>
   </data>

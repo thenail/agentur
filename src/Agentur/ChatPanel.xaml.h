@@ -99,10 +99,15 @@ namespace winrt::Agentur::implementation
         void OpenModes() { ModeMenu().ShowAt(ModeButton()); }
         void OpenPace() { PaceFlyout().ShowAt(TokensButton()); }
         Microsoft::UI::Xaml::UIElement PaceView() { return PaceFlyout().Content(); }
+        /// The list of sub-agents, when their tag is there.
+        void OpenSubAgents() { if (AgentsTag().Visibility() == Microsoft::UI::Xaml::Visibility::Visible) AgentsFlyout().ShowAt(AgentsTag()); }
+        Microsoft::UI::Xaml::UIElement SubAgentsView() { return AgentsFlyout().Content(); }
+        Microsoft::UI::Xaml::UIElement BoxView() { return Box(); }
         /// Shift+Tab: all but the one that asks about nothing.
         void NextMode();
         void OnTokens(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&) { PaceFlyout().Hide(); if (Tokens) Tokens(); }
         void OnModeClicked(IInspectable const&, Microsoft::UI::Xaml::Controls::ItemClickEventArgs const&);
+        void OnSubAgentClicked(IInspectable const&, Microsoft::UI::Xaml::Controls::ItemClickEventArgs const&);
         void Submit();
         bool PageReady() const { return m_pageReady; }
         std::map<std::wstring, ::Agentur::Core::Chat::Item> const& Items() const { return m_items; }
@@ -146,6 +151,12 @@ namespace winrt::Agentur::implementation
         /// The tokens at the top: those written in all, and how fast now.
         void ShowTokens(::Agentur::Core::Json::Value const* status);
         /// "" while nothing has been said in it: an empty chat's draft is the
+        /// The tag after the model that counts the sub-agents at work, and
+        /// the list that a click on it opens.
+        void ShowSubAgents();
+        void FillSubAgents();
+        std::vector<::Agentur::Core::Chat::SubAgent> m_subAgents;
+        bool m_subAgentsOpen{ false };
         /// same wherever it is.
         std::wstring DraftKey() const { return Empty() ? std::wstring() : m_id; }
         ::Agentur::Core::Agents::Message Written();

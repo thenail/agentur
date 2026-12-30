@@ -1173,13 +1173,15 @@ namespace Agentur::Core::Agents::Claude
 
         if (subtype == L"task_started")
         {
-            // One in the foreground is its call's own line.
-            if (Json::IsSet(message, L"is_backgrounded")) show(TextOf(message, L"description"));
-            else if (call)
+            // One in the foreground is its call's own line. Either way the call
+            // knows its task, which the sub-agents' tag goes by.
+            if (call)
             {
-                call->Details = Value::MakeObject();
+                if (call->Details.IsNull()) call->Details = Value::MakeObject();
                 call->Details.Set(L"task", id);
+                Touch(call->Id);
             }
+            if (Json::IsSet(message, L"is_backgrounded")) show(TextOf(message, L"description"));
         }
         else if (subtype == L"task_progress")
         {

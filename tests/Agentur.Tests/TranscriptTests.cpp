@@ -120,6 +120,55 @@ TEST(Progress_CountsFromTheLastMessage)
     CHECK_EQ(Chat::ProgressOf(all, 0, Recording::English()).Since, 0.0);
 }
 
+TEST(Progress_SubAgentsOfTheTurn)
+{
+    auto call = [](wchar_t const* id, wchar_t const* what, State state)
+    {
+        Item made;
+        made.Id = id; made.Kind = Kind::Activity; made.Name = L"Agent"; made.State = state; made.Started = 1000;
+        made.Input = Json::Value::MakeObject();
+        made.Input.Set(L"description", what);
+        made.Input.Set(L"subagent_type", L"Explore");
+        return made;
+    };
+    auto step = [](wchar_t const* parent, State state)
+    {
+        Item made;
+        made.Parent = parent; made.Kind = Kind::Activity; made.Name = L"Bash"; made.State = state; made.Started = 2000;
+        made.Input = Json::Value::MakeObject();
+        made.Input.Set(L"command", L"ls");
+        return made;
+    };
+    Item first, second;
+    first.Kind = second.Kind = Kind::User;
+    // Of an earlier turn: done, or still at work in the background.
+    auto old = call(L"a", L"Old", State::Done), sent = call(L"b", L"Sent away", State::Done);
+    sent.Details = Json::Value::MakeObject();
+    sent.Details.Set(L"task", L"task:1");
+    Item task;
+    task.Id = L"task:1"; task.Kind = Kind::Task; task.State = State::Running;
+    auto now = call(L"c", L"Search the web", State::Running), done = call(L"d", L"Read the docs", State::Done);
+    done.Ended = 5000;
+    auto one = step(L"c", State::Done), two = step(L"c", State::Running);
+    now.Details = Json::Value::MakeObject();
+    std::vector<Item const*> all{ &first, &old, &sent, &task, &second, &now, &one, &two, &done };
+    auto agents = Chat::SubAgentsOf(all, Recording::English());
+    CHECK_EQ(agents.size(), size_t(3));
+    CHECK_EQ(agents[0].Id, std::wstring(L"b"));
+    CHECK(agents[0].Background && agents[0].Running());
+    CHECK_EQ(agents[1].Name, std::wstring(L"Search the web"));
+    CHECK_EQ(agents[1].Type, std::wstring(L"Explore"));
+    CHECK_EQ(agents[1].Steps, 2);
+    CHECK(!agents[1].Doing.empty());
+    CHECK(agents[2].State == State::Done && agents[2].Ended == 5000.0 && agents[2].Doing.empty());
+    // What it says of itself comes first.
+    now.Details.Set(L"progress", L"Reading pages");
+    CHECK_EQ(Chat::SubAgentsOf(all, Recording::English())[1].Doing, std::wstring(L"Reading pages"));
+    // Once the background one is over, only this turn's are left.
+    task.State = State::Done;
+    CHECK_EQ(Chat::SubAgentsOf(all, Recording::English()).size(), size_t(2));
+}
+
 TEST(Transcript_FollowedInAnotherProgram)
 {
     auto usage = [](std::string const& why) { return R"({"input_tokens":3,"output_tokens":4},"stop_reason":")" + why + "\""; };

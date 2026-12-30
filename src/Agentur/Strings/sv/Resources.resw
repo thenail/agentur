@@ -1131,6 +1131,21 @@
   <data name="PhoneOn" xml:space="preserve">
     <value>Tillgänglig på telefonen</value>
   </data>
+  <data name="SubAgentsOne" xml:space="preserve">
+    <value>{0} agent</value>
+  </data>
+  <data name="SubAgentsMany" xml:space="preserve">
+    <value>{0} agenter</value>
+  </data>
+  <data name="SubAgentsRunningOne" xml:space="preserve">
+    <value>{0} agent arbetar</value>
+  </data>
+  <data name="SubAgentsRunningMany" xml:space="preserve">
+    <value>{0} agenter arbetar</value>
+  </data>
+  <data name="SubAgentsHeading" xml:space="preserve">
+    <value>Underagenter</value>
+  </data>
   <data name="PhoneRefused" xml:space="preserve">
     <value>Tillgänglig på telefonen (erbjuds inte för ditt konto)</value>
   </data>

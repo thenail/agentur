@@ -975,11 +975,15 @@ top and the effort levels of the chosen model below.
   key. Each model has its own cache, and a change of effort can also make the old one unusable.
 - Copilot has the same button, with the models it reports. Effort is there when it offers it (§6).
 
-**Agent count.** While sub-agents are running in a conversation, the agent icon and their number, such as
-**2 agents**, stand to the left of the model in the message box. With none, nothing is shown. A click opens a list of them:
+**Agent count.** While sub-agents are running in a conversation, a tag with the agent icon and their number, such as
+**2 agents**, stands right after the model in the message box, before the **Remote** tag. With none, nothing is shown.
+A click opens a list of the turn's sub-agents, and those of earlier turns still at work in the background, as Anthropic's
+VS Code extension has it:
 
-- Each has a line with what it was asked to do and what it is doing now. One in the background also has
-  **Stop**, as on its card.
+- Each has what it was asked to do, under it its kind (such as Explore), "In the background", its steps and how long it
+  has run, and what it is doing now: what it said of its progress, else its latest step. A spinning ring marks one at
+  work, a tick one done; one that failed or was stopped says so. One in the background also has **Stop**, as on its card.
+- A click on one shows its call in the chat, marked for a moment.
 - Only sub-agents count: not the main agent, and not commands in the background, such as a dev server.
 - One that runs in the background is counted once, although both its call and its task are in the conversation.
 - For Claude, `task_type` in `task_started` tells an agent (`local_agent`) from a command (`local_bash`), and is kept

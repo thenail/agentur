@@ -1131,6 +1131,21 @@
   <data name="PhoneOn" xml:space="preserve">
     <value>可在手機上使用</value>
   </data>
+  <data name="SubAgentsOne" xml:space="preserve">
+    <value>{0} 個代理程式</value>
+  </data>
+  <data name="SubAgentsMany" xml:space="preserve">
+    <value>{0} 個代理程式</value>
+  </data>
+  <data name="SubAgentsRunningOne" xml:space="preserve">
+    <value>{0} 個代理程式正在執行</value>
+  </data>
+  <data name="SubAgentsRunningMany" xml:space="preserve">
+    <value>{0} 個代理程式正在執行</value>
+  </data>
+  <data name="SubAgentsHeading" xml:space="preserve">
+    <value>子代理程式</value>
+  </data>
   <data name="PhoneRefused" xml:space="preserve">
     <value>可在手機上使用 (您的帳戶不支援)</value>
   </data>

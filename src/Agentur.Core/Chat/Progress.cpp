@@ -31,6 +31,57 @@ namespace Agentur::Core::Chat
         if (whole && steps) progress.Steps = say(steps == 1 ? L"WorkStepsOne" : L"WorkStepsMany", { std::to_wstring(steps) });
         return progress;
     }
+
+    std::vector<SubAgent> SubAgentsOf(std::vector<Item const*> const& items, Setting const& setting)
+    {
+        size_t turn = 0;
+        for (size_t i = 0; i < items.size(); ++i)
+            if (!items[i]->Removed && items[i]->Parent.empty() && items[i]->Kind == Kind::User) turn = i;
+
+        std::vector<SubAgent> agents;
+        for (size_t i = 0; i < items.size(); ++i)
+        {
+            auto const& call = *items[i];
+            if (call.Removed || !call.Parent.empty() || call.Kind != Kind::Activity || (call.Name != L"Agent" && call.Name != L"Task")) continue;
+            SubAgent agent;
+            agent.Id = call.Id;
+            agent.Name = Json::TextOf(call.Input, L"description");
+            if (agent.Name.empty()) agent.Name = setting.Say(L"ToolAgent", {});
+            agent.Type = Json::TextOf(call.Input, L"subagent_type");
+            if (agent.Type.empty()) agent.Type = Json::TextOf(call.Input, L"agent_type");
+            if (agent.Type == L"general-purpose") agent.Type.clear();
+            agent.State = call.State;
+            agent.Started = call.Started;
+            agent.Ended = call.Ended;
+            // Its call returned at once; the task it became is what still runs.
+            if (auto task = Json::TextOf(call.Details, L"task"); !task.empty())
+                for (auto item : items)
+                    if (item->Kind == Kind::Task && item->Id == task && !item->Removed)
+                    {
+                        agent.Background = true;
+                        agent.Task = task;
+                        agent.State = item->State;
+                        agent.Ended = item->Ended;
+                    }
+            if (i < turn && !agent.Running()) continue;
+
+            Item const* last = nullptr;
+            for (auto item : items)
+                if (item->Parent == call.Id && !item->Removed && item->Kind == Kind::Activity)
+                {
+                    ++agent.Steps;
+                    if (!last || item->State == State::Running || last->State != State::Running) last = item;
+                }
+            if (agent.Running())
+            {
+                agent.Doing = Json::TextOf(call.Details, L"progress");
+                if (agent.Doing.empty() && last) agent.Doing = Json::TextOf(Describe(*last, setting), L"line");
+                agent.Ended = 0;
+            }
+            agents.push_back(std::move(agent));
+        }
+        return agents;
+    }
 }
 
 namespace Agentur::Core::Chat

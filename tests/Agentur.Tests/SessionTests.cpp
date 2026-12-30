@@ -2,6 +2,7 @@
 #include "Recording.h"
 #include "Agents/Agent.h"
 #include "Agents/Claude/Session.h"
+#include "Chat/Progress.h"
 #include <algorithm>
 #include <memory>
 
@@ -115,6 +116,38 @@ TEST(Session_BackgroundTaskAndSubAgent)
     int inside = 0;
     for (auto const& item : played->Of->Items()) inside += item.Parent == agent[0].Id;
     CHECK(inside >= 1);
+}
+
+TEST(Session_SubAgentsAreCounted)
+{
+    auto count = [](Played const& played)
+    {
+        std::vector<Item const*> all;
+        for (auto const& item : played.Of->Items()) all.push_back(&item);
+        return Chat::SubAgentsOf(all, Recording::English());
+    };
+    // Stopped while its sub-agent works: the command in the background is not one.
+    auto lines = Recording::Load(L"background");
+    auto over = std::find_if(lines.begin(), lines.end(), [](Recording::Line const& line)
+    {
+        auto patch = line.Message.Find(L"patch");
+        return TextOf(line.Message, L"subtype") == L"task_updated" && patch && TextOf(*patch, L"status") == L"completed";
+    });
+    CHECK(over != lines.end());
+    lines.erase(over, lines.end());
+    Played working;
+    Recording::Play(lines, *working.Of, working.Sent);
+    CHECK_EQ(size_t(1), working.All(Kind::Task).size());
+    auto agents = count(working);
+    CHECK_EQ(size_t(1), agents.size());
+    CHECK(agents[0].Running() && !agents[0].Background);
+    CHECK_EQ(std::wstring(L"Answer 2+2 via echo"), agents[0].Name);
+    CHECK_EQ(std::wstring(L"Running Echo 4 to confirm the answer"), agents[0].Doing);
+    CHECK_EQ(1, agents[0].Steps);
+    // When it is over, it is still in the list of the turn, but not at work.
+    agents = count(*Play(L"background"));
+    CHECK_EQ(size_t(1), agents.size());
+    CHECK(agents[0].State == State::Done && agents[0].Doing.empty());
 }
 
 TEST(Session_ContinuingByItselfSaysWhy)

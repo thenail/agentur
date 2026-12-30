@@ -24,6 +24,7 @@ namespace Agentur
     /// seconds; task:<message> stops its background task after eight;
     /// menu:<seconds> shows the
     /// models; pace:<seconds> opens the graph of how fast it writes;
+    /// agents:<seconds> opens the list of sub-agents at work, and photographs it and the message box;
     /// pane:<seconds> presses the pane button;
     /// open:<title> shows a conversation; search:<text> searches, and after
     /// two seconds opens the first found; top:<seconds> scrolls up;
@@ -67,6 +68,10 @@ namespace Agentur
         /// list: the page of lists, not the chat.
         winrt::Windows::Foundation::IAsyncAction Photograph(std::wstring what, bool list = false);
 
+        /// The tag and list of sub-agents that agents: opened.
+        int m_agentsShot{ -1 };
+        /// A part of the window that is not the page, such as a flyout.
+        winrt::Windows::Foundation::IAsyncAction PhotographXaml(winrt::Microsoft::UI::Xaml::UIElement view, std::wstring what);
         Services& m_services;
         winrt::Agentur::implementation::MainWindow& m_window;
         /// The active chat, looked up at each tick.

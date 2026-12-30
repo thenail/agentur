@@ -77,7 +77,14 @@ namespace winrt::Agentur::implementation
         m_minute.Start();
         m_second = queue.CreateTimer();
         m_second.Interval(std::chrono::seconds(1));
-        m_second.Tick([this](auto&&, auto&&) { ShowTokens(Status()); });
+        m_second.Tick([this](auto&&, auto&&)
+        {
+            ShowTokens(Status());
+            // Their clocks go on.
+            if (m_subAgentsOpen) FillSubAgents();
+        });
+        AgentsFlyout().Opened([this](auto&&, auto&&) { m_subAgentsOpen = true; FillSubAgents(); ShowTokens(Status()); });
+        AgentsFlyout().Closed([this](auto&&, auto&&) { m_subAgentsOpen = false; ShowTokens(Status()); });
         PaceHeading().Text(Strings::Get(L"TokensGraph"));
         PaceSpan().Text(Strings::Format(L"TokensSeconds", { std::to_wstring(Core::Chat::Pace::Length - 1) }));
         PaceNowText().Text(Strings::Get(L"TokensCurrent"));
@@ -456,6 +463,7 @@ namespace winrt::Agentur::implementation
         if (!m_id.empty()) Tell(Link::Type::Show);
     }
 
+        ShowSubAgents();
     // ---------------------------------------------------- the conversation
 
     Value const* ChatPanel::Status() const
@@ -731,7 +739,7 @@ namespace winrt::Agentur::implementation
         if (!working || std::exchange(m_speedOf, m_id) != m_id) m_speed.Clear();
         if (!working) m_speedOf.clear();
         // The graph goes on while it is open, as Task Manager's does.
-        if (m_second) working || m_paceOpen ? m_second.Start() : m_second.Stop();
+        if (m_second) working || m_paceOpen || m_subAgentsOpen ? m_second.Start() : m_second.Stop();
         auto now = static_cast<double>(GetTickCount64()) / 1000;
         if (working)
         {
@@ -873,6 +881,7 @@ namespace winrt::Agentur::implementation
         Problem().Severity(elsewhere && !gone && !missing ? InfoBarSeverity::Informational : InfoBarSeverity::Warning);
         bool ranOut = !gone && !elsewhere && TextOf(*status, L"problem") == L"memoryLimit";
         long long of = 0;
+            ShowSubAgents();
         if (ranOut)
         {
             auto number = status->Find(L"project");
@@ -939,6 +948,7 @@ namespace winrt::Agentur::implementation
             ModelMenu().Items().Append(item);
         };
         if (m_warm)
+        ShowSubAgents();
         {
             auto context = status.Find(L"context");
             MenuFlyoutItem price;
@@ -1287,6 +1297,157 @@ namespace winrt::Agentur::implementation
         HideSuggestions();
         if (m_id.empty())
         {
+    void ChatPanel::ShowSubAgents()
+    {
+        std::vector<Core::Chat::Item const*> all;
+        for (auto const& id : m_order)
+            if (auto item = m_items.find(id); item != m_items.end()) all.push_back(&item->second);
+        auto agents = Core::Chat::SubAgentsOf(all, Words());
+        auto running = std::count_if(agents.begin(), agents.end(), [](auto const& each) { return each.Running(); });
+        AgentsTag().Visibility(running ? Visibility::Visible : Visibility::Collapsed);
+        // It stood on the tag, which has gone.
+        if (!running && m_subAgentsOpen) AgentsFlyout().Hide();
+        if (agents == m_subAgents) return;
+        m_subAgents = std::move(agents);
+        auto count = std::to_wstring(running);
+        AgentsText().Text(Strings::Format(running == 1 ? L"SubAgentsOne" : L"SubAgentsMany", { count }));
+        auto tip = Strings::Format(running == 1 ? L"SubAgentsRunningOne" : L"SubAgentsRunningMany", { count });
+        ToolTipService::SetToolTip(AgentsTag(), box_value(tip));
+        Automation::AutomationProperties::SetName(AgentsTag(), tip);
+        if (m_subAgentsOpen) FillSubAgents();
+    }
+
+    void ChatPanel::FillSubAgents()
+    {
+        AgentsHeading().Text(Strings::Get(L"SubAgentsHeading"));
+        auto now = Core::Time::Now();
+        auto clock = [](double milliseconds)
+        {
+            auto seconds = static_cast<long long>((std::max)(0.0, milliseconds) / 1000);
+            auto two = [](long long n) { return (n < 10 ? L"0" : L"") + std::to_wstring(n); };
+            auto hours = seconds / 3600, minutes = seconds / 60 % 60;
+            return (hours ? std::to_wstring(hours) + L":" + two(minutes) : std::to_wstring(minutes)) + L":" + two(seconds % 60);
+        };
+        auto caption = Application::Current().Resources().Lookup(box_value(L"SecondaryCaption")).as<Microsoft::UI::Xaml::Style>();
+        auto line = [&](std::wstring const& text, Microsoft::UI::Xaml::Style const& style)
+        {
+            TextBlock block;
+            block.Text(text);
+            block.TextTrimming(TextTrimming::CharacterEllipsis);
+            block.TextWrapping(TextWrapping::NoWrap);
+            if (style) block.Style(style);
+            return block;
+        };
+
+        // Again each second while open. A row stays, with the focus and its
+        // ring turning, while only its words change.
+        auto items = AgentsList().Items();
+        while (items.Size() > m_subAgents.size()) items.RemoveAtEnd();
+        for (size_t i = 0; i < m_subAgents.size(); ++i)
+        {
+            auto const& agent = m_subAgents[i];
+            using Core::Chat::State;
+            bool failed = agent.State == State::Failed;
+            std::wstring state = Strings::Get(agent.Running() ? L"StateWorking" : agent.State == State::Done ? L"ToastDone" : failed ? L"Failed" : L"Stopped");
+            std::vector<std::wstring> about;
+            if (!agent.Type.empty()) about.push_back(agent.Type);
+            if (agent.Background) about.push_back(Strings::Get(L"InBackground"));
+            if (agent.Steps) about.push_back(Strings::Format(agent.Steps == 1 ? L"WorkStepsOne" : L"WorkStepsMany", { std::to_wstring(agent.Steps) }));
+            if (agent.Started > 0) about.push_back(clock((agent.Ended > 0 ? agent.Ended : now) - agent.Started));
+            if (!agent.Running()) about.push_back(state);
+            std::wstring joined;
+            for (auto const& each : about) joined += (joined.empty() ? L"" : L" \x00B7 ") + each;
+            std::vector<std::wstring> texts{ agent.Name };
+            if (!joined.empty()) texts.push_back(joined);
+            if (!agent.Doing.empty()) texts.push_back(agent.Doing);
+
+            // The sign, the call and Stop: what makes it another row.
+            bool stops = agent.Running() && agent.Background && !agent.Task.empty();
+            auto key = agent.Id + L"|" + state + (stops ? L"|stop" : L"");
+            auto row = i < items.Size() ? items.GetAt(static_cast<uint32_t>(i)).try_as<Grid>() : nullptr;
+            if (!row || unbox_value_or<hstring>(row.Tag(), L"") != key)
+            {
+                Grid made;
+                made.Tag(box_value(key));
+                made.ColumnSpacing(12);
+                for (auto width : { GridLengthHelper::Auto(), GridLengthHelper::FromValueAndType(1, GridUnitType::Star), GridLengthHelper::Auto() })
+                {
+                    ColumnDefinition column;
+                    column.Width(width);
+                    made.ColumnDefinitions().Append(column);
+                }
+                FrameworkElement sign{ nullptr };
+                if (agent.Running())
+                {
+                    ProgressRing ring;
+                    ring.Width(16);
+                    ring.Height(16);
+                    ring.MinWidth(16);
+                    ring.MinHeight(16);
+                    ring.IsActive(true);
+                    ring.IsTabStop(false);
+                    sign = ring;
+                }
+                else sign = Sign(agent.State == State::Done ? L"\xE73E" : failed ? L"\xE783" : L"\xE71A", 14);
+                sign.VerticalAlignment(VerticalAlignment::Top);
+                sign.Margin(Thickness{ 0, 2, 0, 0 });
+                Automation::AutomationProperties::SetAccessibilityView(sign, Automation::Peers::AccessibilityView::Raw);
+                made.Children().Append(sign);
+                StackPanel words;
+                words.Spacing(2);
+                Grid::SetColumn(words, 1);
+                made.Children().Append(words);
+                // As on its card: one in the background goes on until stopped.
+                if (stops)
+                {
+                    Button stop;
+                    stop.Content(box_value(Strings::Get(L"PageStop")));
+                    stop.VerticalAlignment(VerticalAlignment::Center);
+                    stop.Click([this, task = agent.Task](IInspectable const& sender, auto&&)
+                    {
+                        sender.as<Button>().IsEnabled(false);
+                        Tell(Link::Type::StopTask, { { L"item", task } });
+                    });
+                    Grid::SetColumn(stop, 2);
+                    made.Children().Append(stop);
+                }
+                if (row) items.SetAt(static_cast<uint32_t>(i), made);
+                else items.Append(made);
+                row = made;
+            }
+            auto lines = row.Children().GetAt(1).as<StackPanel>().Children();
+            while (lines.Size() > texts.size()) lines.RemoveAtEnd();
+            for (size_t n = 0; n < texts.size(); ++n)
+            {
+                if (n < lines.Size())
+                {
+                    auto block = lines.GetAt(static_cast<uint32_t>(n)).as<TextBlock>();
+                    if (block.Text() != texts[n]) block.Text(texts[n]);
+                }
+                // The name, and under it in grey what else there is.
+                else lines.Append(line(texts[n], n == 0 ? nullptr : caption));
+            }
+
+            std::wstring name = agent.Name + L". " + state;
+            if (!joined.empty()) name += L". " + joined;
+            if (!agent.Doing.empty()) name += L". " + agent.Doing;
+            Automation::AutomationProperties::SetName(row, name);
+            ToolTipService::SetToolTip(row, box_value(agent.Name));
+        }
+    }
+
+    void ChatPanel::OnSubAgentClicked(IInspectable const&, ItemClickEventArgs const& e)
+    {
+        uint32_t index = 0;
+        if (!AgentsList().Items().IndexOf(e.ClickedItem(), index) || index >= m_subAgents.size()) return;
+        AgentsFlyout().Hide();
+        // Where its call stands in the chat, marked for a moment.
+        auto place = Value::MakeObject();
+        place.Set(L"type", L"place");
+        place.Set(L"id", m_subAgents[index].Id);
+        Post(place);
+    }
+
             m_sendWhenBegun = true;
             if (BeginIn) BeginIn({});
             return;

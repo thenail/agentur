@@ -1131,6 +1131,21 @@
   <data name="PhoneOn" xml:space="preserve">
     <value>휴대폰에서 사용 가능</value>
   </data>
+  <data name="SubAgentsOne" xml:space="preserve">
+    <value>에이전트 {0}개</value>
+  </data>
+  <data name="SubAgentsMany" xml:space="preserve">
+    <value>에이전트 {0}개</value>
+  </data>
+  <data name="SubAgentsRunningOne" xml:space="preserve">
+    <value>에이전트 {0}개 실행 중</value>
+  </data>
+  <data name="SubAgentsRunningMany" xml:space="preserve">
+    <value>에이전트 {0}개 실행 중</value>
+  </data>
+  <data name="SubAgentsHeading" xml:space="preserve">
+    <value>하위 에이전트</value>
+  </data>
   <data name="PhoneRefused" xml:space="preserve">
     <value>휴대폰에서 사용 가능(사용 중인 계정에서는 제공되지 않음)</value>
   </data>
