@@ -197,6 +197,17 @@ TEST(Tasks_History)
     CHECK_EQ(Time::Parse(L"2026-12-26T10:00:00Z"), ReadTask("---\nid: T-1\ntitle: A\nupdated_date: '2026-12-26T10:00:00Z'\n---\n", L"t").Since);
 }
 
+TEST(Tasks_WindowsLineEndingsAreReadAsOthers)
+{
+    // As Git checks a task out on Windows.
+    auto task = ReadTask("---\r\nid: T-1\r\ntitle: A\r\n---\r\n\r\n## Description\r\n\r\n<!-- SECTION:DESCRIPTION:BEGIN -->\r\nFirst line.\r\n\r\n- One\r\n- Two\r\n<!-- SECTION:DESCRIPTION:END -->\r\n"
+                         "\r\n## Acceptance Criteria\r\n<!-- AC:BEGIN -->\r\n- [x] #1 Done\r\n- [ ] #2 Not yet\r\n<!-- AC:END -->\r\n", L"t");
+    CHECK(task.Understood);
+    CHECK_EQ(std::wstring(L"A"), task.Title);
+    CHECK_EQ(std::wstring(L"First line.\n\n- One\n- Two"), task.Description);
+    CHECK(task.Criteria == (std::vector<Criterion>{ { L"Done", true }, { L"Not yet", false } }));
+}
+
 TEST(Tasks_WhatCannotBeReadIsListed)
 {
     auto unread = [](std::string const& text) { return !ReadTask(text, L"C:\\a\\t-1 - A.md").Understood; };

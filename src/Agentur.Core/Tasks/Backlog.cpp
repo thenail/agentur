@@ -269,6 +269,9 @@ namespace Agentur::Core::Tasks
         Task task;
         task.File = file;
         auto text = Json::FromUtf8(utf8);
+        // A file that Git checked out on Windows has "\r\n"; what is taken
+        // from it whole, such as the description, would keep the "\r".
+        for (auto at = text.find(L"\r\n"); at != std::wstring::npos; at = text.find(L"\r\n", at)) text.erase(at, 1);
         std::wstring_view rest = text;
         std::vector<std::wstring_view> top;
         bool closed = false;
