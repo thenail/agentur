@@ -44,6 +44,17 @@ main { flex: 1 0 auto; width: 100%; max-width: 876px; margin: 0 auto; padding: 8
 #pending .word { color: transparent; background: linear-gradient(100deg, var(--third) 40%, var(--text) 50%, var(--third) 60%) 100% 0 / 250% 100%; background-clip: text; animation: shine 2.2s linear infinite; }
 #pending .word { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #pending .far { flex: none; color: var(--third); font-variant-numeric: tabular-nums; }
+/* What a command that runs takes, drawn as the rings in the title bar (Rings.h): at the end, and on a background task's card. */
+.use:not([hidden]) { flex: none; display: flex; gap: 10px; color: var(--third); font-size: 12px; line-height: 16px; }
+.use .meter { display: flex; align-items: center; gap: 4px; }
+.use .ring { --arc: #d9622b; position: relative; width: 20px; height: 20px; display: grid; place-items: center; }
+/* Cut out, not filled: the theme's picture shows through the page. */
+.use .ring .arc { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--arc) var(--used), var(--edge) 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); }
+.use .ring.high { --arc: var(--bad); }
+.use .ring .number { position: relative; font-size: 9px; line-height: 11px; color: var(--second); font-variant-numeric: tabular-nums; }
+@media (prefers-color-scheme: dark) { .use .ring:not(.high) { --arc: #e07f56; } }
+@media (forced-colors: active) { .use .ring .arc { forced-color-adjust: none; background: conic-gradient(Highlight var(--used), GrayText 0); } .use .ring .number { color: CanvasText; } }
 @keyframes shine { to { background-position: 0 0; } }
 @media (forced-colors: active) { .act > button.line::before, #list > .md::before, .inside > .md::before, .closed::before { forced-color-adjust: none; } #pending .word { color: CanvasText; background: none; } #pending .dots i { background: CanvasText; } }
 .new { animation: arrive .25s ease-out; }
@@ -198,6 +209,11 @@ img { max-width: 100%; border-radius: 6px; border: 1px solid var(--edge); }
 .card .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .card .buttons .end { margin-left: auto; }
 .closed { color: var(--second); }
+/* A question is often a whole paragraph: its answer goes below it, not beside it. */
+.answers { margin: 0; }
+.answers dt { white-space: pre-wrap; }
+.answers dd { margin: 2px 0 0; color: var(--text); white-space: pre-wrap; }
+.answers dd + dt { margin-top: 10px; }
 .button { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--edge); border-bottom-color: var(--third); border-radius: 4px; padding: 5px 12px; min-height: 32px; text-align: left; }
 .button:hover { background: var(--subtle); }
 .button.main { background: var(--button); color: var(--on-accent); border-color: transparent; }

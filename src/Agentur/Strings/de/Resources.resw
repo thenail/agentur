@@ -1986,94 +1986,46 @@
   <data name="ReadsFoldersNote" xml:space="preserve">
     <value>Etwa Spezifikationen, Entwürfe oder eine Bibliothek an einem anderen Ort. {0} und {1} dürfen ab ihrem nächsten Start ohne Nachfrage darin lesen; Änderungen dort werden wie im Projekt erfragt. {2} bekommt sie nicht.</value>
   </data>
-  <data name="ServerRunning" xml:space="preserve">
+  <data name="TerminalName" xml:space="preserve">
+    <value>Terminal {0}</value>
+  </data>
+  <data name="TerminalNew" xml:space="preserve">
+    <value>Neues Terminal</value>
+  </data>
+  <data name="TerminalClose" xml:space="preserve">
+    <value>Terminal schließen</value>
+  </data>
+  <data name="TerminalBusy" xml:space="preserve">
     <value>Läuft</value>
   </data>
-  <data name="ServerStopped" xml:space="preserve">
-    <value>Gestoppt</value>
-  </data>
-  <data name="ServerEnded" xml:space="preserve">
-    <value>Von selbst beendet</value>
-  </data>
-  <data name="ServerFailed" xml:space="preserve">
+  <data name="TerminalFailed" xml:space="preserve">
     <value>Fehlgeschlagen</value>
   </data>
-  <data name="ServerFailedCode" xml:space="preserve">
-    <value>Mit Exitcode {0} fehlgeschlagen</value>
+  <data name="TerminalNoStart" xml:space="preserve">
+    <value>Windows konnte {0} nicht starten.</value>
   </data>
-  <data name="ServerSpoken" xml:space="preserve">
-    <value>Server</value>
+  <data name="TerminalQuit" xml:space="preserve">
+    <value>{0} in {1}, in dem ein Befehl läuft</value>
   </data>
-  <data name="ServerQuit" xml:space="preserve">
-    <value>{0} in {1}, ein laufender Server</value>
+  <data name="ToMergeOne" xml:space="preserve">
+    <value>{0} Commit zum Mergen</value>
   </data>
-  <data name="ServerStart" xml:space="preserve">
-    <value>Starten</value>
+  <data name="ToMergeMany" xml:space="preserve">
+    <value>{0} Commits zum Mergen</value>
   </data>
-  <data name="ServerStop" xml:space="preserve">
-    <value>Beenden</value>
+  <data name="BranchPick" xml:space="preserve">
+    <value>Branch</value>
   </data>
-  <data name="ServerRestart" xml:space="preserve">
-    <value>Neu starten</value>
+  <data name="BranchAllHere" xml:space="preserve">
+    <value>Alles auf {0} ist hier schon enthalten.</value>
   </data>
-  <data name="ServerOpen" xml:space="preserve">
-    <value>Im Browser öffnen</value>
+  <data name="WorktreeBranch" xml:space="preserve">
+    <value>Branch</value>
   </data>
-  <data name="ServerEdit" xml:space="preserve">
-    <value>In den Einstellungen des Projekts ändern</value>
+  <data name="WorktreeNewBranch" xml:space="preserve">
+    <value>Ein neuer Branch ab dem letzten Commit</value>
   </data>
-  <data name="ServerNoFolder" xml:space="preserve">
-    <value>Der Ordner des Projekts ist nicht vorhanden.</value>
-  </data>
-  <data name="ServerNoStart" xml:space="preserve">
-    <value>Windows konnte ihn nicht starten.</value>
-  </data>
-  <data name="ServerRunsOther" xml:space="preserve">
-    <value>Er führt den Befehl aus, den er beim Start hatte: {0}</value>
-  </data>
-  <data name="ServerNothing" xml:space="preserve">
-    <value>Noch nichts geschrieben.</value>
-  </data>
-  <data name="ServerNotRunning" xml:space="preserve">
-    <value>Er läuft nicht. Starte ihn, um zu sehen, was er ausgibt.</value>
-  </data>
-  <data name="ServerOutput" xml:space="preserve">
-    <value>Ausgabe</value>
-  </data>
-  <data name="RunsTitle" xml:space="preserve">
-    <value>Server</value>
-  </data>
-  <data name="RunsNone" xml:space="preserve">
-    <value>Noch keine.</value>
-  </data>
-  <data name="RunsAddSuggested" xml:space="preserve">
-    <value>{0} hinzufügen</value>
-  </data>
-  <data name="RunsName" xml:space="preserve">
-    <value>Name</value>
-  </data>
-  <data name="RunsNameHint" xml:space="preserve">
-    <value>dev</value>
-  </data>
-  <data name="RunsCommand" xml:space="preserve">
-    <value>Befehl</value>
-  </data>
-  <data name="RunsCommandHint" xml:space="preserve">
-    <value>npm run dev</value>
-  </data>
-  <data name="RunsAdd" xml:space="preserve">
-    <value>Hinzufügen</value>
-  </data>
-  <data name="RunsMost" xml:space="preserve">
-    <value>Ein Projekt kann höchstens {0} haben.</value>
-  </data>
-  <data name="RunsNote" xml:space="preserve">
-    <value>Befehle, die weiterlaufen, während du arbeitest, etwa ein Entwicklungsserver oder ein Watcher. Sie stehen links zuerst unter dem Projekt, wo du sie startest und siehst, was sie ausgeben. Agentur führt sie im Ordner des Projekts aus; die Agenten können sie sehen, ihre Ausgabe lesen und sie starten oder neu starten, aber nicht ändern.</value>
-  </data>
-  <data name="ServerInput" xml:space="preserve">
-    <value>Eingabe für den Server</value>
-  </data>
-  <data name="ServerInputHint" xml:space="preserve">
-    <value>Gib eine Zeile ein, die er lesen soll, und drücke die Eingabetaste</value>
+  <data name="WorktreeOnBranch" xml:space="preserve">
+    <value>Der Agent erhält eine eigene Kopie von {0} auf dem Branch {1}. Nicht committete Änderungen sind nicht enthalten, ebenso wenig Dateien, die Git ignoriert, z. B. .env und node_modules.</value>
   </data>
 </root>

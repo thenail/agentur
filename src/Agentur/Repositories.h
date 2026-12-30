@@ -82,10 +82,17 @@ namespace Agentur
         /// What a working copy has that the commit it began from had not.
         void Since(std::wstring const& folder, std::wstring const& base, Files then);
         void FilesIn(std::wstring const& folder, std::wstring const& commit, Files then);
-        void Commits(std::wstring const& folder, std::function<void(std::vector<Core::Git::Commit> const&)> then);
+        /// The latest on the branch that is checked out; or, given another
+        /// branch here, those it has that the one checked out has not.
+        void Commits(std::wstring const& folder, std::function<void(std::vector<Core::Git::Commit> const&)> then, std::wstring const& branch = {});
+        /// The branches here and on servers, the latest first. Also of a
+        /// folder that is not read otherwise; the caller has made sure that
+        /// the user trusts it.
+        void Branches(std::wstring const& folder, std::function<void(std::vector<Core::Git::Branch> const&)> then);
 
         static constexpr int MostFiles = 1000;
         static constexpr int MostCommits = 50;
+        static constexpr int MostBranches = 200;
 
     private:
         struct Entry : Repository

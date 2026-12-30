@@ -1986,94 +1986,46 @@
   <data name="ReadsFoldersNote" xml:space="preserve">
     <value>Kuten määrittelyt, suunnitelmat tai muualla oleva kirjasto. {0} ja {1} saavat lukea niissä kysymättä seuraavasta käynnistyksestä alkaen; muutoksista kysytään kuten projektissa. {2} ei saa niitä.</value>
   </data>
-  <data name="ServerRunning" xml:space="preserve">
+  <data name="TerminalName" xml:space="preserve">
+    <value>Pääte {0}</value>
+  </data>
+  <data name="TerminalNew" xml:space="preserve">
+    <value>Uusi pääte</value>
+  </data>
+  <data name="TerminalClose" xml:space="preserve">
+    <value>Sulje pääte</value>
+  </data>
+  <data name="TerminalBusy" xml:space="preserve">
     <value>Käynnissä</value>
   </data>
-  <data name="ServerStopped" xml:space="preserve">
-    <value>Pysäytetty</value>
-  </data>
-  <data name="ServerEnded" xml:space="preserve">
-    <value>Päättyi itsestään</value>
-  </data>
-  <data name="ServerFailed" xml:space="preserve">
+  <data name="TerminalFailed" xml:space="preserve">
     <value>Epäonnistui</value>
   </data>
-  <data name="ServerFailedCode" xml:space="preserve">
-    <value>Epäonnistui, lopetuskoodi {0}</value>
+  <data name="TerminalNoStart" xml:space="preserve">
+    <value>Windows ei voinut käynnistää ohjelmaa {0}.</value>
   </data>
-  <data name="ServerSpoken" xml:space="preserve">
-    <value>palvelin</value>
+  <data name="TerminalQuit" xml:space="preserve">
+    <value>{0} projektissa {1}, jossa komento on käynnissä</value>
   </data>
-  <data name="ServerQuit" xml:space="preserve">
-    <value>{0} projektissa {1}, käynnissä oleva palvelin</value>
+  <data name="ToMergeOne" xml:space="preserve">
+    <value>{0} commit yhdistettävänä</value>
   </data>
-  <data name="ServerStart" xml:space="preserve">
-    <value>Käynnistä</value>
+  <data name="ToMergeMany" xml:space="preserve">
+    <value>{0} commitia yhdistettävänä</value>
   </data>
-  <data name="ServerStop" xml:space="preserve">
-    <value>Pysäytä</value>
+  <data name="BranchPick" xml:space="preserve">
+    <value>Haara</value>
   </data>
-  <data name="ServerRestart" xml:space="preserve">
-    <value>Käynnistä uudelleen</value>
+  <data name="BranchAllHere" xml:space="preserve">
+    <value>Kaikki haaran {0} sisältö on jo täällä.</value>
   </data>
-  <data name="ServerOpen" xml:space="preserve">
-    <value>Avaa selaimessa</value>
+  <data name="WorktreeBranch" xml:space="preserve">
+    <value>Haara</value>
   </data>
-  <data name="ServerEdit" xml:space="preserve">
-    <value>Muuta projektin asetuksissa</value>
+  <data name="WorktreeNewBranch" xml:space="preserve">
+    <value>Uusi haara viimeisimmästä commitista</value>
   </data>
-  <data name="ServerNoFolder" xml:space="preserve">
-    <value>Projektin kansiota ei ole.</value>
-  </data>
-  <data name="ServerNoStart" xml:space="preserve">
-    <value>Windows ei voinut käynnistää sitä.</value>
-  </data>
-  <data name="ServerRunsOther" xml:space="preserve">
-    <value>Se suorittaa komentoa, joka sillä oli käynnistyessään: {0}</value>
-  </data>
-  <data name="ServerNothing" xml:space="preserve">
-    <value>Ei vielä tulostetta.</value>
-  </data>
-  <data name="ServerNotRunning" xml:space="preserve">
-    <value>Se ei ole käynnissä. Käynnistä se nähdäksesi, mitä se tulostaa.</value>
-  </data>
-  <data name="ServerOutput" xml:space="preserve">
-    <value>Tuloste</value>
-  </data>
-  <data name="RunsTitle" xml:space="preserve">
-    <value>Palvelimet</value>
-  </data>
-  <data name="RunsNone" xml:space="preserve">
-    <value>Ei vielä yhtään.</value>
-  </data>
-  <data name="RunsAddSuggested" xml:space="preserve">
-    <value>Lisää {0}</value>
-  </data>
-  <data name="RunsName" xml:space="preserve">
-    <value>Nimi</value>
-  </data>
-  <data name="RunsNameHint" xml:space="preserve">
-    <value>dev</value>
-  </data>
-  <data name="RunsCommand" xml:space="preserve">
-    <value>Komento</value>
-  </data>
-  <data name="RunsCommandHint" xml:space="preserve">
-    <value>npm run dev</value>
-  </data>
-  <data name="RunsAdd" xml:space="preserve">
-    <value>Lisää</value>
-  </data>
-  <data name="RunsMost" xml:space="preserve">
-    <value>Projektilla voi olla enintään {0}.</value>
-  </data>
-  <data name="RunsNote" xml:space="preserve">
-    <value>Komennot, jotka pysyvät käynnissä työskennellessäsi, kuten kehityspalvelin tai tiedostojen seuraaja. Ne ovat vasemmalla ensimmäisinä projektin alla, missä käynnistät ne ja näet, mitä ne tulostavat. Agentur suorittaa ne projektin kansiossa; agentit näkevät ne, voivat lukea niiden tulosteen ja käynnistää ne tai käynnistää ne uudelleen, mutta eivät muuttaa niitä.</value>
-  </data>
-  <data name="ServerInput" xml:space="preserve">
-    <value>Syöte palvelimelle</value>
-  </data>
-  <data name="ServerInputHint" xml:space="preserve">
-    <value>Kirjoita sille luettava rivi ja paina Enteriä</value>
+  <data name="WorktreeOnBranch" xml:space="preserve">
+    <value>Agentti saa oman kopion haarassa {1}. Kopioitava kansio: {0}. Mukana eivät ole commitoimattomat muutokset eivätkä tiedostot, jotka Git ohittaa, kuten .env ja node_modules.</value>
   </data>
 </root>

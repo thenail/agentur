@@ -162,6 +162,13 @@ namespace winrt::Agentur::implementation
         com_ptr<implementation::ChatPanel> AddPanel(size_t at);
         /// The chat that has this conversation; "" is the empty chat.
         std::optional<size_t> PanelOf(std::wstring const& id) const;
+        /// The spot on the board of a chat, and the chat on a spot.
+        size_t SpotOf(size_t panel) const;
+        size_t PanelOn(size_t spot) const;
+        /// The chats as they stand on the board; and back, with the one that
+        /// shows what is chosen on the left among them.
+        std::vector<com_ptr<implementation::ChatPanel>> OnBoard() const;
+        void PutOnBoard(std::vector<com_ptr<implementation::ChatPanel>> board, com_ptr<implementation::ChatPanel> const& free);
         /// The conversation below this one on the left, or above it: where
         /// the chat goes when this one is hidden or deleted. "" when none.
         std::wstring NextTo(std::wstring const& id) const;
@@ -187,8 +194,8 @@ namespace winrt::Agentur::implementation
         fire_and_forget ReadStartAsync();
         /// The settings that are only on or off, and their switches.
         std::vector<std::pair<Microsoft::UI::Xaml::Controls::ToggleSwitch, bool*>> Switches();
-        /// Server: one of a project's servers (DESIGN.md section 8, "Servers").
-        enum class Shown { Chat, Settings, Use, Plans, Permissions, Tokens, Todo, Server };
+        /// Terminal: one of a project's terminals (DESIGN.md section 8, "Terminals").
+        enum class Shown { Chat, Settings, Use, Plans, Permissions, Tokens, Todo, Terminal };
         /// chat: the conversation about to be shown, if the page is the chats
         /// and it is not the one that is there.
         void ShowPage(Shown page, std::optional<std::wstring> const& chat = {});
@@ -431,22 +438,19 @@ namespace winrt::Agentur::implementation
         void SetReads(std::wstring const& what);
         fire_and_forget AddFolderAsync(long long project);
 
-        // A project's servers (MainWindow.Servers.cpp)
-        /// Its page, with what it writes.
-        void ShowServer(std::wstring const& id);
-        void DrawServer();
-        ::Agentur::Core::Json::Value const* ServerStatus(std::wstring const& id) const;
-        /// "start", "stop", "restart" or "open", with the server's id after it.
-        void DoServer(std::wstring const& what, std::wstring const& id);
-        /// Those of a project, under its Settings.
-        ::Agentur::Core::Json::Value RunsOf(::Agentur::Core::Ui::Project const& project) const;
-        /// "runs new <name>", a line break and the command; "runs add <n>"
-        /// for a suggestion; or "runs remove <name>".
-        void SetRuns(std::wstring const& what);
+        // A project's terminals (MainWindow.Terminals.cpp)
+        /// Its page, with the terminal in it.
+        void ShowTerminal(std::wstring const& id);
+        void DrawTerminal();
+        ::Agentur::Core::Json::Value const* TerminalStatus(std::wstring const& id) const;
+        /// A shell in the project's folder, shown once the host has it.
+        void NewTerminal(long long project);
+        /// "close" or "new", with the terminal's id after it.
+        void DoTerminal(std::wstring const& what, std::wstring const& id);
         /// The one whose page is on show.
-        std::wstring m_server;
+        std::wstring m_terminal;
         /// The host sends what it writes.
-        bool m_watchingServer{ false };
+        bool m_watchingTerminal{ false };
 
         void ShowFound(::Agentur::Core::Json::Value const& message);
         ::Agentur::Core::Json::Value const* Status(std::wstring const& id) const;
@@ -455,6 +459,9 @@ namespace winrt::Agentur::implementation
         /// chosen on the left.
         std::vector<com_ptr<implementation::ChatPanel>> m_panels;
         size_t m_active{ 0 };
+        /// Where the last one stands on the board; the pinned ones fill the
+        /// other places in their order. Beyond them all: last.
+        size_t m_free{ SIZE_MAX };
         /// What each column and row of chats has, as stars: even until a line between them is dragged.
         std::vector<double> m_columnShares, m_rowShares;
         /// Between the columns of chats, and between the two rows.

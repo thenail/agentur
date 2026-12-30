@@ -89,9 +89,6 @@
             <TextBlock x:Name="WaitsText" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" Margin="4,0,4,0" />
         </StackPanel>
 
-        <!-- A soft edge round the box while it is written in: 3 more on each side -->
-        <Border x:Name="Glow" Grid.Row="4" Margin="29,-3,29,9" MaxWidth="818" CornerRadius="11" BorderThickness="3" Opacity="0.12"
-                Visibility="Collapsed" IsHitTestVisible="False" Style="{StaticResource BoxEdge}" />
         <Border x:Name="Box" Grid.Row="4" Margin="32,0,32,12" MaxWidth="812" CornerRadius="8" BorderThickness="1"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Style="{StaticResource BoxEdge}">
             <Grid>
@@ -148,15 +145,18 @@
                     </StackPanel>
                     <!-- Left-aligned, so the tag follows the model and the model's name gives way when space runs out -->
                     <Grid Grid.Column="3" HorizontalAlignment="Left" ColumnSpacing="6" Margin="4,0,0,0">
-                            <ColumnDefinition Width="Auto" />
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Button x:Name="ModelButton" MinHeight="24" Padding="10,0,10,1" CornerRadius="12"
                                 Background="{ThemeResource SubtleFillColorSecondaryBrush}" BorderBrush="Transparent">
                             <Button.Flyout>
                                 <MenuFlyout x:Name="ModelMenu" Placement="Top" />
+                            </Button.Flyout>
+                            <TextBlock x:Name="ModelText" Style="{StaticResource ChoiceText}" TextTrimming="CharacterEllipsis"><Run x:Name="ModelName" /><Run x:Name="ModelEffort" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></TextBlock>
+                        </Button>
                         <!-- While sub-agents work: how many, and a click lists them (DESIGN.md, "Agent count") -->
                         <Button x:Name="AgentsTag" Grid.Column="1" MinHeight="24" Height="24" Padding="8,0,9,1" CornerRadius="4" Visibility="Collapsed"
                                 Background="{ThemeResource SubtleFillColorSecondaryBrush}" BorderBrush="Transparent">
@@ -186,9 +186,6 @@
                                 <FontIcon Glyph="&#xE99A;" FontSize="14" />
                                 <TextBlock x:Name="AgentsText" Style="{StaticResource ChoiceText}" />
                             </StackPanel>
-                        </Button>
-                            </Button.Flyout>
-                            <TextBlock x:Name="ModelText" Style="{StaticResource ChoiceText}" TextTrimming="CharacterEllipsis"><Run x:Name="ModelName" /><Run x:Name="ModelEffort" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></TextBlock>
                         </Button>
                         <!-- While Remote Control is on -->
                         <Button x:Name="RemoteTag" Grid.Column="2" MinHeight="24" Height="24" Padding="8,0,9,1" CornerRadius="4" Visibility="Collapsed"

@@ -28,8 +28,11 @@ namespace Agentur::Worktrees
         /// Where the agent works: the project may be a part of a repository.
         std::wstring Folder;
     };
-    /// On a new branch from the commit that is checked out now.
-    Made Make(std::wstring const& project, std::wstring const& name);
+    /// On a new branch from the commit that is checked out now; or, given
+    /// one, on a branch that is there and checked out nowhere. One on a
+    /// server ("origin/fix", remote) gets a branch here, "fix", that follows it.
+    /// name: of the folder, and of the new branch.
+    Made Make(std::wstring const& project, std::wstring const& name, std::wstring const& branch = {}, bool remote = false);
 
     struct State
     {

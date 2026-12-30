@@ -41,7 +41,6 @@ namespace Agentur::Core::Ui
         value.Set(L"fullSpeed", FullSpeed);
         value.Set(L"folders", FoldersToJson(Folders));
         value.Set(L"instructions", Instructions);
-        value.Set(L"servers", Serve::ToJson(Servers));
         return value;
     }
 
@@ -50,7 +49,7 @@ namespace Agentur::Core::Ui
         return { static_cast<long long>(Number(value, L"id")), TextOf(value, L"folder"), static_cast<int>(Number(value, L"position")),
                  IsSet(value, L"closed"), IsSet(value, L"hidden"), IsSet(value, L"gone"),
                  static_cast<int>(Number(value, L"cpuLimit")), static_cast<int>(Number(value, L"memoryLimit")), IsSet(value, L"fullSpeed"),
-                 FoldersFromJson(value.Find(L"folders")), TextOf(value, L"instructions"), Serve::FromJson(value.Find(L"servers")) };
+                 FoldersFromJson(value.Find(L"folders")), TextOf(value, L"instructions") };
     }
 
     Value FoldersToJson(std::vector<std::wstring> const& folders)
@@ -145,12 +144,12 @@ namespace Agentur::Core::Ui
                         if (!blank) sorted.Latest = (std::max)(sorted.Latest, Number(each, L"used"));
                     }
             bool selected = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return TextOf(*c, L"id") == m_selected; });
-            auto servers = ServersOf(project.Id);
+            auto terminals = TerminalsOf(project.Id);
             bool busy = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return StateOf(*c) != Showing::Idle || IsSet(*c, L"pinned"); }) ||
-                        std::any_of(servers.begin(), servers.end(), [](auto s) { return TextOf(*s, L"state") == L"running"; });
+                        !terminals.empty();
             sorted.Old = !selected && !busy && !project.Position && now - sorted.Latest > Recent;
             // Nothing to show, and nobody asked for it.
-            if (sorted.Conversations.empty() && !project.Position && servers.empty()) continue;
+            if (sorted.Conversations.empty() && !project.Position && terminals.empty()) continue;
             std::stable_sort(sorted.Conversations.begin(), sorted.Conversations.end(), [](auto a, auto b)
             {
                 auto order = [](Value const& c) { return TextOf(c, L"title").empty() ? -1 : StateOf(c) == Showing::Waiting ? 0 : IsSet(c, L"pinned") ? 1 : 2; };
@@ -347,35 +346,30 @@ namespace Agentur::Core::Ui
                     continue;
                 }
 
-                // Its servers first, all of them: they are few, and the user set them up.
-                for (auto each : ServersOf(project.Project->Id))
+                // Its terminals first, all of them: they are few, and the user opened them.
+                for (auto each : TerminalsOf(project.Project->Id))
                 {
-                    Row server;
-                    server.Is = Row::Kind::Server;
-                    server.Id = TextOf(*each, L"id");
-                    server.Under = project.Project->Id;
-                    server.Title = TextOf(*each, L"name");
-                    server.Gone = row.Gone;
-                    auto state = TextOf(*each, L"state");
-                    auto code = Number(*each, L"code");
-                    if (state == L"running")
+                    Row terminal;
+                    terminal.Is = Row::Kind::Terminal;
+                    terminal.Id = TextOf(*each, L"id");
+                    terminal.Under = project.Project->Id;
+                    terminal.Title = TextOf(*each, L"name");
+                    terminal.Gone = row.Gone;
+                    if (IsSet(*each, L"failed"))
                     {
-                        server.State = Showing::Background;
-                        server.Shows = Sign::Background;
-                        server.Second = server.When = say(L"ServerRunning", {});
+                        terminal.State = Showing::Failed;
+                        terminal.Shows = Sign::Failed;
+                        terminal.Second = terminal.When = say(L"TerminalFailed", {});
                     }
-                    else if (state == L"failed")
+                    else if (IsSet(*each, L"busy"))
                     {
-                        server.State = Showing::Failed;
-                        server.Shows = Sign::Failed;
-                        server.When = say(L"ServerFailed", {});
-                        server.Second = code ? say(L"ServerFailedCode", { std::to_wstring(static_cast<long long>(code)) }) : server.When;
+                        terminal.State = Showing::Background;
+                        terminal.Shows = Sign::Background;
+                        terminal.Second = terminal.When = say(L"TerminalBusy", {});
                     }
-                    else server.Second = say(state == L"ended" ? L"ServerEnded" : L"ServerStopped", {});
-                    auto url = TextOf(*each, L"url");
-                    server.Tip = server.Title + L"\n" + TextOf(*each, L"command") + L"\n" + server.Second + (url.empty() || state != L"running" ? L"" : L" \x00B7 " + url);
-                    server.Spoken = server.Title + L", " + say(L"ServerSpoken", {}) + L", " + server.Second;
-                    rows.push_back(server);
+                    terminal.Tip = terminal.Title + (terminal.Second.empty() ? L"" : L"\n" + terminal.Second);
+                    terminal.Spoken = terminal.Title + (terminal.Second.empty() ? L"" : L", " + terminal.Second);
+                    rows.push_back(terminal);
                 }
                 auto more = m_more.find(project.Project->Id);
                 auto said = std::find_if(project.Conversations.begin(), project.Conversations.end(), [](auto c) { return !TextOf(*c, L"title").empty(); });
@@ -408,11 +402,11 @@ namespace Agentur::Core::Ui
         return rows;
     }
 
-    std::vector<Value const*> MainModel::ServersOf(long long project) const
+    std::vector<Value const*> MainModel::TerminalsOf(long long project) const
     {
         std::vector<Value const*> found;
-        if (m_servers)
-            for (auto const& each : *m_servers)
+        if (m_terminals)
+            for (auto const& each : *m_terminals)
                 if (static_cast<long long>(Number(each, L"project")) == project) found.push_back(&each);
         return found;
     }

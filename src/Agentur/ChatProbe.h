@@ -45,7 +45,10 @@ namespace Agentur
     /// frames:<seconds> measures how evenly the chats are drawn.
     /// servers: shows the project's MCP servers, servers:state logs how they are,
     /// server:<0 or 1>,<name> turns one off or on, and look:<name> photographs
-    /// the page of lists. tick:<name> ticks or unticks that file in Changes, tick:* all of them;
+    /// the page of lists. terminal: opens a terminal in the project on show,
+    /// keys:<text> types in it (~ for Enter), and termtext:<name> writes its
+    /// lines. tick:<name> ticks or unticks that file in Changes, tick:* all of them; branch:<name> shows that
+    /// branch's commits there, branch: those of the one checked out;
     /// chore:<commit or sync>,<seconds> presses that button in
     /// Changes, and changesshot:<name> writes a picture and the text of it. A step with
     /// + before it does not wait for the one before.
@@ -65,13 +68,13 @@ namespace Agentur
         /// The graph that pace: opened.
         winrt::Windows::Foundation::IAsyncAction PhotographPace();
         int m_paceShot{ -1 };
-        /// list: the page of lists, not the chat.
-        winrt::Windows::Foundation::IAsyncAction Photograph(std::wstring what, bool list = false);
-
         /// The tag and list of sub-agents that agents: opened.
         int m_agentsShot{ -1 };
         /// A part of the window that is not the page, such as a flyout.
         winrt::Windows::Foundation::IAsyncAction PhotographXaml(winrt::Microsoft::UI::Xaml::UIElement view, std::wstring what);
+        /// list: the page of lists, not the chat.
+        winrt::Windows::Foundation::IAsyncAction Photograph(std::wstring what, bool list = false);
+
         Services& m_services;
         winrt::Agentur::implementation::MainWindow& m_window;
         /// The active chat, looked up at each tick.

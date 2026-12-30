@@ -188,6 +188,25 @@ function choreRows(chore) {
   return rows
 }
 
+/** The heading of the commits, and with more than one branch the choice of
+ *  whose: another's are those it would bring if it were merged. Made again
+ *  only when the choices change, so that an open list is not closed under
+ *  the user while the agents work. */
+let branchesDrawn
+function drawPastHead() {
+  const branches = view.history?.branches
+  const drawn = JSON.stringify([view.headings?.commits, branches])
+  if (drawn === branchesDrawn) return
+  branchesDrawn = drawn
+  const title = make('span', {}, view.headings?.commits ?? '')
+  if (!branches) return pastHead.replaceChildren(title)
+  const pick = make('select', { class: 'branch', 'aria-label': branches.label, title: branches.label, 'data-key': 'branch',
+    onchange: (e) => post('branch', { id: e.target.value }) },
+    ...branches.choices.map((choice) => make('option', { value: choice.id }, choice.text)))
+  pick.value = branches.chosen ?? ''
+  pastHead.replaceChildren(title, pick)
+}
+
 function draw() {
   const focused = document.activeElement?.dataset?.key
   // Without git there is one list: what the conversation changed.
@@ -195,7 +214,7 @@ function draw() {
   main.classList.toggle('split', split)
   past.hidden = divider.hidden = nowHead.hidden = !split
   nowHead.textContent = view.headings?.now ?? ''
-  pastHead.textContent = view.headings?.commits ?? ''
+  drawPastHead()
   chores.replaceChildren(...choreRows(view.chore))
   chores.hidden = !view.chore
   const rows = []

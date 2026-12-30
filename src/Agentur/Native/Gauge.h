@@ -22,6 +22,8 @@ namespace Agentur::Native
             long long Project{ 0 };
             int Run{ 0 };
             std::shared_ptr<Job> In;
+            /// Core::Usage::Group::Commands.
+            std::vector<Core::Usage::Command> Commands;
         };
 
         Gauge() = default;

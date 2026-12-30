@@ -11,7 +11,7 @@
 #include "Agents/Acp/Listing.h"
 #include "Agents/Agent.h"
 #include "Agents/Claude/Session.h"
-#include "DevServers.h"
+#include "Terminals.h"
 #include "Json.h"
 #include "Library.h"
 #include "Native/ChildProcess.h"
@@ -254,7 +254,8 @@ namespace Agentur
         void OnCopies(std::function<void()> work);
         void Back(std::function<void()> work);
         void TellCopy(wchar_t const* what, std::wstring const& id, std::wstring const& problem, std::function<void(Core::Json::Value&)> const& more = {});
-        void MakeCopy(std::wstring const& project, std::wstring const& name);
+        /// branch: one that is there to begin on, empty for a new one.
+        void MakeCopy(std::wstring const& project, std::wstring const& name, std::wstring const& branch = {}, bool remote = false);
         void LookAtCopy(Conversation const& conversation);
         void RemoveCopy(Conversation const& conversation, bool branch, std::wstring const& seen);
         /// Takes away those that were made and never used.
@@ -351,7 +352,7 @@ namespace Agentur
         std::map<std::wstring, Core::AppSettings::ModeChoice> m_chosenModes;
         std::unique_ptr<Resources> m_resources;
         /// After the resources, whose jobs they are in.
-        std::unique_ptr<DevServers> m_devServers;
+        std::unique_ptr<Terminals> m_terminals;
         std::function<void(Core::Json::Value const&)> m_send;
         std::unique_ptr<Core::Store::Store> m_store;
         std::vector<std::unique_ptr<Conversation>> m_all;

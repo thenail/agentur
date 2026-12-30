@@ -69,10 +69,11 @@ TEST(Store_KeepsWhatItIsGiven)
         store.PutRoom(L"m", 200000);
         store.Put(WorktreeRecord{ L"C:\\W\\a", L"C:\\Dev\\Demo", L"agentur/a", L"abc" });
         store.Put(WorktreeRecord{ L"C:\\W\\b", L"C:\\Dev\\Demo", L"agentur/b", L"abc" });
+        store.Put(WorktreeRecord{ L"C:\\W\\c", L"C:\\Dev\\Demo", L"main", L"abc", false });
         store.RemoveWorktree(L"c:\\w\\A");
     }
     Database store(place.Path());
-    CHECK(store.Worktrees() == (std::vector<WorktreeRecord>{ { L"C:\\W\\b", L"C:\\Dev\\Demo", L"agentur/b", L"abc" } }));
+    CHECK(store.Worktrees() == (std::vector<WorktreeRecord>{ { L"C:\\W\\b", L"C:\\Dev\\Demo", L"agentur/b", L"abc" }, { L"C:\\W\\c", L"C:\\Dev\\Demo", L"main", L"abc", false } }));
     CHECK(store.Conversations() == std::vector<ConversationRecord>{ c });
     CHECK(store.Projects().size() == 1 && store.Projects()[0].Closed && store.Projects()[0].Position == 2);
     auto drafts = store.Drafts();

@@ -62,6 +62,9 @@ namespace Agentur::Core
         std::wstring LastShown;
         /// Those pinned to the board, in order.
         std::vector<std::wstring> Board;
+        /// The spot among them of the chat that shows what is chosen on the
+        /// left; -1: after them all.
+        int BoardFree{ -1 };
         /// Of all text in the app, in percent of what Windows has.
         int TextSize{ 100 };
         /// The .theme file whose look Agentur has, or empty: what Windows has.

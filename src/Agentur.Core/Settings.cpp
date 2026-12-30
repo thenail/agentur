@@ -147,6 +147,7 @@ namespace Agentur::Core
         s.Theme = Json::TextOf(root, L"theme");
         s.NavPaneWidth = std::clamp(ReadInt(root, L"navPaneWidth", s.NavPaneWidth), 200, 800);
         s.ChangesWidth = std::clamp(ReadInt(root, L"changesWidth", s.ChangesWidth), 0, 4000);
+        s.BoardFree = std::clamp(ReadInt(root, L"boardFree", s.BoardFree), -1, 3);
         s.NavCollapsed = Json::IsSet(root, L"navCollapsed");
         s.LastShown = Json::TextOf(root, L"lastShown");
         s.LastAgent = Json::TextOf(root, L"lastAgent");
@@ -194,6 +195,7 @@ namespace Agentur::Core
         auto board = Json::Value::MakeArray();
         for (auto const& each : Board) board.Append(each);
         root.Set(L"board", board);
+        root.Set(L"boardFree", BoardFree);
         root.Set(L"lastAgent", LastAgent);
         root.Set(L"showCommands", ShowCommands);
         root.Set(L"notifyNeedsYou", NotifyNeedsYou);

@@ -179,6 +179,29 @@ namespace Agentur::Core::Git
         return rows;
     }
 
+    Value BranchChoices(std::vector<Branch> const& branches, std::wstring const& current, Say const& say)
+    {
+        auto choices = Value::MakeArray();
+        auto choice = [&](std::wstring const& id, std::wstring text)
+        {
+            auto each = Value::MakeObject();
+            each.Set(L"id", id);
+            each.Set(L"text", std::move(text));
+            choices.Append(each);
+        };
+        choice(L"", current.empty() ? say(L"GitDetached", {}) : Chat::Visible(current));
+        for (auto const& branch : branches)
+        {
+            if (branch.Remote || branch.Name == current) continue;
+            auto text = Chat::Visible(branch.Name);
+            if (branch.Ahead > 0) text += L" \x00B7 " + Counted(say, L"ToMerge", branch.Ahead);
+            // Where an agent may be at work on it.
+            if (!branch.Worktree.empty()) text += L" \x00B7 " + say(L"WorktreeLabel", {});
+            choice(branch.Name, std::move(text));
+        }
+        return choices.Items().size() > 1 ? choices : Value::MakeArray();
+    }
+
     Value DiffBlocks(std::wstring_view diff, std::wstring_view path, Say const& say, bool whole)
     {
         auto blocks = Value::MakeArray();

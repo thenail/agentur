@@ -139,7 +139,9 @@ namespace Agentur::WebPage
         core.NewWindowRequested([](CoreWebView2 const&, CoreWebView2NewWindowRequestedEventArgs const& args) { args.Handled(true); });
         core.PermissionRequested([](CoreWebView2 const&, CoreWebView2PermissionRequestedEventArgs const& args)
         {
-            args.State(CoreWebView2PermissionState::Deny);
+            // Only Agentur's own page may read the clipboard: a terminal pastes with a right click.
+            bool paste = args.PermissionKind() == CoreWebView2PermissionKind::ClipboardRead && std::wstring_view(args.Uri()).starts_with(Origin);
+            args.State(paste ? CoreWebView2PermissionState::Allow : CoreWebView2PermissionState::Deny);
         });
         co_return true;
     }

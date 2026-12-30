@@ -14,7 +14,7 @@ namespace Agentur::Core::Store
 
     namespace
     {
-        constexpr int Version = 12;
+        constexpr int Version = 13;
 
         [[noreturn]] void Fail(sqlite3* db, wchar_t const* what)
         {
@@ -207,10 +207,14 @@ namespace Agentur::Core::Store
                 ALTER TABLE project ADD COLUMN folders TEXT NOT NULL DEFAULT '';
                 ALTER TABLE project ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
                 PRAGMA user_version = 11;)");
-            // The servers as JSON (Serve.h).
+            // The servers of a project as JSON, which Agentur had before its terminals; no longer read.
             if (version < 12) Execute(m_db, R"(
                 ALTER TABLE project ADD COLUMN servers TEXT NOT NULL DEFAULT '';
                 PRAGMA user_version = 12;)");
+            // Until then each had a branch of its own.
+            if (version < 13) Execute(m_db, R"(
+                ALTER TABLE worktree ADD COLUMN own INTEGER NOT NULL DEFAULT 1;
+                PRAGMA user_version = 13;)");
         });
     }
 
@@ -238,7 +242,7 @@ namespace Agentur::Core::Store
     std::vector<ProjectRecord> Store::Projects()
     {
         std::vector<ProjectRecord> projects;
-        Statement s(m_db, "SELECT id, folder, position, closed, hidden, cpu_limit, memory_limit, full_speed, folders, instructions, servers FROM project ORDER BY id");
+        Statement s(m_db, "SELECT id, folder, position, closed, hidden, cpu_limit, memory_limit, full_speed, folders, instructions FROM project ORDER BY id");
         while (s.Step())
         {
             ProjectRecord p;
@@ -252,7 +256,6 @@ namespace Agentur::Core::Store
             p.FullSpeed = s.Bool();
             p.Folders = Instructions::Split(s.Text());
             p.Instructions = s.Text();
-            p.Servers = Serve::Split(s.Text());
             projects.push_back(std::move(p));
         }
         return projects;
@@ -262,7 +265,7 @@ namespace Agentur::Core::Store
     {
         (Statement(m_db, "INSERT OR IGNORE INTO project (folder, hidden) VALUES (?, 1)") << folder).Run();
         // NOCASE knows only a to z, which is what the table goes by too.
-        Statement s(m_db, "SELECT id, folder, position, closed, hidden, cpu_limit, memory_limit, full_speed, folders, instructions, servers FROM project WHERE folder = ?");
+        Statement s(m_db, "SELECT id, folder, position, closed, hidden, cpu_limit, memory_limit, full_speed, folders, instructions FROM project WHERE folder = ?");
         s << folder;
         ProjectRecord p;
         if (s.Step())
@@ -277,20 +280,19 @@ namespace Agentur::Core::Store
             p.FullSpeed = s.Bool();
             p.Folders = Instructions::Split(s.Text());
             p.Instructions = s.Text();
-            p.Servers = Serve::Split(s.Text());
         }
         return p;
     }
 
     void Store::Put(ProjectRecord const& p)
     {
-        (Statement(m_db, "UPDATE project SET position = ?, closed = ?, hidden = ?, cpu_limit = ?, memory_limit = ?, full_speed = ?, folders = ?, instructions = ?, servers = ? WHERE id = ?")
-            << p.Position << p.Closed << p.Hidden << p.CpuLimit << p.MemoryLimit << p.FullSpeed << Instructions::Join(p.Folders) << p.Instructions << Serve::Join(p.Servers) << p.Id).Run();
+        (Statement(m_db, "UPDATE project SET position = ?, closed = ?, hidden = ?, cpu_limit = ?, memory_limit = ?, full_speed = ?, folders = ?, instructions = ? WHERE id = ?")
+            << p.Position << p.Closed << p.Hidden << p.CpuLimit << p.MemoryLimit << p.FullSpeed << Instructions::Join(p.Folders) << p.Instructions << p.Id).Run();
     }
 
     void Store::Put(WorktreeRecord const& w)
     {
-        (Statement(m_db, "INSERT OR REPLACE INTO worktree (folder, project, branch, base) VALUES (?, ?, ?, ?)") << w.Folder << w.Project << w.Branch << w.Base).Run();
+        (Statement(m_db, "INSERT OR REPLACE INTO worktree (folder, project, branch, base, own) VALUES (?, ?, ?, ?, ?)") << w.Folder << w.Project << w.Branch << w.Base << w.Own).Run();
     }
 
     void Store::Clear()
@@ -309,7 +311,7 @@ namespace Agentur::Core::Store
     std::vector<WorktreeRecord> Store::Worktrees()
     {
         std::vector<WorktreeRecord> all;
-        Statement s(m_db, "SELECT folder, project, branch, base FROM worktree");
+        Statement s(m_db, "SELECT folder, project, branch, base, own FROM worktree");
         while (s.Step())
         {
             WorktreeRecord w;
@@ -317,6 +319,7 @@ namespace Agentur::Core::Store
             w.Project = s.Text();
             w.Branch = s.Text();
             w.Base = s.Text();
+            w.Own = s.Bool();
             all.push_back(std::move(w));
         }
         return all;

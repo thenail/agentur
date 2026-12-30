@@ -91,6 +91,44 @@ TEST(Git_ReadsLog)
     CHECK(ParseLog("").empty());
 }
 
+TEST(Git_ReadsBranches)
+{
+    auto branches = ParseBranches("refs/heads/main\0aaa\0" "1798233245\0C:/Dev/Demo\0" "0 0\n"
+                                  "refs/heads/agentur/fix\0bbb\0" "1798233000\0\0" "3 1\n"
+                                  "refs/remotes/origin/HEAD\0aaa\0" "1798233245\0\0" "0 0\n"
+                                  "refs/remotes/origin\0aaa\0" "1\0\0\n"
+                                  "refs/remotes/origin/main\0aaa\0" "1798233245\0\0" "0 0\n"
+                                  "refs/remotes/origin/pr/7\0ccc\0" "1798232000\0\0" "2 0\n"
+                                  "refs/remotes/fork/pr/7\0ddd\0" "1798231000\0\0\n"
+                                  "refs/tags/v1\0eee\0" "1\0\0\n"sv);
+    CHECK_EQ(size_t(5), branches.size());
+    CHECK(branches[0].Name == L"main" && !branches[0].Remote && branches[0].Worktree == L"C:/Dev/Demo" && branches[0].Ahead == 0);
+    CHECK(branches[1].Name == L"agentur/fix" && branches[1].Commit == L"bbb" && branches[1].Ahead == 3 && branches[1].Behind == 1);
+    CHECK_EQ(1798233000000.0, branches[1].Time);
+    CHECK(branches[2].Name == L"origin/main" && branches[2].Remote);
+    // Without ahead-behind, from an older git.
+    CHECK(branches[4].Name == L"fork/pr/7" && branches[4].Ahead == -1 && branches[4].Behind == -1);
+    CHECK_EQ(std::wstring(L"pr/7"), LocalName(branches[3]));
+    CHECK(ParseBranches("").empty());
+
+    // Not the one checked out, nor a server's that has one here already, nor
+    // one on two servers twice.
+    auto startable = Startable(branches);
+    CHECK_EQ(size_t(2), startable.size());
+    CHECK(startable[0].Name == L"agentur/fix" && startable[1].Name == L"origin/pr/7");
+
+    // The one checked out first, and only branches here.
+    branches[1].Worktree = L"C:/W/fix";
+    auto choices = BranchChoices(branches, L"main", Keys()).Items();
+    CHECK_EQ(size_t(2), choices.size());
+    CHECK(TextOf(choices[0], L"id").empty() && TextOf(choices[0], L"text") == L"main");
+    CHECK_EQ(std::wstring(L"agentur/fix"), TextOf(choices[1], L"id"));
+    CHECK_EQ(std::wstring(L"agentur/fix \x00B7 ToMergeMany|3 \x00B7 WorktreeLabel"), TextOf(choices[1], L"text"));
+    CHECK_EQ(std::wstring(L"GitDetached"), TextOf(BranchChoices(branches, L"", Keys()).Items().at(0), L"text"));
+    // With no other, there is nothing to choose.
+    CHECK(BranchChoices({ branches[0], branches[2] }, L"main", Keys()).Items().empty());
+}
+
 TEST(Git_NamesBranches)
 {
     CHECK_EQ(std::wstring(L"fix-the-tray-badge"), NameFrom(L"  Fix the tray badge! "));

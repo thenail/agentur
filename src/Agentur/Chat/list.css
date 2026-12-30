@@ -99,41 +99,14 @@ h2:first-child { margin-top: 4px; }
 .figures tfoot td { font-weight: 600; }
 .figures a { overflow-wrap: anywhere; }
 @media (forced-colors: active) { .area svg, .key, .at .dot { forced-color-adjust: none; } }
-/* A project's servers, under its Settings */
-.limit.wide input { flex: 1 1 auto; width: auto; min-width: 0; }
-.limit input[type=text] { font: inherit; }
-.folder .about.command { color: var(--second); font: 12px/16px "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
-.suggested { padding: 0; }
-/* The page of one: what it is, and what it writes, which scrolls by itself */
-main.serves { max-width: none; overflow: hidden; }
-.serving { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 12px; }
-.serving .state { font-weight: 600; }
-.serving .state.good { color: var(--good); }
-.serving .state.bad { color: var(--bad); }
-.serving .command { color: var(--second); font: 12px/16px "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
-.serving .why { font-size: 12px; color: var(--second); }
-.output { margin: 0 8px; padding: 8px 12px; overflow: auto; border: 1px solid var(--edge); border-radius: 6px; background: var(--code);
-  font: 12px/18px "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; outline: none; }
-.output:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-.output.blank::before { content: attr(data-empty); color: var(--second); font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
-/* The 16 colours of a console, as Windows Terminal has them, and what else they ask for */
+/* A project's terminal: the whole page below its buttons. xterm.js measures
+   in the page's own pixels, so it is out of the text size's zoom and takes
+   the size in its font instead. */
+main.terminal { max-width: none; overflow: hidden; padding-bottom: 0; }
+.term { zoom: calc(1 / var(--zoom, 1)); margin: 0 8px; padding: 6px 0 0 10px; min-height: 120px; overflow: hidden; }
+.term .xterm-viewport { background: transparent !important; }
+/* The 16 colours of a console, as Windows Terminal has them, for xterm.js */
 :root { --a0: #0c0c0c; --a1: #c50f1f; --a2: #13a10e; --a3: #9a7400; --a4: #0037da; --a5: #881798; --a6: #3a96dd; --a7: #767676;
   --a8: #767676; --a9: #e74856; --a10: #16a50e; --a11: #9a7400; --a12: #3b78ff; --a13: #b4009e; --a14: #2a8bb0; --a15: #0c0c0c; }
 @media (prefers-color-scheme: dark) { :root { --a0: #767676; --a1: #e74856; --a2: #16c60c; --a3: #f9f1a5; --a4: #3b78ff; --a5: #b4009e; --a6: #61d6d6; --a7: #cccccc;
   --a8: #767676; --a9: #e74856; --a10: #16c60c; --a11: #f9f1a5; --a12: #3b78ff; --a13: #b4009e; --a14: #61d6d6; --a15: #f2f2f2; } }
-.a-f0 { color: var(--a0); } .a-f1 { color: var(--a1); } .a-f2 { color: var(--a2); } .a-f3 { color: var(--a3); }
-.a-f4 { color: var(--a4); } .a-f5 { color: var(--a5); } .a-f6 { color: var(--a6); } .a-f7 { color: var(--a7); }
-.a-f8 { color: var(--a8); } .a-f9 { color: var(--a9); } .a-f10 { color: var(--a10); } .a-f11 { color: var(--a11); }
-.a-f12 { color: var(--a12); } .a-f13 { color: var(--a13); } .a-f14 { color: var(--a14); } .a-f15 { color: var(--a15); }
-.a-g0 { background: var(--a0); } .a-g1 { background: var(--a1); } .a-g2 { background: var(--a2); } .a-g3 { background: var(--a3); }
-.a-g4 { background: var(--a4); } .a-g5 { background: var(--a5); } .a-g6 { background: var(--a6); } .a-g7 { background: var(--a7); }
-.a-g8 { background: var(--a8); } .a-g9 { background: var(--a9); } .a-g10 { background: var(--a10); } .a-g11 { background: var(--a11); }
-.a-g12 { background: var(--a12); } .a-g13 { background: var(--a13); } .a-g14 { background: var(--a14); } .a-g15 { background: var(--a15); }
-.a-b { font-weight: 700; } .a-d { opacity: .7; } .a-i { font-style: italic; } .a-u { text-decoration: underline; }
-@media (forced-colors: active) { .output span { forced-color-adjust: auto; } }
-/* A line for it to read, under what it writes; what was sent shows in the output */
-.typing { display: flex; margin: 8px 8px 0; }
-.typing input { flex: 1 1 auto; min-width: 0; padding: 5px 12px; border: 1px solid var(--edge); border-radius: 6px; background: var(--code); color: inherit;
-  font: 12px/18px "Cascadia Mono", Consolas, monospace; }
-.typing input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.a-in { color: var(--accent); font-weight: 600; }

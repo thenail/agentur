@@ -1986,94 +1986,46 @@
   <data name="ReadsFoldersNote" xml:space="preserve">
     <value>Som specifikationer, designer eller ett bibliotek som finns någon annanstans. {0} och {1} får läsa i dem utan att fråga, nästa gång de startar; ändringar där frågas om som i projektet. {2} får dem inte.</value>
   </data>
-  <data name="ServerRunning" xml:space="preserve">
+  <data name="TerminalName" xml:space="preserve">
+    <value>Terminal {0}</value>
+  </data>
+  <data name="TerminalNew" xml:space="preserve">
+    <value>Ny terminal</value>
+  </data>
+  <data name="TerminalClose" xml:space="preserve">
+    <value>Stäng terminalen</value>
+  </data>
+  <data name="TerminalBusy" xml:space="preserve">
     <value>Körs</value>
   </data>
-  <data name="ServerStopped" xml:space="preserve">
-    <value>Stoppad</value>
-  </data>
-  <data name="ServerEnded" xml:space="preserve">
-    <value>Avslutades av sig själv</value>
-  </data>
-  <data name="ServerFailed" xml:space="preserve">
+  <data name="TerminalFailed" xml:space="preserve">
     <value>Misslyckades</value>
   </data>
-  <data name="ServerFailedCode" xml:space="preserve">
-    <value>Misslyckades med slutkod {0}</value>
+  <data name="TerminalNoStart" xml:space="preserve">
+    <value>Windows kunde inte starta {0}.</value>
   </data>
-  <data name="ServerSpoken" xml:space="preserve">
-    <value>server</value>
+  <data name="TerminalQuit" xml:space="preserve">
+    <value>{0} i {1}, där ett kommando körs</value>
   </data>
-  <data name="ServerQuit" xml:space="preserve">
-    <value>{0} i {1}, en server som körs</value>
+  <data name="ToMergeOne" xml:space="preserve">
+    <value>{0} incheckning att slå ihop</value>
   </data>
-  <data name="ServerStart" xml:space="preserve">
-    <value>Starta</value>
+  <data name="ToMergeMany" xml:space="preserve">
+    <value>{0} incheckningar att slå ihop</value>
   </data>
-  <data name="ServerStop" xml:space="preserve">
-    <value>Stoppa</value>
+  <data name="BranchPick" xml:space="preserve">
+    <value>Gren</value>
   </data>
-  <data name="ServerRestart" xml:space="preserve">
-    <value>Starta om</value>
+  <data name="BranchAllHere" xml:space="preserve">
+    <value>Allt på {0} finns redan här.</value>
   </data>
-  <data name="ServerOpen" xml:space="preserve">
-    <value>Öppna i webbläsaren</value>
+  <data name="WorktreeBranch" xml:space="preserve">
+    <value>Gren</value>
   </data>
-  <data name="ServerEdit" xml:space="preserve">
-    <value>Ändra i projektets inställningar</value>
+  <data name="WorktreeNewBranch" xml:space="preserve">
+    <value>En ny gren från den senaste incheckningen</value>
   </data>
-  <data name="ServerNoFolder" xml:space="preserve">
-    <value>Projektets mapp finns inte.</value>
-  </data>
-  <data name="ServerNoStart" xml:space="preserve">
-    <value>Windows kunde inte starta den.</value>
-  </data>
-  <data name="ServerRunsOther" xml:space="preserve">
-    <value>Den kör kommandot den hade när den startade: {0}</value>
-  </data>
-  <data name="ServerNothing" xml:space="preserve">
-    <value>Inget skrivet ännu.</value>
-  </data>
-  <data name="ServerNotRunning" xml:space="preserve">
-    <value>Den körs inte. Starta den för att se vad den skriver.</value>
-  </data>
-  <data name="ServerOutput" xml:space="preserve">
-    <value>Utdata</value>
-  </data>
-  <data name="RunsTitle" xml:space="preserve">
-    <value>Servrar</value>
-  </data>
-  <data name="RunsNone" xml:space="preserve">
-    <value>Inga ännu.</value>
-  </data>
-  <data name="RunsAddSuggested" xml:space="preserve">
-    <value>Lägg till {0}</value>
-  </data>
-  <data name="RunsName" xml:space="preserve">
-    <value>Namn</value>
-  </data>
-  <data name="RunsNameHint" xml:space="preserve">
-    <value>dev</value>
-  </data>
-  <data name="RunsCommand" xml:space="preserve">
-    <value>Kommando</value>
-  </data>
-  <data name="RunsCommandHint" xml:space="preserve">
-    <value>npm run dev</value>
-  </data>
-  <data name="RunsAdd" xml:space="preserve">
-    <value>Lägg till</value>
-  </data>
-  <data name="RunsMost" xml:space="preserve">
-    <value>Ett projekt kan ha högst {0}.</value>
-  </data>
-  <data name="RunsNote" xml:space="preserve">
-    <value>Kommandon som fortsätter att köras medan du arbetar, som en utvecklingsserver eller en bevakare. De står först under projektet till vänster, där du startar dem och ser vad de skriver. Agentur kör dem i projektets mapp; agenterna kan se dem, läsa vad de skriver och starta eller starta om dem, men inte ändra dem.</value>
-  </data>
-  <data name="ServerInput" xml:space="preserve">
-    <value>Indata till servern</value>
-  </data>
-  <data name="ServerInputHint" xml:space="preserve">
-    <value>Skriv en rad som den ska läsa och tryck på Retur</value>
+  <data name="WorktreeOnBranch" xml:space="preserve">
+    <value>Agenten får en egen kopia av {0}, på grenen {1}. Ändringar som inte är incheckade följer inte med, och inte heller filer som Git ignorerar, till exempel .env och node_modules.</value>
   </data>
 </root>

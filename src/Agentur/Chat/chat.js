@@ -136,7 +136,7 @@ function card(view, el) {
   if (!view.open && !view.asked) {
     el.className = ''
     const words = make('div', {}, view.answered
-      ? make('dl', { class: 'fields' }, ...view.answered.flatMap((a) => [make('dt', {}, a.name), make('dd', {}, a.text)])) : view.line)
+      ? make('dl', { class: 'answers' }, ...view.answered.flatMap((a) => [make('dt', {}, a.name), make('dd', {}, a.text)])) : view.line)
     if (view.said) words.append(make('div', { class: 'plain' }, view.said))
     el.replaceChildren(...closed(view, words))
     return
@@ -318,8 +318,10 @@ function task(view, el) {
     return
   }
   el.className = 'card'
+  const use = make('span', { class: 'use end', role: 'img', hidden: true, 'data-of': view.id })
+  showUse(use, uses[view.id])
   el.replaceChildren(make('div', { class: 'top' }, make('h2', {}, view.title), make('span', { class: 'status' }, view.status)), ...drawBlocks(view.body),
-    make('div', { class: 'buttons' }, make('button', { class: 'button', onclick: (e) => { e.target.disabled = true; post('stopTask', { item: view.id }) } }, say('PageStop'))))
+    make('div', { class: 'buttons' }, make('button', { class: 'button', onclick: (e) => { e.target.disabled = true; post('stopTask', { item: view.id }) } }, say('PageStop')), use))
 }
 
 function fill(view, el) {
@@ -751,14 +753,29 @@ function showPlace(id) {
   setTimeout(() => el.classList.remove('found'), 2500)
 }
 
+/** What a command that runs has started takes of the PC, as the rings in the title bar. */
+let uses = {} // item id -> its rings and their tip
+function showUse(el, use) {
+  const rings = use?.rings ?? [], drawn = JSON.stringify(use ?? null)
+  if (el.dataset.drawn === drawn) return
+  el.dataset.drawn = drawn
+  el.hidden = !rings.length
+  el.title = use?.about ?? ''
+  el.setAttribute('aria-label', el.title)
+  el.replaceChildren(...rings.map(({ name, percent }) => make('span', { class: 'meter' },
+    make('span', { class: `ring ${percent >= 90 ? 'high' : ''}`, style: `--used: ${percent}%` }, make('i', { class: 'arc' }), make('span', { class: 'number' }, String(Math.round(percent)))),
+    make('span', { class: 'name' }, name))))
+}
+
 /** At the end for as long as the agent works. */
 let progress = {}
 function showPending() {
   pending.hidden = !progress.working || after
   // Drawn once: anew it would begin to move from the start each time.
-  if (!pending.firstChild) pending.append(make('span', { class: 'dots', 'aria-hidden': 'true' }, make('i'), make('i'), make('i')), make('span', { class: 'word' }), make('span', { class: 'far' }))
-  const [, word, far] = pending.children
+  if (!pending.firstChild) pending.append(make('span', { class: 'dots', 'aria-hidden': 'true' }, make('i'), make('i'), make('i')), make('span', { class: 'word' }), make('span', { class: 'far' }), make('span', { class: 'use', role: 'img', hidden: true }))
+  const [, word, far, use] = pending.children
   if (word.textContent !== (progress.text ?? '')) word.textContent = progress.text ?? ''
+  showUse(use, progress.use)
   const seconds = Math.max(0, Math.floor((Date.now() - progress.since) / 1000)), two = (n) => String(n).padStart(2, '0')
   const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60
   const clock = progress.since ? (hours ? `${hours}:${two(minutes)}` : minutes) + ':' + two(seconds % 60) : ''
@@ -781,6 +798,10 @@ app.addEventListener('message', ({ data }) => {
     list.setAttribute('aria-label', say('PageConversation'))
   } else if (data.type === 'items') take(data)
   else if (data.type === 'turns') takeTurns(data.turns)
+  else if (data.type === 'uses') {
+    uses = data.uses
+    for (const el of list.querySelectorAll('.use[data-of]')) showUse(el, uses[el.dataset.of])
+  }
   else if (data.type === 'places') takePlaces(data.places)
   else if (data.type === 'joined') todo.classList.toggle('joined', data.on)
   else if (data.type === 'look') {
@@ -793,6 +814,7 @@ app.addEventListener('message', ({ data }) => {
     showPending()
     if (following && was !== data.working) toEnd()
   } else if (data.type === 'speak') spoken.textContent = data.text
+  else if (data.type === 'place') showPlace(data.id)
 })
 
 document.addEventListener('keydown', (e) => {
@@ -804,7 +826,6 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('contextmenu', (e) => {
   post('menu', { item: e.target.closest?.('[data-id]')?.dataset.id ?? '' })
 })
-  else if (data.type === 'place') showPlace(data.id)
 // A file dropped on the page goes with the message; it must not replace the page.
 document.addEventListener('dragover', (e) => e.preventDefault())
 document.addEventListener('drop', (e) => {

@@ -15,29 +15,6 @@ namespace Agentur::Native
             if (handle) CloseHandle(std::exchange(handle, nullptr));
         }
 
-        /// This process's environment with some variables set, in the form
-        /// CreateProcess takes: name=value, each ended by a null, and one more.
-        std::wstring EnvironmentWith(std::vector<std::pair<std::wstring, std::wstring>> const& added)
-        {
-            std::map<std::wstring, std::wstring, decltype([](std::wstring const& a, std::wstring const& b)
-                                                          { return _wcsicmp(a.c_str(), b.c_str()) < 0; })> all;
-            auto own = GetEnvironmentStringsW();
-            for (auto entry = own; entry && *entry; entry += wcslen(entry) + 1)
-            {
-                // Windows keeps some of its own as "=C:=C:\folder".
-                std::wstring_view text(entry);
-                auto split = text.find(L'=', 1);
-                if (split != std::wstring_view::npos) all[std::wstring(text.substr(0, split))] = text.substr(split + 1);
-            }
-            if (own) FreeEnvironmentStringsW(own);
-            for (auto const& [name, value] : added) all[name] = value;
-
-            std::wstring block;
-            for (auto const& [name, value] : all) block.append(name).append(L"=").append(value).push_back(L'\0');
-            block.push_back(L'\0');
-            return block;
-        }
-
         /// A pipe with one end for the child to inherit and one for us.
         bool MakePipe(HANDLE& ours, HANDLE& theirs, bool weWrite)
         {
@@ -48,6 +25,29 @@ namespace Agentur::Native
             theirs = weWrite ? read : write;
             return SetHandleInformation(ours, HANDLE_FLAG_INHERIT, 0) != 0;
         }
+    }
+
+    /// This process's environment with some variables set, in the form
+    /// CreateProcess takes: name=value, each ended by a null, and one more.
+    std::wstring EnvironmentWith(std::vector<std::pair<std::wstring, std::wstring>> const& added)
+    {
+        std::map<std::wstring, std::wstring, decltype([](std::wstring const& a, std::wstring const& b)
+                                                      { return _wcsicmp(a.c_str(), b.c_str()) < 0; })> all;
+        auto own = GetEnvironmentStringsW();
+        for (auto entry = own; entry && *entry; entry += wcslen(entry) + 1)
+        {
+            // Windows keeps some of its own as "=C:=C:\folder".
+            std::wstring_view text(entry);
+            auto split = text.find(L'=', 1);
+            if (split != std::wstring_view::npos) all[std::wstring(text.substr(0, split))] = text.substr(split + 1);
+        }
+        if (own) FreeEnvironmentStringsW(own);
+        for (auto const& [name, value] : added) all[name] = value;
+
+        std::wstring block;
+        for (auto const& [name, value] : all) block.append(name).append(L"=").append(value).push_back(L'\0');
+        block.push_back(L'\0');
+        return block;
     }
 
     ChildProcess::ChildProcess(Options options) : m_options(std::move(options))

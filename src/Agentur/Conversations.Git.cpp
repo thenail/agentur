@@ -61,13 +61,13 @@ namespace Agentur
         m_send(message);
     }
 
-    void Conversations::MakeCopy(std::wstring const& project, std::wstring const& name)
+    void Conversations::MakeCopy(std::wstring const& project, std::wstring const& name, std::wstring const& branch, bool remote)
     {
         // Checked here, where agents are started, whoever asks.
         if (!m_settings.Trusts(project)) return TellCopy(L"made", {}, L"failed");
-        OnCopies([this, project, name]
+        OnCopies([this, project, name, branch, remote]
         {
-            auto made = Worktrees::Make(project, name);
+            auto made = Worktrees::Make(project, name, branch, remote);
             Back([this, made]
             {
                 if (!made.Problem.empty()) return TellCopy(L"made", {}, made.Problem);

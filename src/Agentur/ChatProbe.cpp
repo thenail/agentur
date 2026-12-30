@@ -263,6 +263,13 @@ namespace Agentur
                             : L"[...document.querySelectorAll('.row')].find((r) => r.innerText.includes(" + Core::Json::WriteCompact(Core::Json::Value(step)) + L"))?.querySelector('.pick')?.click()");
                     m_wait = 2;
                 }
+                else if (is(L"branch:"))
+                {
+                    // branch:<name> shows that branch's commits in Changes; branch: the one checked out.
+                    if (m_window.Changes())
+                        co_await m_window.Changes()->View().CoreWebView2().ExecuteScriptAsync(L"{ const s = document.querySelector('#pastHead .branch'); if (s) { s.value = " + Core::Json::WriteCompact(Core::Json::Value(step)) + L"; s.dispatchEvent(new Event('change')) } }");
+                    m_wait = 4;
+                }
                 else if (is(L"whole:"))
                 {
                     // whole:<name of a file on the list>, opened as with a click on it.
@@ -438,6 +445,12 @@ namespace Agentur
                     m_services.Send(message);
                     m_wait = 6;
                 }
+                else if (is(L"agents:"))
+                {
+                    m_panel->OpenSubAgents();
+                    m_wait = 2 * _wtoi(step.c_str());
+                    m_agentsShot = m_wait - 1;
+                }
                 else if (is(L"pace:"))
                 {
                     m_panel->OpenPace();
@@ -445,12 +458,6 @@ namespace Agentur
                     m_paceShot = m_wait - 1;
                 }
                 else if (is(L"menu:"))
-                else if (is(L"agents:"))
-                {
-                    m_panel->OpenSubAgents();
-                    m_wait = 2 * _wtoi(step.c_str());
-                    m_agentsShot = m_wait - 1;
-                }
                 {
                     m_panel->OpenModels();
                     m_wait = 2 * _wtoi(step.c_str());
@@ -539,6 +546,39 @@ namespace Agentur
                 else if (is(L"look:"))
                 {
                     co_await Photograph(step, true);
+                    m_wait = 2;
+                }
+                else if (is(L"terminal:"))
+                {
+                    // A terminal in the project on show, which the window then shows.
+                    auto message = Link::Make(Link::Type::NewTerminal);
+                    for (auto const& each : m_services.Conversations)
+                        if (auto project = each.Find(L"project"); project && Core::Json::TextOf(each, L"id") == m_panel->Id()) message.Set(L"project", *project);
+                    m_services.Send(message);
+                    m_wait = 8;
+                }
+                else if (is(L"keys:"))
+                {
+                    // keys:<text> types it in the terminal on show, as xterm.js sends keys; ~ is Enter.
+                    std::wstring keys;
+                    for (auto c : step) keys.push_back(c == L'~' ? L'\r' : c);
+                    if (auto list = m_window.List())
+                        co_await list->View().CoreWebView2().ExecuteScriptAsync(L"shell.term?.input(" + Core::Json::WriteCompact(Core::Json::Value(keys)) + L", true)");
+                    m_wait = 6;
+                }
+                else if (is(L"termtext:"))
+                {
+                    // termtext:<name> writes <name>.txt: the lines of the terminal on show.
+                    if (auto list = m_window.List())
+                    {
+                        auto text = Core::Json::Parse(std::wstring(co_await list->View().CoreWebView2().ExecuteScriptAsync(
+                            L"(() => { const b = shell.term?.buffer.active; if (!b) return 'no terminal'; const all = [];"
+                            L" let coloured = 0; for (let i = 0; i < b.length; i++) { const line = b.getLine(i); all.push(line.translateToString(true));"
+                            L" for (let x = 0; x < line.length; x++) if (!line.getCell(x)?.isFgDefault()) coloured++ }"
+                            L" const drawn = [...document.querySelectorAll('.xterm-rows span')].filter((s) => getComputedStyle(s).color !== getComputedStyle(shell.box).color).length;"
+                            L" return `${shell.term.cols}x${shell.term.rows}, ${coloured} cells coloured, ${drawn} drawn in colour\\n` + all.join('\\n').trimEnd() })()")));
+                        WriteText(m_out + L"\\" + step + L".txt", Core::Json::ToUtf8(text ? text->AsString().value_or(L"") : L""));
+                    }
                     m_wait = 2;
                 }
                 else if (is(L"takes:"))

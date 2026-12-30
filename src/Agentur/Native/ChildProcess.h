@@ -9,6 +9,10 @@
 
 namespace Agentur::Native
 {
+    /// This process's environment with some variables set, in the form
+    /// CreateProcess takes: name=value, each ended by a null, and one more.
+    std::wstring EnvironmentWith(std::vector<std::pair<std::wstring, std::wstring>> const& added);
+
     /// A program the host runs and talks with line by line, unseen: an agent,
     /// or one of the small tools beside it.
     ///

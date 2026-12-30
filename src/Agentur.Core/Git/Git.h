@@ -66,6 +66,35 @@ namespace Agentur::Core::Git
     inline constexpr wchar_t LogFormat[] = L"--format=%x1e%H%x1f%ct%x1f%s";
     std::vector<Commit> ParseLog(std::string_view output);
 
+    struct Branch
+    {
+        /// "main"; of one on a server with that in front: "origin/main".
+        std::wstring Name;
+        bool Remote{ false };
+        std::wstring Commit;
+        /// Of its latest commit, in milliseconds since 1970.
+        double Time{ 0 };
+        /// Where it is checked out, as git writes it; empty when nowhere.
+        std::wstring Worktree;
+        /// The commits it has that the one checked out has not, and the
+        /// other way round; -1 when git is too old to say.
+        int Ahead{ -1 }, Behind{ -1 };
+        bool operator==(Branch const&) const = default;
+    };
+
+    /// `git for-each-ref refs/heads refs/remotes` with this format, the
+    /// latest first. The one without ahead-behind is for git before 2.41.
+    inline constexpr wchar_t BranchFormat[] = L"--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(worktreepath)%00%(ahead-behind:HEAD)";
+    inline constexpr wchar_t OldBranchFormat[] = L"--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(worktreepath)%00";
+    /// Without what stands for a server's default branch (origin/HEAD).
+    std::vector<Branch> ParseBranches(std::string_view output);
+
+    /// What a new worktree can begin on: the branches checked out nowhere,
+    /// and those only on a server, which get a branch here of the same name.
+    std::vector<Branch> Startable(std::vector<Branch> const& branches);
+    /// The name of the branch here for one on a server: "fix" for "origin/fix".
+    std::wstring LocalName(Branch const& branch);
+
     /// What a new branch and folder can be called, from what the user wrote:
     /// "Fix the tray badge!" is "fix-the-tray-badge". Empty when nothing of
     /// it can be used.

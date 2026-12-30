@@ -1986,94 +1986,46 @@
   <data name="ReadsFoldersNote" xml:space="preserve">
     <value>Zoals specificaties, ontwerpen of een bibliotheek die ergens anders staat. {0} en {1} mogen er vanaf hun volgende start zonder te vragen in lezen; voor wijzigingen daar wordt gevraagd zoals in het project. {2} krijgt ze niet.</value>
   </data>
-  <data name="ServerRunning" xml:space="preserve">
+  <data name="TerminalName" xml:space="preserve">
+    <value>Terminal {0}</value>
+  </data>
+  <data name="TerminalNew" xml:space="preserve">
+    <value>Nieuwe terminal</value>
+  </data>
+  <data name="TerminalClose" xml:space="preserve">
+    <value>Terminal sluiten</value>
+  </data>
+  <data name="TerminalBusy" xml:space="preserve">
     <value>Actief</value>
   </data>
-  <data name="ServerStopped" xml:space="preserve">
-    <value>Gestopt</value>
-  </data>
-  <data name="ServerEnded" xml:space="preserve">
-    <value>Uit zichzelf gestopt</value>
-  </data>
-  <data name="ServerFailed" xml:space="preserve">
+  <data name="TerminalFailed" xml:space="preserve">
     <value>Mislukt</value>
   </data>
-  <data name="ServerFailedCode" xml:space="preserve">
-    <value>Mislukt met afsluitcode {0}</value>
+  <data name="TerminalNoStart" xml:space="preserve">
+    <value>Windows kon {0} niet starten.</value>
   </data>
-  <data name="ServerSpoken" xml:space="preserve">
-    <value>server</value>
+  <data name="TerminalQuit" xml:space="preserve">
+    <value>{0} in {1}, waarin een opdracht actief is</value>
   </data>
-  <data name="ServerQuit" xml:space="preserve">
-    <value>{0} in {1}, een server die actief is</value>
+  <data name="ToMergeOne" xml:space="preserve">
+    <value>{0} commit om te mergen</value>
   </data>
-  <data name="ServerStart" xml:space="preserve">
-    <value>Starten</value>
+  <data name="ToMergeMany" xml:space="preserve">
+    <value>{0} commits om te mergen</value>
   </data>
-  <data name="ServerStop" xml:space="preserve">
-    <value>Stoppen</value>
+  <data name="BranchPick" xml:space="preserve">
+    <value>Branch</value>
   </data>
-  <data name="ServerRestart" xml:space="preserve">
-    <value>Opnieuw starten</value>
+  <data name="BranchAllHere" xml:space="preserve">
+    <value>Alles op {0} staat hier al.</value>
   </data>
-  <data name="ServerOpen" xml:space="preserve">
-    <value>Openen in browser</value>
+  <data name="WorktreeBranch" xml:space="preserve">
+    <value>Branch</value>
   </data>
-  <data name="ServerEdit" xml:space="preserve">
-    <value>Wijzigen in de instellingen van het project</value>
+  <data name="WorktreeNewBranch" xml:space="preserve">
+    <value>Een nieuwe branch vanaf de laatste commit</value>
   </data>
-  <data name="ServerNoFolder" xml:space="preserve">
-    <value>De map van het project bestaat niet.</value>
-  </data>
-  <data name="ServerNoStart" xml:space="preserve">
-    <value>Windows kon hem niet starten.</value>
-  </data>
-  <data name="ServerRunsOther" xml:space="preserve">
-    <value>Hij voert de opdracht uit die hij bij het starten had: {0}</value>
-  </data>
-  <data name="ServerNothing" xml:space="preserve">
-    <value>Nog niets geschreven.</value>
-  </data>
-  <data name="ServerNotRunning" xml:space="preserve">
-    <value>Hij is niet actief. Start hem om te zien wat hij schrijft.</value>
-  </data>
-  <data name="ServerOutput" xml:space="preserve">
-    <value>Uitvoer</value>
-  </data>
-  <data name="RunsTitle" xml:space="preserve">
-    <value>Servers</value>
-  </data>
-  <data name="RunsNone" xml:space="preserve">
-    <value>Nog geen.</value>
-  </data>
-  <data name="RunsAddSuggested" xml:space="preserve">
-    <value>{0} toevoegen</value>
-  </data>
-  <data name="RunsName" xml:space="preserve">
-    <value>Naam</value>
-  </data>
-  <data name="RunsNameHint" xml:space="preserve">
-    <value>dev</value>
-  </data>
-  <data name="RunsCommand" xml:space="preserve">
-    <value>Opdracht</value>
-  </data>
-  <data name="RunsCommandHint" xml:space="preserve">
-    <value>npm run dev</value>
-  </data>
-  <data name="RunsAdd" xml:space="preserve">
-    <value>Toevoegen</value>
-  </data>
-  <data name="RunsMost" xml:space="preserve">
-    <value>Een project kan er hoogstens {0} hebben.</value>
-  </data>
-  <data name="RunsNote" xml:space="preserve">
-    <value>Opdrachten die blijven draaien terwijl je werkt, zoals een ontwikkelserver of een watcher. Ze staan links als eerste onder het project, waar je ze start en ziet wat ze schrijven. Agentur voert ze uit in de map van het project; de agents kunnen ze zien, lezen wat ze schrijven en ze starten of opnieuw starten, maar niet wijzigen.</value>
-  </data>
-  <data name="ServerInput" xml:space="preserve">
-    <value>Invoer voor de server</value>
-  </data>
-  <data name="ServerInputHint" xml:space="preserve">
-    <value>Typ een regel die hij moet lezen en druk op Enter</value>
+  <data name="WorktreeOnBranch" xml:space="preserve">
+    <value>De agent krijgt een eigen kopie van {0}, op de branch {1}. Wijzigingen die niet zijn gecommit, zitten er niet in, en bestanden die Git negeert, zoals .env en node_modules, ook niet.</value>
   </data>
 </root>

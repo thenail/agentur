@@ -186,143 +186,147 @@ function readsOf(reads) {
   ]
 }
 
-// ------------------------------------------------------------ servers
+// ------------------------------------------------------------ terminals
 
-/** What is typed for a new server, kept while the page is drawn again. */
-const typed = { name: '', command: '' }
+/** The terminal on show (DESIGN.md section 8, "Terminals"): xterm.js draws
+ * what its shell writes and sends back the keys. Kept between drawings, so
+ * that what is selected in it stays; the host sends all that it has kept
+ * when the page is made again. */
+const shell = { id: '', term: null, fit: null, box: null, opened: false, size: '' }
 
-/** A project's servers under its Settings: each with Remove, those the folder
- * suggests, and a name and a command for another. */
-function runsOf(runs) {
-  const row = (r) => make('div', { class: 'row folder' },
-    make('span', { class: 'what' }, make('span', { class: 'title', title: r.name }, r.name), make('span', { class: 'about command' }, r.about)),
-    make('span', { class: 'tools' }, make('button', { class: 'delete', title: runs.remove, 'aria-label': `${runs.remove}, ${r.name}`, 'data-key': r.key, onclick: () => post('button', { key: r.key }) }, signs.delete)))
-  const add = () => {
-    if (!typed.command.trim()) return document.querySelector('[data-key="runs command"]')?.focus()
-    post('button', { key: `runs new ${typed.name.trim() || typed.command.trim().split(/\s+/).pop()}\n${typed.command.trim()}` })
-    typed.name = typed.command = ''
+/** A colour as xterm.js reads it, whatever the page's CSS has. */
+const paint = document.createElement('canvas').getContext('2d')
+function resolved(colour, fallback) {
+  paint.fillStyle = fallback
+  if (colour) paint.fillStyle = colour
+  return paint.fillStyle
+}
+
+/** The page's own colours, and the 16 of a console as list.css has them. */
+function themeOf() {
+  const style = getComputedStyle(document.documentElement)
+  const value = (name) => style.getPropertyValue(name).trim()
+  const names = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
+    'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite']
+  const text = resolved(value('--text'), '#000')
+  const accent = resolved(value('--accent'), '#005fb8')
+  const ground = resolved(value('--ground'), '#fff')
+  const theme = {
+    // The window's backdrop shows through, as it does behind the rest of the
+    // page: the page's ground, but not drawn. xterm.js measures the contrast
+    // (minimumContrastRatio) against its colour without the opacity.
+    background: ground.startsWith('#') ? ground + '00' : '#00000000', foreground: text, cursor: text, cursorAccent: ground,
+    selectionBackground: accent.startsWith('#') ? accent + '66' : accent,
   }
-  const field = (key, text, hint, most, wide) => make('label', { class: 'limit' + (wide ? ' wide' : '') }, make('span', {}, text), make('input', {
-    type: 'text', placeholder: hint, maxLength: most, value: typed[key], spellcheck: false, 'data-key': 'runs ' + key,
-    oninput: (e) => { typed[key] = e.target.value },
-    onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); add() } },
-  }))
-  return [make('h2', {}, runs.name), make('div', { class: 'limits' }, ...runs.rows.map(row),
-    runs.none && make('div', {}, runs.none),
-    runs.suggested?.length > 0 && make('div', { class: 'periods suggested' }, ...runs.suggested.map((s) =>
-      make('button', { class: 'button', 'data-key': s.key, onclick: () => post('button', { key: s.key }) }, s.text))),
-    runs.add && field('name', runs.nameText, runs.nameHint, runs.mostName, false),
-    runs.add && field('command', runs.commandText, runs.commandHint, runs.mostCommand, true),
-    runs.add && make('div', {}, make('button', { class: 'button', 'data-key': 'runs new', onclick: add }, runs.add)),
-    runs.full && make('div', { class: 'why' }, runs.full),
-    make('div', { class: 'why' }, runs.note))]
+  names.forEach((name, i) => { theme[name] = resolved(value(`--a${i}`), '#888') })
+  return theme
 }
 
-/** The output of the server on show: kept between drawings, so that what is
- * selected in it stays, and only what is new is added. */
-const output = { id: '', first: 0, box: null, lines: [] }
-const MostLines = 2000
+const zoomOf = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1
 
-function outLineOf(line) {
-  const el = make('div', { class: 'out' })
-  if (typeof line === 'string') el.textContent = line || '​'
-  else for (const [text, look] of line) el.append(look ? make('span', { class: look.split(' ').map((l) => 'a-' + l).join(' ') }, text) : text)
-  return el
+function copySelected(term) {
+  if (!term.hasSelection()) return false
+  navigator.clipboard.writeText(term.getSelection()).catch(() => {})
+  term.clearSelection()
+  return true
 }
 
-function boxOf(server) {
-  if (output.id !== server.id || !output.box) {
-    output.id = server.id
-    output.first = 0
-    output.lines = []
-    output.box = make('div', { class: 'output', tabIndex: 0, role: 'log', 'aria-label': server.label })
-  }
-  output.box.dataset.empty = server.empty
-  return output.box
-}
-
-/** The line being typed for the server on show, kept between drawings as the
- * output is, and those sent before, for Up and Down. */
-const typing = { id: '', el: null, sent: [], back: -1 }
-
-function inputOf(server) {
-  if (!server.input) return null
-  if (typing.id !== server.id || !typing.el) {
-    typing.id = server.id
-    typing.sent = []
-    typing.back = -1
-    typing.el = make('input', { type: 'text', spellcheck: false, autocomplete: 'off', 'data-key': 'server input', onkeydown: typeKey })
-  }
-  typing.el.placeholder = server.input.hint
-  typing.el.maxLength = server.input.most
-  typing.el.setAttribute('aria-label', server.input.label)
-  return make('div', { class: 'typing' }, typing.el)
-}
-
-function typeKey(e) {
-  const el = e.target
-  if (e.key === 'Enter') {
+function makeTerminal(terminal) {
+  shell.term?.dispose()
+  shell.id = terminal.id
+  shell.opened = false
+  shell.size = ''
+  shell.box = make('div', { class: 'term' })
+  const term = new Terminal({
+    allowTransparency: true, cursorBlink: true, scrollback: 10000, fontFamily: '"Cascadia Mono", Consolas, monospace',
+    fontSize: Math.round(13 * zoomOf()), theme: themeOf(), windowsPty: { backend: 'conpty' },
+    // As in VS Code: text that would hardly show on its colour, such as
+    // PowerShell's folders (black on blue) or yellow on a light page, is
+    // made lighter or darker until it reads.
+    minimumContrastRatio: 4.5,
+  })
+  const fit = new FitAddon.FitAddon()
+  term.loadAddon(fit)
+  term.onData((data) => post('terminalInput', { data }))
+  term.onResize(({ cols, rows }) => sendSize(cols, rows))
+  term.attachCustomKeyEventHandler((e) => {
+    if (e.type !== 'keydown') return true
+    const ctrl = e.ctrlKey && !e.altKey && !e.metaKey
+    const key = e.key.toLowerCase()
+    // Ctrl+C copies what is selected, as in Windows Terminal; without a
+    // selection it goes to the shell, which stops what runs.
+    if (ctrl && key === 'c' && copySelected(term)) { e.preventDefault(); return false }
+    if (ctrl && e.shiftKey && key === 'c') { copySelected(term); e.preventDefault(); return false }
+    // Ctrl+V pastes as the page pastes: xterm.js takes it from there.
+    if (ctrl && key === 'v') return false
+    // The window's own keys go to the window.
+    if (e.key === 'F6' || (ctrl && !e.shiftKey && /^[nw1-4]$/.test(key)) || (ctrl && e.shiftKey && key === 'g')) return false
+    return true
+  })
+  // A right click copies what is selected, or pastes, as in a console.
+  shell.box.addEventListener('contextmenu', (e) => {
     e.preventDefault()
-    // Enter alone too: some ask for it to go on.
-    post('button', { key: 'input\n' + el.value })
-    if (el.value && typing.sent.at(-1) !== el.value) typing.sent.push(el.value)
-    if (typing.sent.length > 50) typing.sent.shift()
-    typing.back = -1
-    el.value = ''
-    if (output.box) output.box.scrollTop = output.box.scrollHeight
-  } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && typing.sent.length) {
-    e.preventDefault()
-    let at = (typing.back < 0 ? typing.sent.length : typing.back) + (e.key === 'ArrowUp' ? -1 : 1)
-    if (at < 0) at = 0
-    typing.back = at < typing.sent.length ? at : -1
-    el.value = typing.back < 0 ? '' : typing.sent[at]
-  }
+    if (copySelected(term)) return
+    navigator.clipboard.readText().then((text) => { if (text) term.paste(text) }).catch(() => {})
+  })
+  shell.term = term
+  shell.fit = fit
+  shell.box.setAttribute('aria-label', terminal.label)
 }
 
-function fitBox() {
-  const box = output.box
-  if (!box?.isConnected) return
-  const below = typing.el?.isConnected ? typing.el.parentElement.offsetHeight + 8 : 0
-  box.style.height = `${Math.max(160, innerHeight - box.getBoundingClientRect().top - 24 - below)}px`
+function sendSize(cols, rows) {
+  const size = `${cols}x${rows}`
+  if (size === shell.size) return
+  shell.size = size
+  post('terminalSize', { columns: cols, rows })
 }
-addEventListener('resize', fitBox)
 
-function serverOf(server) {
+/** As high as the window leaves it. */
+function fitTerminal() {
+  const box = shell.box
+  if (!box?.isConnected || !shell.opened) return
+  box.style.height = `${Math.max(120, innerHeight - box.getBoundingClientRect().top - 12)}px`
+  try { shell.fit.fit() } catch { }
+  sendSize(shell.term.cols, shell.term.rows)
+}
+addEventListener('resize', () => requestAnimationFrame(fitTerminal))
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => restyleTerminal())
+
+function terminalOf(terminal) {
+  if (shell.id !== terminal.id || !shell.term) makeTerminal(terminal)
   return [
-    make('div', { class: 'periods' }, ...server.buttons.map((b) => make('button', { class: 'button', 'data-key': b.key, onclick: () => post('button', { key: b.key }) }, b.text))),
-    make('div', { class: 'serving' },
-      make('div', { class: 'state' + (server.good ? ' good' : server.bad ? ' bad' : ''), role: 'status' }, server.state),
-      make('div', { class: 'command' }, server.command),
-      server.other && make('div', { class: 'why' }, server.other)),
-    boxOf(server),
-    inputOf(server),
+    terminal.buttons?.length > 0 && make('div', { class: 'periods' }, ...terminal.buttons.map((b) =>
+      make('button', { class: 'button', 'data-key': b.key, onclick: () => post('button', { key: b.key }) }, b.text))),
+    terminal.note && make('div', { class: 'why' }, terminal.note),
+    shell.box,
   ].filter(Boolean)
 }
 
-/** What the host sends of the output: those from first on take the place of
- * what is there from first on. */
+/** After it is in the page: xterm.js measures what it draws in. */
+function placeTerminal() {
+  const first = !shell.opened
+  if (first) {
+    shell.term.open(shell.box)
+    shell.opened = true
+  }
+  fitTerminal()
+  if (first) shell.term.focus()
+}
+
+/** What the host sends of what it has written: with whole, all that it has
+ * kept, for a terminal drawn anew. */
 function takeOutput(data) {
-  if (data.id !== output.id || !output.box) return
-  const box = output.box
-  const following = box.scrollHeight - box.scrollTop - box.clientHeight < 24
-  if (data.whole) {
-    box.replaceChildren()
-    output.lines = []
-    output.first = data.first
-  }
-  // Those that may have changed, the last one being written, go.
-  let keep = Math.max(0, data.first - output.first)
-  while (output.lines.length > keep) output.lines.pop().remove()
-  if (output.lines.length === 0) output.first = data.first
-  const made = data.lines.map(outLineOf)
-  box.append(...made)
-  output.lines.push(...made)
-  while (output.lines.length > MostLines) {
-    output.lines.shift().remove()
-    output.first++
-  }
-  box.classList.toggle('blank', output.lines.length === 0)
-  if (following || data.whole) box.scrollTop = box.scrollHeight
+  if (data.id !== shell.id || !shell.term) return
+  if (data.whole) shell.term.reset()
+  if (data.data) shell.term.write(data.data)
+}
+
+/** The theme or the text size has changed. */
+function restyleTerminal() {
+  if (!shell.term) return
+  shell.term.options.theme = themeOf()
+  shell.term.options.fontSize = Math.round(13 * zoomOf())
+  fitTerminal()
 }
 
 function tableOf(table) {
@@ -356,26 +360,26 @@ function tokenLines() {
   if (view.choices) lines.push(make('div', { class: 'periods' }, ...view.choices.map((c) => make('button', { class: 'button', 'aria-pressed': String(!!c.on), 'data-key': 'choice ' + c.key, onclick: () => post('button', { key: c.key }) }, c.text))))
   if (view.charts) lines.push(make('div', { class: 'charts' }, ...view.charts.map(graphOf)))
   if (view.reads) lines.push(...readsOf(view.reads))
-  if (view.runs) lines.push(...runsOf(view.runs))
   if (view.limits) lines.push(...limitsOf(view.limits))
   for (const section of view.servers ?? []) lines.push(...serversOf(section))
   return lines.concat((view.tables ?? []).flatMap(tableOf))
 }
 
 function draw() {
-  // Not under someone who is writing a number, or instructions.
-  // A server's line is kept as it is, and may be typed while it is drawn.
+  // Not under someone who is writing a number, or instructions. A
+  // terminal is kept as it is, and may be typed in while it is drawn.
   const writing = document.activeElement
-  if (writing !== typing.el && (writing?.type === 'number' || writing?.type === 'text' || writing?.tagName === 'TEXTAREA')) return writing.addEventListener('blur', () => setTimeout(draw), { once: true })
+  if (!shell.box?.contains(writing) && (writing?.type === 'number' || writing?.type === 'text' || writing?.tagName === 'TEXTAREA')) return writing.addEventListener('blur', () => setTimeout(draw), { once: true })
   const focused = document.activeElement?.dataset?.key
-  const lines = view.server ? serverOf(view.server) : (view.tabs ? [tabsOf(view.tabs)] : []).concat(tokenLines(),
+  const typed = shell.box?.contains(document.activeElement)
+  const lines = view.terminal ? terminalOf(view.terminal) : (view.tabs ? [tabsOf(view.tabs)] : []).concat(tokenLines(),
     view.nothing ? [make('div', { class: 'nothing' }, view.nothing)] : [], (view.groups ?? []).flatMap(linesOf))
   if (view.note) lines.push(make('div', { class: 'remark' }, view.note))
   main.replaceChildren(...lines)
-  main.classList.toggle('serves', !!view.server)
-  if (view.server) {
-    output.box.classList.toggle('blank', output.lines.length === 0)
-    fitBox()
+  main.classList.toggle('terminal', !!view.terminal)
+  if (view.terminal) {
+    placeTerminal()
+    if (typed) shell.term.focus()
   }
   if (focused) document.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true })
 }
@@ -394,6 +398,7 @@ function fill(data) {
 app.addEventListener('message', ({ data }) => {
   if (data.type === 'size') {
     setSize(data)
+    restyleTerminal()
   } else if (data.type === 'texts') {
     texts = data.texts
     document.documentElement.lang = data.lang

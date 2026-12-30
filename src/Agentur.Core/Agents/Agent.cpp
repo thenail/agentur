@@ -52,7 +52,7 @@ namespace Agentur::Core::Agents
               { L"default", L"acceptEdits", L"plan", L"bypassPermissions" },
               [](std::wstring const& settings, Launch& launch)
               {
-                  // Each of the others' tools by name, so that it asks before add_server.
+                  // Each of the others' tools by name, so that it asks before run_in_terminal.
                   auto allowed = std::wstring(L"mcp__") + Todo::ServerName;
                   for (auto const& tool : Others::FreeTools()) allowed += std::wstring(L",mcp__") + Others::ServerName + L"__" + tool;
                   launch.Arguments.insert(launch.Arguments.end(), { L"--mcp-config", settings, L"--allowedTools", allowed });
@@ -86,7 +86,7 @@ namespace Agentur::Core::Agents
               [](std::wstring const& settings, Launch& launch)
               {
                   launch.Arguments.insert(launch.Arguments.end(), { L"--additional-mcp-config", settings, std::wstring(L"--allow-tool=") + Todo::ServerName });
-                  // Each of the others' tools by name, so that it asks before add_server.
+                  // Each of the others' tools by name, so that it asks before run_in_terminal.
                   for (auto const& tool : Others::FreeTools()) launch.Arguments.push_back(std::wstring(L"--allow-tool=") + Others::ServerName + L"(" + tool + L")");
               },
               [](std::vector<std::wstring> const& folders, std::wstring const&)

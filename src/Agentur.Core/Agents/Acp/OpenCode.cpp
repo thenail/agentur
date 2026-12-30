@@ -14,7 +14,7 @@ namespace Agentur::Core::Agents::Acp::OpenCode
         auto permission = Value::MakeObject();
         permission.Set(L"edit", rule);
         permission.Set(L"bash", rule);
-        // Its tools of a server are named server_tool. A server runs whatever it is given, so adding one is asked about as a command is.
+        // Its tools of a server are named server_tool. Running in a terminal is asked about as a command is.
         permission.Set(std::wstring(Others::ServerName) + L"_" + Others::AskedTool, rule);
         auto settings = Value::MakeObject();
         settings.Set(L"permission", permission);

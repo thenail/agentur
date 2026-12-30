@@ -72,7 +72,6 @@ Kabelpost", Kabelpost's `DESIGN.md` has the details.
   in the command-line tools work as they do there.
 - Agents in WSL or over SSH.
 - Interactive pages supplied by MCP servers (MCP Apps), and card plug-ins (§8).
-- A built-in terminal. A project's **servers** (§8) run commands that keep going, show what they write and read a line typed for them, but are no console.
 - Changing tasks in Agentur: adding, ticking off, moving. The user asks the agent.
 - Git commands for the user to run: staging, committing, pushing, switching branch,
   discarding. The user asks the agent.
@@ -93,6 +92,7 @@ Minimum OS: Windows 10 1809, which is also Claude Code's minimum.
 | Chat display | **WebView2**, one per open chat, showing Agentur's own page | Windows | Long formatted text, code and diffs, with selection and find |
 | Markdown | **[md4c](https://github.com/mity/md4c)** | MIT | Small C parser with no dependencies, covers GitHub's tables and task lists |
 | Code colouring | **[highlight.js](https://highlightjs.org/)**, bundled with the page | BSD-3 | Covers the common languages |
+| Terminals | **Windows' pseudo console** (ConPTY), drawn by **[xterm.js](https://xtermjs.org/)** bundled with the page | Windows; MIT | What Windows Terminal and VS Code use: a real console, without writing one |
 | Diffs | **Own implementation** in Core | — | Small, and testable |
 | Git | The user's installed `git.exe` | — | Same answers and settings as the agents get. Needed for the Git view and worktrees; without it the rest works |
 | Secrets | **Credential Manager** | Windows | As in Kabelpost |
@@ -211,7 +211,7 @@ src/
     Host/, Ui/, Panel/       one folder per role
     Native/                  child processes, finding the CLIs, git, credentials, toasts
     Strings/, Controls/, Assets/
-third_party/                 sqlite, md4c, highlight.js, fluent-icons, and the licence of primer's colours
+third_party/                 sqlite, md4c, highlight.js, xterm.js, fluent-icons, and the licence of primer's colours
 tests/
   Agentur.Tests/
   transcripts/               recorded agent output, anonymised
@@ -279,6 +279,8 @@ work that should be apart.
 - **The tools.** `agentur-todo.exe --others` is a second MCP server, `agentur-others`, given to every agent with the to-do list and
   allowed without asking. `list` names the others in the same folder (as Windows compares folders) and their files. `send` leaves a
   message for one of them in `messages\` in Agentur's folder. The host looks there every second while an agent runs.
+  `terminals`, `terminal_output`, `run_in_terminal` and `stop_terminal` use the project's terminals (§8); all but
+  `run_in_terminal`, which runs a command and is asked, are allowed without asking.
 - **What they are told.** The server's instructions name who was at work when the agent started, and ask it to call `list` at the
   start of a task that changes files and before it commits, stashes, resets or builds. It is to commit only the files it changed, by name, also
   when it is alone, since the rest may be the user's, and never with `git add -A`, `commit -a`, `stash`, `reset --hard` or
@@ -373,7 +375,7 @@ the window and the panel ever see.
 | Permission request | permission prompt | `session/request_permission` |
 | Question with choices | `AskUserQuestion` | `elicitation/create`, as a form |
 | Form or link from an MCP server | `elicitation` control request | `elicitation/create` |
-| Background task | `task_started`, `task_progress`, `task_updated`, `task_notification`; `background_tasks_changed` lists those running | a shell call that goes on; how it ended is in a note in a later answer |
+| Background task | `task_started`, `task_progress` and `task_summary` (both the progress on the call's line), `task_updated`, `task_notification`; `background_tasks_changed` lists those running | a shell call that goes on; how it ended is in a note in a later answer |
 | Turn the agent started itself | `init` without a user message; `origin` in its `result` says why | words that come when no message was sent |
 | Turn ended | `result` | `stopReason` of `session/prompt` |
 | Usage and cost | in `result` | `usage_update`, if sent |
@@ -555,7 +557,7 @@ One SQLite database at `%LOCALAPPDATA%\Agentur\agentur.db` (the package's
 
 Main tables: `project`, `conversation` (agent, the agent's session id, title,
 state, model, effort, mode, worktree, times), `item` (a message, tool call, change or
-request, in order), `worktree` (folder, project, branch, starting commit), `attachment`, `permission_log`, `draft`, `choices` (the models and modes an agent last said it has, so that they can be chosen before it runs) and `fts_item`.
+request, in order), `worktree` (folder, project, branch, starting commit, whether the branch is Agentur's own), `attachment`, `permission_log`, `draft`, `choices` (the models and modes an agent last said it has, so that they can be chosen before it runs) and `fts_item`.
 
 - Conversations run in Agentur are stored as they happen.
 - Conversations found elsewhere are listed at once, and their text is indexed in
@@ -615,7 +617,7 @@ It is Agentur's own drawing, not the Segoe glyph it resembles. Conversations on 
 
 **Left side**
 
-- Projects, each with its servers (below) and then its conversations, the ones needing the user first and
+- Projects, each with its terminals (below) and then its conversations, the ones needing the user first and
   then by latest activity. A closed project shows the sign that matters most among its conversations, and how many need the user when
   they are several.
 - A project in git shows how many files are changed and not committed, such as **3 files**. With
@@ -707,9 +709,14 @@ the button then opens the left side over the chat for a moment.
   with some space left under the text. Scrolling up stops it at once. Sending a message goes
   to the end. With animations turned off in Windows, nothing fades or glides.
 - **The board.** A conversation dragged from the left into the chats is pinned there, as **Pin to the board** in its menu and
-  Ctrl+click do. Up to three are pinned. The last chat is never pinned: it shows what is chosen on the left, and new conversations.
-  Choosing one that is pinned goes to it. If the one in the last chat is pinned, the last chat is empty.
-- While dragging, a frame shows where it will land. On a full board it takes the place of the one it is dropped on. One that is pinned already moves.
+  Ctrl+click do. Up to three are pinned. One chat is never pinned: it shows what is chosen on the left, and new conversations.
+  Choosing one that is pinned goes to it. If the one in that chat is pinned, that chat is empty.
+- While dragging, a frame shows where it will land. Every place of the board as it will be takes it, also that of the chat that
+  shows what is chosen on the left: the dragged one is pinned there, and that chat goes beside it. Where that chat stands is kept,
+  also after a restart; without a place given (the menu, Ctrl+click) one is pinned before it when it is last, else after the others.
+  On a full board it takes the place of the one it is dropped on, or is shown in that chat. One that is pinned already moves.
+  After a drop, the chat that was in use stays in use, and so does what is chosen on the left; the dragged one is not chosen.
+  Ctrl+1 to 4 and the tabs go by the order on the board.
 - The chats stand side by side, then two by two. Each needs 420 px. When the window is too narrow, the active
   chat is shown and the others wait as tabs.
 - **The lines between the parts can be dragged:** the left side's edge, Changes' edge, and those between chats side by side
@@ -1297,6 +1304,11 @@ its conversations and of what runs for it outside Agentur.
   90 %. The tip has the figures, and a click opens the page. GPU is the busiest engine, as in Task
   Manager. Disk is how full the drive with Windows is, and the tip says how many GB of it and of the PC's other drives are free. The window measures them itself, every two seconds and only while it can be seen. As the window gets narrower the search box shrinks
   first (480 to 240 px), then the rings lose their names, which the tip has, and only then are they not there.
+- **A command that runs** has rings of its own, CPU, memory and GPU: one in the foreground at the end of its chat, after "Running a command…" and its steps, tokens and
+  clock, and one in the background on its task's card, beside **Stop**, also once the turn is over. Only while the window can be seen. They count only what that command has
+  started: a process in the agent's job that the agent started after a command began (from 2 seconds before the agent told of it) is that of the last command to begin before
+  it, and all that it starts is the same command's. Of the CPU, the job's time that no process that is still there accounts for, such as a compiler's that came and went, goes
+  to the busiest of the commands, or the newest. In percent of the whole PC, as the title bar's; the tip has the figures.
 - **The CPU's temperature** is there when the user has turned it on in Settings; at first it is off. It is that of the hottest core, in percent of the highest the processor may have (100 °C for many). The tip has
   degrees, and those of each core. Windows does not tell this to programs without a driver, and Agentur installs none: it reads what the program
   [Core Temp](https://www.alcpu.com/CoreTemp/) shares while it runs. Without it the ring has a dash, and the tip says why. If it is installed but not running, Settings and its card on
@@ -1371,46 +1383,50 @@ how many tools it has, whether it could not start or needs a sign-in, and a swit
   change with their next message. One at work keeps what it has until then.
 - Copilot keeps no such list for a folder, only `--disable-mcp-server` for one run. It is to be added with a list of Agentur's own.
 
-**Servers.** A project often needs a command that keeps running while one works in it, such as a dev server (`npm run dev`) or
-a watcher. In VS Code it starts in a terminal of its own. In Agentur it is a **server** of the project: a row on the left like a
-conversation, with its output on the right. It is not a conversation: nothing is said in it, kept or searched, and no agent has it.
+**Terminals.** A project often needs a command that keeps running while one works in it, such as a dev server (`npm run dev`) or
+a watcher, or a command to try by hand. In VS Code it is a terminal. In Agentur it is a **terminal** of the project too: a row on
+the left like a conversation, with a real terminal on the right. It is not a conversation: nothing is said in it, kept or searched.
+The project's agents can use its terminals too (below).
 
-- **Defined** under the project's **Settings**, with a name and a command, at most ten. The command runs as `cmd.exe /d /s /c`
-  would run it, in the project's folder, so `cd web && npm run dev` works. Suggestions come from the folder: the scripts
-  `dev`, `start`, `serve`, `watch` and `preview` in `package.json`, with the package manager its lock file names (npm, pnpm,
-  yarn or bun), and the tasks in `.vscode\tasks.json` that are marked `isBackground`. Nothing is started by itself.
-- **On the left** the servers are first under their project, all of them, before its conversations. A row has the name and
-  its state at the end: nothing while stopped, **Running** with the green ring of Background (§5), or **Failed** with the red
-  disc when it ended by itself with an error. A closed project does not show them. Right-click: start, stop, restart, open in
-  the browser, and the project's settings.
-- **Its page** has the name, the state and the command, **Start** or **Stop**, **Restart**, and **Open in browser** once the
-  output has named an address on this PC (`http://localhost:5173/`, with `0.0.0.0` and `127.0.0.1` read as localhost).
-  Below is what it has written, its standard output and errors together, in the colours it asked for (ANSI, 16 colours,
-  bold, dim, italic and underline; other escapes are left out). The latest 2,000 lines are kept, in the host's memory only:
-  output is not stored, can hold secrets, and goes with Agentur. The page follows the end unless the user has scrolled up.
-- **Output** comes through pipes, not a console, so the program sees no terminal: `FORCE_COLOR=1` is set so that it still
-  colours, and keys that some servers take only from a console (Vite's `r` to restart) do nothing.
-- **Input** is a line: under the output while it runs, a box sends what is typed, with a line ending (CR LF), to its standard
-  input when Enter is pressed, also an empty one for those that wait for Enter. The line shows in the output after what it
-  had written on the line it was on, in the accent colour, as a console would show it. Up and Down bring back the lines sent
-  since the page was opened. Agents do not type into servers.
+- **Opened** from the project's right-click menu, **New terminal**, from a terminal's, or with the button on a terminal's page; at
+  most ten in a project. Each is a shell in the project's folder: PowerShell 7 (`pwsh.exe`) when it is installed, as Windows
+  Terminal and VS Code take it, otherwise Windows PowerShell, and `cmd.exe` at the last. Nothing is opened by itself, only when
+  the user or an agent asks, and they are gone when Agentur quits.
+- **A real console.** The shell runs in Windows' pseudo console (ConPTY, Windows 10 1809 and later, which is Agentur's minimum),
+  so programs see a terminal: colours, progress bars, full-screen programs, Ctrl+C, and keys like Vite's `r` work as in Windows
+  Terminal. `TERM_PROGRAM=Agentur` and `COLORTERM=truecolor` are set for it.
+- **Drawn by [xterm.js](https://xtermjs.org/)** (MIT, with its fit add-on), VS Code's terminal, in the list page. It takes the
+  page's text colour and accent, the 16 colours of Windows Terminal, the window's backdrop behind it, and the text size from
+  Settings in its font size. Text that would hardly show on its colour (PowerShell's folders, black on blue; yellow on a light
+  page) is made lighter or darker until it reads, as in VS Code (`minimumContrastRatio` 4.5, measured against the page's ground
+  given as a background that is not drawn). Ctrl+C copies what is selected and otherwise goes to the shell; Ctrl+V pastes; a right click copies
+  what is selected or pastes, as a console does. The window's own keys (Ctrl+N, Ctrl+W, Ctrl+1 to 4, Ctrl+Shift+G, F6) stay the
+  window's. The page allows inline styles for it, since xterm.js puts its own in the page; scripts are still only Agentur's.
+- **On the left** the terminals are first under their project, before its conversations, named *Terminal 1*, *Terminal 2* and on,
+  the lowest number free. A row has the sign of a terminal, or the green ring of Background (§5) with **Running** while a command
+  runs in it besides the shell (its job has more than one process, looked at once a second), or the red disc with **Failed** when
+  the shell could not start; the terminal then says why. A closed project does not show them. Right-click: New terminal and Close
+  terminal.
 - **The host owns it**, as it owns the agents (§3): it goes on when the window is closed. It is in the project's job, so the
-  limits and Resource use count it for the project, and stopping it ends all that it started. Quitting asks first, and names
-  the servers that would end, with the agents' work. A server that ended by itself says how, and does not start again.
-- **The agents know of them.** `agentur-others` (§5) has the tools `servers`, which lists the project's servers with state,
-  address and command, `server_output`, which gives the last lines, and `start_server`, `stop_server` and `restart_server`. They run
-  only what is defined, so they are allowed without asking. `add_server` (name, command) defines one, so that "start the servers"
-  works in a project that has none yet: the agent finds the commands in the project and adds them. A server runs whatever it is
-  given, so the agent asks the user first, as before a command: Claude Code's `--allowedTools` and Copilot's `--allow-tool` name
-  each of the other tools rather than the whole server, and OpenCode has the rule `agentur-others_add_server` with the mode's
-  answer. In Bypass it is not asked, as a command is not. It only adds, under a name not taken, within the 10; changing or removing
-  one stays with the user, in Settings. The server's instructions name the servers, and ask the agent to use them, or to add one,
-  not to start the same command itself: two conversations would otherwise each start a dev server on one port, and one started as
-  a background task lives in the agent's process and keeps it for days (§3). A worktree is not told of them, since they serve the
-  project's own folder.
-- The host writes `servers.json` in its own folder when a state changes, and each running server's latest output, without
-  colours, in `server-output\` at most every two seconds. A tool's request is left in `server-requests\`, which the host
-  looks in every second while an agent runs; the tool waits up to five seconds to say what came of it.
+  limits and Resource use count it for the project, and closing it ends all that it started. The shell ending (`exit`) closes it,
+  as in VS Code. Quitting asks first only for those in which a command runs, and names them with the agents' work.
+- **What it wrote** is kept in the host's memory only, the latest megabyte from the start of a line, as it came, escapes and all.
+  The page is made anew whenever it is shown, and is sent all of that first, then what comes, at most every 15 ms. Its size goes to
+  the console when the page has measured it, and the console draws itself again at that size. Output can hold secrets: only the
+  plain text below is written down, and all of it goes with Agentur.
+- **Agents use them** through four tools of `agentur-others` (§5), so that what an agent starts keeps running after its turn, where
+  the user sees it and can type in it, instead of in the background of the agent's own process. `run_in_terminal` (a command, and
+  the name of an idle terminal or none) is asked like a command, Copilot's and OpenCode's too; `terminals`, `terminal_output` and
+  `stop_terminal` (Ctrl+C) are allowed without asking. The rules in the instructions and in `others.instructions.md` say to use it
+  for a dev server or a watcher. A command for a new terminal is typed when the shell has said its first; one that an agent opens
+  is not shown by itself, but is on the left as any other.
+- **How they talk.** As with messages: the tool leaves a request in `terminal-requests\` in Agentur's folder with a token, and the
+  host, which looks every second while an agent runs, takes those of its projects' folders (not a worktree's). It writes
+  `terminals.json` with each terminal's project, name, whether it is busy and the last token it took, and every two seconds what a
+  terminal shows as plain text, its last 400 lines, in `terminal-output\`. For that the host keeps a plain screen of its own
+  beside the bytes (`Core::Terminal::Screen`: the cursor moves, erasing and wrapping that ConPTY uses, without colours). The tool
+  waits for its token, then four seconds (1.5 for a stop), and answers with the last 30 lines, which is when a server has said
+  its address or its error. The files are removed when Agentur starts and quits.
 
 **Settings** is one page with few controls. The groups are Agents (one row each: version and how it is paid for, and a button
 only for what is missing), Conversations (how many work at once, whether commands show their output, the permission history, deleting what Agentur has stored), Taskbar and quick
@@ -1487,7 +1503,9 @@ so that all can be read well enough. The left side is as the window, where GitHu
   only in the third-party notices (§14).
 
 **Keyboard and accessibility.** Ctrl+N new, Ctrl+F search, Ctrl+1 to 4 between
-chats, Ctrl+W takes a chat off the board, Esc stops the agent, Shift+Tab next permission mode, F6 between panes. Permission
+chats, Ctrl+W takes a chat off the board, Esc stops the agent, Shift+Tab next permission mode, F6 between panes. Up in an empty message box brings back the last message sent
+in that conversation, and again the one before; Down goes forward, and past the last leaves the box empty. Once the words
+are changed, the arrows move in them as usual. Permission
 buttons have no single-key shortcut, so typing can never allow something. Light,
 dark and high contrast. Narrator is told when a turn ends or a request arrives,
 not every piece of text. Each control has a name that also says which project or agent it is for, and page and
@@ -1551,7 +1569,7 @@ chosen one has a check mark:
 
 - The list comes from the agent. Those that Claude Code always has are there before it runs; Auto comes when it has said that
   the model has it, and is remembered. A mode of its own that somebody else chose is shown by its own name.
-- While the message box is written in, its edge has the accent and a soft glow. In Auto and Bypass both are red, as in Claude Code's
+- While the message box is written in, its edge has the accent: one line, no glow round it. In Auto and Bypass it is red, as in Claude Code's
   extension for VS Code, and so is the send button.
 - A line stands between the text and what is under it, which is laid out as in that extension too: **+** for files, the clock and the
   model to the left; the context ring, the mode and the send button to the right. Under 600 px the mode has only its icon.
@@ -1658,6 +1676,15 @@ view, which an agent does without a conversation, and worktrees, below.
   - Git is read again when it says something, so the list follows at once.
 - **Commits** lists the latest 50 on the branch, with title, time and number of files. The ones not
   pushed are marked.
+- **Branches.** With more than one branch here, the heading of Commits has a list of them: the one checked
+  out first, then the others, the latest first, each with the commits it would bring if merged ("3 commits to
+  merge", from `%(ahead-behind:HEAD)`; without the number before git 2.41) and **Worktree** when it is checked out in
+  one. Chosen, another branch shows the commits it has that this one has not, opened as the others, or "Everything
+  on agentur/fix is here already." That is how the user sees what an agent did in its worktree before asking for
+  a merge. It only reads: nothing is checked out, and merging is asked of the agent. The choice is kept while the
+  view is open on that folder, and goes back to the branch checked out when the branch is gone. The branches are
+  read with `git for-each-ref` (at most 200) when the commits are and every ten seconds, since an agent in a
+  worktree commits there without anything here changing.
 - **A file** opens to its diff, drawn as in the chat. A click on its name, also in a commit, opens all of it over the chat,
   with **+** and **−** before the lines added and removed, and the first change in view. It has a cross;
   Esc closes it too, and so does choosing a conversation. A deleted file opens as it was. A file whose diff is over 2 MB or 20,000
@@ -1701,6 +1728,13 @@ and only when the user chooses it: the copy must exist before there is an agent 
   copy goes in `%USERPROFILE%\.agentur\worktrees\<project>\<name>`, on a new branch
   `agentur/<name>` from the current commit. If the name is taken it gets a number. The commit is kept in
   the store.
+- **On a branch that is there.** Once the branches are read, the dialog has **Branch**: "A new branch from the
+  latest commit", then the branches here that are checked out nowhere (git allows a branch in one folder only), and
+  those only on a server, such as a pull request's. That is for going on with what an agent did in a worktree that
+  was removed, or with someone else's branch. Chosen, it names the folder, unless the user has written a name. One
+  on a server gets a branch here of the same name that follows it (`--track`). The store marks whether the branch
+  is Agentur's own: one that was there before is never deleted with an unused copy, only when the user ticks it
+  on removing.
 - The conversation is listed under its project, with the label **Worktree**. A new one started from it
   begins in the project.
 - Uncommitted work and ignored files, such as `.env` and `node_modules`, are not in

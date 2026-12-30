@@ -102,7 +102,7 @@
     <ClInclude Include="Chat\Permissions.h" />
     <ClInclude Include="Chat\Shorten.h" />
     <ClInclude Include="Others\Others.h" />
-    <ClInclude Include="Serve\Serve.h" />
+    <ClInclude Include="Terminal\Terminal.h" />
     <ClInclude Include="Tasks\Backlog.h" />
     <ClInclude Include="Tasks\Net.h" />
     <ClInclude Include="Tasks\View.h" />
@@ -165,7 +165,7 @@
     <ClCompile Include="Chat\Permissions.cpp" />
     <ClCompile Include="Chat\Shorten.cpp" />
     <ClCompile Include="Others\Others.cpp" />
-    <ClCompile Include="Serve\Serve.cpp" />
+    <ClCompile Include="Terminal\Terminal.cpp" />
     <ClCompile Include="Tasks\Backlog.cpp" />
     <ClCompile Include="Tasks\Net.cpp" />
     <ClCompile Include="Tasks\View.cpp">

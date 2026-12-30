@@ -23,6 +23,7 @@
 #include "Phone.h"
 #include "Lines.h"
 #include "Strings.h"
+#include "Native/Gauge.h"
 #include "Native/TextScale.h"
 #include "Times.h"
 #include "Trace.h"
@@ -192,7 +193,9 @@ namespace winrt::Agentur::implementation
         m_heard = { m_services->ItemsArrived.Add([this](Value const& message) { OnItems(message); }),
                     m_services->ConversationChanged.Add([this](std::wstring const& id, bool) { if (id == m_id) Refresh(); }),
                     m_services->SettingsChanged.Add([this] { ShowSize(); Refresh(); }),
-                    m_services->AgentsChanged.Add([this] { Refresh(); }) };
+                    m_services->AgentsChanged.Add([this] { Refresh(); }),
+                    // For the rings of the command that runs.
+                    m_services->UsageChanged.Add([this] { if (m_pageReady) TellProgress(); }) };
         ShowSize();
         Refresh();
         // Last: until it hears of something, it counts as closed.
@@ -206,12 +209,17 @@ namespace winrt::Agentur::implementation
         m_minute.Stop();
         m_second.Stop();
         HideSuggestions();
-        m_services->ItemsArrived.Remove(m_heard[0]);
-        m_services->ConversationChanged.Remove(m_heard[1]);
-        m_services->SettingsChanged.Remove(m_heard[2]);
-        m_services->Git->Changed.Remove(m_heard[3]);
-        m_services->ConversationChanged.Remove(m_heard[4]);
-        m_services->AgentsChanged.Remove(m_heard[5]);
+        // As many, and in the order, as Use added them: one left behind is
+        // called on a panel that is gone.
+        if (m_heard.size() == 5)
+        {
+            m_services->ItemsArrived.Remove(m_heard[0]);
+            m_services->ConversationChanged.Remove(m_heard[1]);
+            m_services->SettingsChanged.Remove(m_heard[2]);
+            m_services->AgentsChanged.Remove(m_heard[3]);
+            m_services->UsageChanged.Remove(m_heard[4]);
+        }
+        m_heard.clear();
         m_pageReady = false;
         Page().Close();
         BeginIn = nullptr;
@@ -327,6 +335,7 @@ namespace winrt::Agentur::implementation
             m_todo = m_joined = false;
             ShowJoin();
             m_progress.clear();
+            m_uses.clear();
             m_turns.clear();
             m_turnsDue = true;
             ::Agentur::Trace::Log(L"chat: page ready");
@@ -455,6 +464,7 @@ namespace winrt::Agentur::implementation
         }
         Post(out);
         TellProgress();
+        ShowSubAgents();
         UpdateButton();
     }
 
@@ -463,7 +473,6 @@ namespace winrt::Agentur::implementation
         if (!m_id.empty()) Tell(Link::Type::Show);
     }
 
-        ShowSubAgents();
     // ---------------------------------------------------- the conversation
 
     Value const* ChatPanel::Status() const
@@ -580,7 +589,6 @@ namespace winrt::Agentur::implementation
         Greeting().Visibility(empty ? Visibility::Visible : Visibility::Collapsed);
         Below().Height(GridLength{ empty ? 1.0 : 0.0, GridUnitType::Star });
         Box().MaxWidth(wide);
-        Glow().MaxWidth(wide + 6);
 
         auto look = Value::MakeObject();
         look.Set(L"type", L"look");
@@ -591,6 +599,16 @@ namespace winrt::Agentur::implementation
 
     void ChatPanel::TellProgress()
     {
+        auto uses = Uses();
+        {
+            auto told = Value::MakeObject();
+            told.Set(L"type", L"uses");
+            auto all = Value::MakeObject();
+            for (auto const& [item, use] : uses) all.Set(item, use);
+            told.Set(L"uses", all);
+            auto text = Core::Json::ToUtf8(Core::Json::WriteCompact(told));
+            if (m_pageReady && std::exchange(m_uses, text) != text) Post(told);
+        }
         auto status = Status();
         auto told = Value::MakeObject();
         told.Set(L"type", L"progress");
@@ -612,11 +630,52 @@ namespace winrt::Agentur::implementation
             auto tokens = status ? status->Find(L"writing") : nullptr;
             if (auto written = tokens ? tokens->AsNumber().value_or(0) : 0; written >= 1) told.Set(L"tokens", Core::Chat::TokensRounded(written, Words().Say));
             told.Set(L"since", progress.Since);
+            // The newest command in the foreground, as the line says.
+            for (auto id = m_order.rbegin(); id != m_order.rend(); ++id)
+                if (auto use = uses.find(*id); use != uses.end())
+                    if (auto item = m_items.find(*id); item != m_items.end() && item->second.Kind == Core::Chat::Kind::Activity && item->second.State == Core::Chat::State::Running)
+                    {
+                        told.Set(L"use", use->second);
+                        break;
+                    }
         }
         if (auto item = Retry(); !item.empty()) told.Set(L"retry", item);
         auto text = Core::Json::ToUtf8(Core::Json::WriteCompact(told));
         if (m_pageReady && std::exchange(m_progress, text) != text) Post(told);
         TellTurns(working || comes);
+    }
+
+    std::map<std::wstring, Value> ChatPanel::Uses() const
+    {
+        std::map<std::wstring, Value> uses;
+        if (!m_services) return uses;
+        auto const& parts = m_services->Usage.Conversations;
+        auto part = std::find_if(parts.begin(), parts.end(), [&](auto const& each) { return each.Id == m_id; });
+        if (part == parts.end()) return uses;
+        static double const memoryOfPc = ::Agentur::Native::Gauge::MemoryOfPc();
+        auto words = Words();
+        for (auto const& [item, step] : part->Steps)
+        {
+            // As in the title bar: percent of the whole PC, and what is not
+            // known has no ring.
+            auto rings = Value::MakeArray();
+            auto ring = [&](std::wstring const& name, double percent)
+            {
+                if (percent < 0) return;
+                auto one = Value::MakeObject();
+                one.Set(L"name", name);
+                one.Set(L"percent", std::clamp(percent, 0.0, 100.0));
+                rings.Append(one);
+            };
+            ring(L"CPU", step.Cpu);
+            ring(Strings::Get(L"MeterMemory"), memoryOfPc > 0 ? step.Memory * 100 / memoryOfPc : -1);
+            ring(L"GPU", step.Gpu);
+            auto use = Value::MakeObject();
+            use.Set(L"rings", rings);
+            use.Set(L"about", ::Agentur::Core::Usage::Line(step, words.Say));
+            uses.emplace(item, std::move(use));
+        }
+        return uses;
     }
 
     std::wstring ChatPanel::Retry()
@@ -844,6 +903,7 @@ namespace winrt::Agentur::implementation
             Composer().IsEnabled(true);
             ShowContext();
             ShowRemote(nullptr);
+            ShowSubAgents();
             FillAgents({});
             TitleText().Text(Title());
             ShowTokens(nullptr);
@@ -881,7 +941,6 @@ namespace winrt::Agentur::implementation
         Problem().Severity(elsewhere && !gone && !missing ? InfoBarSeverity::Informational : InfoBarSeverity::Warning);
         bool ranOut = !gone && !elsewhere && TextOf(*status, L"problem") == L"memoryLimit";
         long long of = 0;
-            ShowSubAgents();
         if (ranOut)
         {
             auto number = status->Find(L"project");
@@ -911,6 +970,7 @@ namespace winrt::Agentur::implementation
         ModeButton().Visibility(!ReadOnly() && m_modes.size() > 1 ? Visibility::Visible : Visibility::Collapsed);
         ShowContext();
         ShowRemote(status);
+        ShowSubAgents();
 
         // Only when it differs: filling a list closes it in the user's hand.
         auto model = TextOf(*status, L"model");
@@ -948,7 +1008,6 @@ namespace winrt::Agentur::implementation
             ModelMenu().Items().Append(item);
         };
         if (m_warm)
-        ShowSubAgents();
         {
             auto context = status.Find(L"context");
             MenuFlyoutItem price;
@@ -1074,9 +1133,6 @@ namespace winrt::Agentur::implementation
         // the box's top edge is the line under it, and its top corners are square.
         bool joined = m_todo && Waits().Visibility() == Visibility::Collapsed;
         Box().CornerRadius(joined ? Microsoft::UI::Xaml::CornerRadius{ 0, 0, 8, 8 } : Microsoft::UI::Xaml::CornerRadius{ 8, 8, 8, 8 });
-        Glow().CornerRadius(joined ? Microsoft::UI::Xaml::CornerRadius{ 0, 0, 11, 11 } : Microsoft::UI::Xaml::CornerRadius{ 11, 11, 11, 11 });
-        Glow().BorderThickness(joined ? Thickness{ 3, 0, 3, 3 } : Thickness{ 3, 3, 3, 3 });
-        Glow().Margin(joined ? Thickness{ 21, 0, 21, 9 } : Thickness{ 21, -3, 21, 9 });
         if (std::exchange(m_joined, joined) == joined || !m_pageReady) return;
         auto told = Value::MakeObject();
         told.Set(L"type", L"joined");
@@ -1090,8 +1146,6 @@ namespace winrt::Agentur::implementation
         bool unasked = ModeButton().Visibility() == Visibility::Visible && (m_mode == L"bypassPermissions" || m_mode == L"auto");
         auto look = Application::Current().Resources().Lookup(box_value(!m_focused ? L"BoxEdge" : unasked ? L"BoxEdgeUnasked" : L"BoxEdgeWriting")).as<Microsoft::UI::Xaml::Style>();
         if (Box().Style() != look) Box().Style(look);
-        if (Glow().Style() != look) Glow().Style(look);
-        Glow().Visibility(m_focused ? Visibility::Visible : Visibility::Collapsed);
         auto put = [&](FrameworkElement const& on, wchar_t const* asked, wchar_t const* not_asked)
         {
             auto style = Application::Current().Resources().Lookup(box_value(unasked ? not_asked : asked)).as<Microsoft::UI::Xaml::Style>();
@@ -1265,38 +1319,6 @@ namespace winrt::Agentur::implementation
         add(L"PhoneCommandOff", [this] { if (Reach) Reach(false); });
     }
 
-    void ChatPanel::UpdateButton()
-    {
-        bool has = HasText() || !m_attached.empty();
-        bool stops = Running() && !has;
-        bool waits = Running() && has && (!m_attached.empty() || !Asking());
-        std::wstring name = stops ? L"stop" : waits ? L"later" : L"send";
-        if (std::exchange(m_sendIcon, name) != name)
-            SendButton().Content(Plain(stops ? L"\xE71A" : waits ? L"\xE823" : L"\xE74A", 16));
-        ShowEdge();
-        bool can = !ReadOnly() && (stops || has);
-        SendButton().IsEnabled(can);
-        Send().Opacity(can ? 1 : 0.45);
-        auto tip = Strings::Get(stops ? L"StopTip" : waits ? L"QueueTip" : L"SendTip");
-        ToolTipService::SetToolTip(SendButton(), box_value(tip));
-        Automation::AutomationProperties::SetName(SendButton(), tip);
-    }
-
-    void ChatPanel::Submit()
-    {
-        std::wstring text(Composer().Text());
-        // A TextBox ends its lines with \r alone.
-        std::replace(text.begin(), text.end(), L'\r', L'\n');
-        Core::TrimEnd(text);
-        if (m_preparing)
-        {
-            m_sendWhenReady = true;
-            return;
-        }
-        if (text.empty() && m_attached.empty()) return;
-        HideSuggestions();
-        if (m_id.empty())
-        {
     void ChatPanel::ShowSubAgents()
     {
         std::vector<Core::Chat::Item const*> all;
@@ -1448,6 +1470,38 @@ namespace winrt::Agentur::implementation
         Post(place);
     }
 
+    void ChatPanel::UpdateButton()
+    {
+        bool has = HasText() || !m_attached.empty();
+        bool stops = Running() && !has;
+        bool waits = Running() && has && (!m_attached.empty() || !Asking());
+        std::wstring name = stops ? L"stop" : waits ? L"later" : L"send";
+        if (std::exchange(m_sendIcon, name) != name)
+            SendButton().Content(Plain(stops ? L"\xE71A" : waits ? L"\xE823" : L"\xE74A", 16));
+        ShowEdge();
+        bool can = !ReadOnly() && (stops || has);
+        SendButton().IsEnabled(can);
+        Send().Opacity(can ? 1 : 0.45);
+        auto tip = Strings::Get(stops ? L"StopTip" : waits ? L"QueueTip" : L"SendTip");
+        ToolTipService::SetToolTip(SendButton(), box_value(tip));
+        Automation::AutomationProperties::SetName(SendButton(), tip);
+    }
+
+    void ChatPanel::Submit()
+    {
+        std::wstring text(Composer().Text());
+        // A TextBox ends its lines with \r alone.
+        std::replace(text.begin(), text.end(), L'\r', L'\n');
+        Core::TrimEnd(text);
+        if (m_preparing)
+        {
+            m_sendWhenReady = true;
+            return;
+        }
+        if (text.empty() && m_attached.empty()) return;
+        HideSuggestions();
+        if (m_id.empty())
+        {
             m_sendWhenBegun = true;
             if (BeginIn) BeginIn({});
             return;
@@ -1484,6 +1538,41 @@ namespace winrt::Agentur::implementation
         KeepDraft();
     }
 
+    std::vector<std::wstring> ChatPanel::Sent() const
+    {
+        std::vector<std::wstring> sent;
+        for (auto const& id : m_order)
+        {
+            auto at = m_items.find(id);
+            if (at == m_items.end() || at->second.Kind != Core::Chat::Kind::User || !at->second.Parent.empty()) continue;
+            auto text = at->second.Text;
+            Core::TrimEnd(text);
+            if (!text.empty() && (sent.empty() || sent.back() != text)) sent.push_back(std::move(text));
+        }
+        return sent;
+    }
+
+    bool ChatPanel::Recall(int by)
+    {
+        if (ReadOnly()) return false;
+        // Words of their own are not to be lost: only an empty box, or one
+        // as it was brought back.
+        bool recalling = m_recall > 0 && Composer().Text() == m_recalled;
+        if (!recalling && (by > 0 || !Composer().Text().empty())) return false;
+        auto sent = Sent();
+        if (sent.empty()) return false;
+        int back = (recalling ? m_recall : 0) - by;
+        // At the oldest it stays there.
+        if (back > static_cast<int>(sent.size())) return true;
+        m_recall = back;
+        auto text = back > 0 ? sent[sent.size() - static_cast<size_t>(back)] : std::wstring();
+        m_put = text;
+        Composer().Text(text);
+        m_recalled = std::wstring(Composer().Text());
+        Composer().SelectionStart(static_cast<int>(m_recalled.size()));
+        return true;
+    }
+
     void ChatPanel::OnSend(IInspectable const&, RoutedEventArgs const&)
     {
         if (Running() && !HasText() && m_attached.empty()) Tell(Link::Type::Stop);
@@ -1516,6 +1605,12 @@ namespace winrt::Agentur::implementation
         {
             e.Handled(true);
             PasteAsync();
+            return;
+        }
+        // Before the suggestions: a command brought back opens them.
+        if ((key == VirtualKey::Up || key == VirtualKey::Down) && !shift && !control && GetKeyState(VK_MENU) >= 0 && Recall(key == VirtualKey::Up ? -1 : 1))
+        {
+            e.Handled(true);
             return;
         }
         if (Suggest().IsOpen() && !control)

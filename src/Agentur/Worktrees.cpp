@@ -68,11 +68,13 @@ namespace Agentur::Worktrees
         return inside == whole || inside.starts_with(whole + L"\\");
     }
 
-    Made Make(std::wstring const& project, std::wstring const& name)
+    Made Make(std::wstring const& project, std::wstring const& name, std::wstring const& branch, bool remote)
     {
         Made made{ L"failed" };
         auto top = Git::Run(project, { L"rev-parse", L"--show-toplevel", L"--show-prefix" });
-        auto head = Git::Run(project, { L"rev-parse", L"--verify", L"--quiet", L"HEAD^{commit}" });
+        // What it begins from: the commit checked out, or the branch's.
+        auto ref = branch.empty() ? std::wstring(L"HEAD") : (remote ? L"refs/remotes/" : L"refs/heads/") + branch;
+        auto head = Git::Run(project, { L"rev-parse", L"--verify", L"--quiet", ref + L"^{commit}" });
         auto lines = LinesOf(top.Text);
         auto commit = LinesOf(head.Text);
         if (!top.Ok || lines.empty())
@@ -82,7 +84,17 @@ namespace Agentur::Worktrees
         }
         if (!head.Ok || commit.empty())
         {
-            made.Problem = L"noCommit";
+            if (branch.empty()) made.Problem = L"noCommit";
+            else Failed(L"no such branch", head);
+            return made;
+        }
+        // Of one that is there, git itself refuses it when it is checked out
+        // somewhere already.
+        auto local = remote ? branch.substr(branch.find(L'/') + 1) : branch;
+        if (!branch.empty() && (local.empty() || (remote && local == branch) || branch.starts_with(L'-') || local.starts_with(L'-'))) return made;
+        if (remote && Git::Run(project, { L"show-ref", L"--verify", L"--quiet", L"refs/heads/" + local }).Ok)
+        {
+            Trace::Log(L"worktree: a branch of that name is here already");
             return made;
         }
         auto wanted = Core::Git::NameFrom(name);
@@ -93,16 +105,21 @@ namespace Agentur::Worktrees
         for (int number = 1; number < 100; ++number)
         {
             auto each = number == 1 ? wanted : wanted + L"-" + std::to_wstring(number);
-            auto folder = place + L"\\" + each, branch = L"agentur/" + each;
-            if (IsThere(folder) || Git::Run(project, { L"show-ref", L"--verify", L"--quiet", L"refs/heads/" + branch }).Ok) continue;
-            auto told = Git::Run(project, { L"worktree", L"add", L"-b", branch, folder, commit[0] }, Long);
+            auto folder = place + L"\\" + each, fresh = L"agentur/" + each;
+            if (IsThere(folder)) continue;
+            Git::Output told;
+            if (!branch.empty() && !remote) told = Git::Run(project, { L"worktree", L"add", folder, branch }, Long);
+            else if (remote) told = Git::Run(project, { L"worktree", L"add", L"--track", L"-b", local, folder, ref }, Long);
+            else if (Git::Run(project, { L"show-ref", L"--verify", L"--quiet", L"refs/heads/" + fresh }).Ok) continue;
+            else told = Git::Run(project, { L"worktree", L"add", L"-b", fresh, folder, commit[0] }, Long);
             if (!told.Ok)
             {
                 Failed(L"could not be made", told);
                 return made;
             }
             made.Problem.clear();
-            made.Copy = { folder, project, branch, commit[0] };
+            // A branch that was there before is not Agentur's to take away.
+            made.Copy = { folder, project, branch.empty() ? fresh : local, commit[0], branch.empty() || remote };
             made.Folder = folder;
             if (lines.size() > 1 && !lines[1].empty()) made.Folder += L"\\" + lines[1].substr(0, lines[1].find_last_not_of(L'/') + 1);
             std::replace(made.Folder.begin(), made.Folder.end(), L'/', L'\\');
@@ -186,7 +203,7 @@ namespace Agentur::Worktrees
             Failed(L"an unused one could not be removed", told);
             return false;
         }
-        Git::Run(copy.Project, { L"branch", L"-d", L"--", copy.Branch });
+        if (copy.Own) Git::Run(copy.Project, { L"branch", L"-d", L"--", copy.Branch });
         Trace::Log(L"worktree: removed an unused one");
         return true;
     }

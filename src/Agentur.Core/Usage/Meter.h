@@ -25,6 +25,17 @@ namespace Agentur::Core::Usage
         double Memory{ 0 }, Reserved{ 0 };
         /// The percentage of each of the graphics card's engines.
         std::map<std::wstring, double> Engines;
+        /// The one that started it; 0 when not known.
+        unsigned long Parent{ 0 };
+    };
+
+    /// A command that an agent runs, in the foreground or the background.
+    struct Command
+    {
+        /// The chat's item that stands for it.
+        std::wstring Item;
+        /// When it began, as Process::Began counts.
+        long long Since{ 0 };
     };
 
     /// All that one conversation's agent runs, what else runs for a project,
@@ -41,6 +52,8 @@ namespace Agentur::Core::Usage
         std::vector<Process> Processes;
         /// All that is in no other group; the last one.
         bool Rest{ false };
+        /// Of a conversation: the commands that run now.
+        std::vector<Command> Commands;
     };
 
     struct Reading
@@ -78,6 +91,9 @@ namespace Agentur::Core::Usage
         Use Takes;
         /// What takes the most CPU first; the others and the ended are last.
         std::vector<Program> Programs;
+        /// Of a conversation: what each command that runs has started, by
+        /// its item, which the chat shows while it runs (Group::Commands).
+        std::map<std::wstring, Use> Steps;
     };
 
     struct Shares
@@ -102,6 +118,13 @@ namespace Agentur::Core::Usage
 
     /// Without an earlier reading, the CPU is not known.
     Shares Between(Reading const* before, Reading const& now);
+
+    /// Whose each of the group's processes is: the index of its command in
+    /// Group::Commands, or -1 for the agent's own and what ran before. A
+    /// process that began since a command began and that the agent itself
+    /// started is that of the last command to begin before it, and what it
+    /// starts in turn is the same command's.
+    std::vector<int> CommandsOf(Group const& group);
 
     /// The engine in the name of a "GPU Engine" counter, and whose it is:
     /// "pid_123_luid_0x0_0x1_phys_0_eng_3_engtype_3D".

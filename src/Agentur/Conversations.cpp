@@ -48,6 +48,35 @@ namespace Agentur
             return is.Mode == bypass && !kept ? std::wstring{} : is.Mode;
         }
 
+        /// The commands that the agent runs now, in the foreground and in the
+        /// background, by their items: the chat's rings show what each has
+        /// started (Core::Usage::Group::Commands).
+        std::vector<Core::Usage::Command> CommandsOf(Core::Agents::Session const* session)
+        {
+            std::vector<Core::Usage::Command> commands;
+            if (!session) return commands;
+            // The agent may start one a moment before it tells of it. From 1601
+            // in hundreds of nanoseconds, not from 1970 in milliseconds.
+            auto since = [](double started)
+            {
+                constexpr double Before = 2000, From1601 = 11'644'473'600'000;
+                return static_cast<long long>((started - Before + From1601) * 10'000);
+            };
+            auto const& items = session->Items();
+            std::set<std::wstring> background;
+            for (auto const& item : items)
+                if (item.Kind == Kind::Task && item.State == State::Running && !item.Removed) background.insert(item.Id);
+            for (auto const& item : items)
+            {
+                if (item.Kind != Kind::Activity || item.Removed || item.Started <= 0 || !Core::Chat::IsCommand(item.Name)) continue;
+                // One sent to the background stands as its task's card; the
+                // call that started it has its time.
+                if (auto task = TextOf(item.Details, L"task"); background.contains(task)) commands.push_back({ task, since(item.Started) });
+                else if (item.State == State::Running) commands.push_back({ item.Id, since(item.Started) });
+            }
+            return commands;
+        }
+
         constexpr auto Rounds = 1s;
         /// What is being written is stored this often, in ms.
         constexpr ULONGLONG KeepEvery = 2000;
@@ -112,7 +141,7 @@ namespace Agentur
         {
             std::vector<Native::Gauge::Agent> running;
             for (auto const& each : m_all)
-                if (each->Process) running.push_back({ each->Is.Id, each->Is.Project, each->Generation, each->Process->In() });
+                if (each->Process) running.push_back({ each->Is.Id, each->Is.Project, each->Generation, each->Process->In(), CommandsOf(each->With.get()) });
             return running;
         }, [this]
         {
@@ -237,18 +266,8 @@ namespace Agentur
             }
         });
         m_resources->Limit(m_projects);
-        m_devServers = std::make_unique<DevServers>(m_dispatcher, [this](Core::Store::ProjectRecord const& project) { return m_resources->JobsFor(project, {}); }, m_send);
-        m_devServers->Added = [this](long long project, Core::Serve::Server const& server)
-        {
-            for (auto& each : m_projects)
-                if (each.Id == project)
-                {
-                    each.Servers.push_back(server);
-                    Safely([&] { m_store->Put(each); });
-                }
-            TellProjects();
-        };
-        m_devServers->Projects(m_projects, m_gone);
+        m_terminals = std::make_unique<Terminals>(m_dispatcher, [this](Core::Store::ProjectRecord const& project) { return m_resources->JobsFor(project, {}); }, m_send);
+        m_terminals->Projects(m_projects, m_gone);
         ForsakeCopies();
         for (auto const& agent : Agents::All()) m_tools[agent.Id];
 
@@ -283,7 +302,7 @@ namespace Agentur
 
     Conversations::~Conversations()
     {
-        m_devServers.reset();
+        m_terminals.reset();
         m_alive.reset();
         m_flush.Stop();
         m_rounds.Stop();
@@ -669,7 +688,7 @@ namespace Agentur
     {
         using namespace Link::Type;
         auto id = TextOf(message, L"id");
-        if (m_devServers->Take(type, message)) return true;
+        if (m_terminals->Take(type, message)) return true;
         if (type == Link::Type::Show)
         {
             Show(id, TextOf(message, L"at"));
@@ -708,7 +727,7 @@ namespace Agentur
         }
         if (type == NewWorktree)
         {
-            MakeCopy(TextOf(message, L"folder"), TextOf(message, L"name"));
+            MakeCopy(TextOf(message, L"folder"), TextOf(message, L"name"), TextOf(message, L"branch"), Core::Json::IsSet(message, L"remote"));
             return true;
         }
         if (type == Link::Type::WatchUse)
@@ -716,7 +735,7 @@ namespace Agentur
             m_resources->Watch(Core::Json::IsSet(message, L"on"));
             return true;
         }
-        if (type == OrderProjects || type == CloseProject || type == HideProject || type == LimitProject || type == ShapeProject || type == SetServers)
+        if (type == OrderProjects || type == CloseProject || type == HideProject || type == LimitProject || type == ShapeProject)
         {
             Safely([&]
             {
@@ -748,8 +767,6 @@ namespace Agentur
                             if (auto folders = message.Find(L"folders")) each.Folders = Core::Ui::FoldersFromJson(folders);
                             if (auto text = message.Find(L"instructions")) each.Instructions = text->AsString().value_or(L"");
                         }
-                        // What runs while one works in it (DESIGN.md section 8, "Servers").
-                        else if (type == SetServers) each.Servers = Core::Serve::FromJson(message.Find(L"servers"));
                         else each.Hidden = true;
                         if (!(each == before)) m_store->Put(each);
                     }
@@ -1229,13 +1246,12 @@ namespace Agentur
             each.Set(L"fullSpeed", project.FullSpeed);
             each.Set(L"folders", Core::Ui::FoldersToJson(project.Folders));
             each.Set(L"instructions", project.Instructions);
-            each.Set(L"servers", Core::Serve::ToJson(project.Servers));
             projects.Append(each);
         }
         auto message = Link::Make(Link::Type::Projects);
         message.Set(L"projects", projects);
         m_send(message);
-        if (m_devServers) m_devServers->Projects(m_projects, m_gone);
+        if (m_terminals) m_terminals->Projects(m_projects, m_gone);
     }
 
     void Conversations::TellAll()
@@ -1246,7 +1262,7 @@ namespace Agentur
         m_wantsLists = true;
         AskForLists();
         TellProjects();
-        m_devServers->TellAll();
+        m_terminals->TellAll();
         auto all = Value::MakeArray();
         for (auto& conversation : m_all)
         {
@@ -1985,7 +2001,7 @@ namespace Agentur
         OnShow({});
         for (auto const& each : m_all) each->Seen = false;
         m_resources->Watch(false);
-        m_devServers->NobodyLooks();
+        m_terminals->NobodyLooks();
     }
 
     // -------------------------------------------------- for the taskbar
@@ -2084,7 +2100,7 @@ namespace Agentur
             if (each->Remote()) add(Strings::Get(L"PhoneOn"));
             all.push_back(each->Is.Title + L" \x2013 " + what);
         }
-        for (auto& each : m_devServers->WouldEnd()) all.push_back(std::move(each));
+        for (auto& each : m_terminals->WouldEnd()) all.push_back(std::move(each));
         return all;
     }
 
@@ -2265,7 +2281,7 @@ namespace Agentur
         if (std::any_of(m_all.begin(), m_all.end(), [](auto const& each) { return each->Process != nullptr; }))
         {
             Safely([&] { PassOn(); });
-            m_devServers->Poll();
+            m_terminals->Poll();
         }
         if (!anything) m_rounds.Stop();
     }

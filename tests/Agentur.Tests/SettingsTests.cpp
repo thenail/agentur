@@ -30,6 +30,7 @@ TEST(Settings_SavedAndLoadedAreTheSame)
     settings.ShowCommands = false;
     settings.LastShown = L"c14";
     settings.Board = { L"c3", L"c1" };
+    settings.BoardFree = 1;
     settings.TrustedFolders = { L"C:\\Dev\\X" };
     settings.RecentFolders = { L"C:\\Dev\\X\\src", L"C:\\Dev\\X" };
     auto path = TempFile(L"settings.json");

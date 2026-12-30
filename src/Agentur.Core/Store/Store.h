@@ -10,7 +10,6 @@
 #include "Agents/Message.h"
 #include "Chat/Item.h"
 #include "Chat/Permissions.h"
-#include "Serve/Serve.h"
 #include "Store/Query.h"
 #include "Usage/Tokens.h"
 
@@ -46,8 +45,6 @@ namespace Agentur::Core::Store
         /// besides the project's own instructions (Instructions.h).
         std::vector<std::wstring> Folders;
         std::wstring Instructions;
-        /// Commands that keep running while one works in it (Serve.h).
-        std::vector<Serve::Server> Servers;
         bool operator==(ProjectRecord const&) const = default;
     };
 
@@ -61,6 +58,9 @@ namespace Agentur::Core::Store
         std::wstring Branch;
         /// The commit it began from.
         std::wstring Base;
+        /// Agentur made the branch for it, so it may take it away again
+        /// with the copy; not one that was there before.
+        bool Own{ true };
         bool operator==(WorktreeRecord const&) const = default;
     };
 

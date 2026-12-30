@@ -85,6 +85,18 @@ namespace Agentur::Core::Usage
                 programs.Append(one);
             }
             value.Set(L"programs", programs);
+            if (!part.Steps.empty())
+            {
+                auto steps = Value::MakeArray();
+                for (auto const& [item, use] : part.Steps)
+                {
+                    auto one = Value::MakeObject();
+                    one.Set(L"item", item);
+                    Write(one, use);
+                    steps.Append(one);
+                }
+                value.Set(L"steps", steps);
+            }
             return value;
         }
         Part ReadPart(Value const& value)
@@ -92,6 +104,8 @@ namespace Agentur::Core::Usage
             Part part{ Json::TextOf(value, L"id"), static_cast<long long>(Number(value, L"project")), Read(value) };
             if (auto programs = value.Find(L"programs"))
                 for (auto const& one : programs->Items()) part.Programs.push_back({ Json::TextOf(one, L"name"), static_cast<int>(Number(one, L"count")), Read(one) });
+            if (auto steps = value.Find(L"steps"))
+                for (auto const& one : steps->Items()) part.Steps[Json::TextOf(one, L"item")] = Read(one);
             return part;
         }
         Value WriteEach(std::map<long long, Use> const& projects)
@@ -183,6 +197,42 @@ namespace Agentur::Core::Usage
             }
 
             Part part{ group.Id, group.Project, total.Done(time, now.Gpu) };
+            if (!group.Commands.empty())
+            {
+                auto whose = CommandsOf(group);
+                std::vector<Sum> steps(group.Commands.size());
+                std::vector<bool> started(group.Commands.size());
+                double older = 0, theirs = 0;
+                for (size_t i = 0; i < group.Processes.size(); ++i)
+                {
+                    auto const& process = group.Processes[i];
+                    double seconds = process.Seconds;
+                    if (auto then = had.find({ process.Id, process.Began }); then != had.end()) seconds -= then->second;
+                    seconds = (std::max)(seconds, 0.0);
+                    if (whose[i] < 0)
+                    {
+                        older += seconds;
+                        continue;
+                    }
+                    steps[whose[i]].Add(process, seconds);
+                    started[whose[i]] = true;
+                    theirs += seconds;
+                }
+                // Short ones, such as a compiler's, are gone before they are
+                // seen, but the job has counted them: all of its time that the
+                // processes do not account for. Most likely they were the
+                // busiest command's, or with none busy the newest's.
+                if (earlier && group.Seconds >= 0 && earlier->Seconds >= 0)
+                    if (double ended = group.Seconds - earlier->Seconds - older - theirs; ended > 0)
+                    {
+                        size_t to = 0;
+                        for (size_t c = 1; c < steps.size(); ++c)
+                            if (steps[c].Seconds > steps[to].Seconds || (steps[c].Seconds == steps[to].Seconds && group.Commands[c].Since >= group.Commands[to].Since)) to = c;
+                        steps[to].Seconds += ended;
+                    }
+                for (size_t c = 0; c < steps.size(); ++c)
+                    if (started[c] || steps[c].Seconds > 0) part.Steps[group.Commands[c].Item] = steps[c].Done(time, now.Gpu);
+            }
             std::set<std::wstring> listed;
             if (group.Rest)
                 for (bool memory : { false, true })
@@ -230,6 +280,36 @@ namespace Agentur::Core::Usage
         for (auto const& [id, sum] : projects) shares.Projects[id] = sum.Done(all, now.Gpu);
         for (auto const& [id, sum] : whole) shares.Whole[id] = sum.Done(shares.Outside.contains(id) && !wide ? 0 : all, now.Gpu);
         return shares;
+    }
+
+    std::vector<int> CommandsOf(Group const& group)
+    {
+        auto const& all = group.Processes;
+        std::vector<int> whose(all.size(), -1);
+        if (group.Commands.empty()) return whose;
+        long long first = group.Commands.front().Since;
+        for (auto const& command : group.Commands) first = (std::min)(first, command.Since);
+        std::map<unsigned long, size_t> at;
+        for (size_t i = 0; i < all.size(); ++i) at[all[i].Id] = i;
+        for (size_t i = 0; i < all.size(); ++i)
+        {
+            // Up to the one that the agent started, or whose parent has ended.
+            // A parent that began later is another with the same number, and
+            // a chain longer than all of them goes round.
+            size_t root = i;
+            for (size_t steps = 0; steps < all.size(); ++steps)
+            {
+                auto parent = all[root].Parent ? at.find(all[root].Parent) : at.end();
+                if (parent == at.end() || parent->second == root) break;
+                auto const& above = all[parent->second];
+                if (above.Began < first || above.Began > all[root].Began) break;
+                root = parent->second;
+            }
+            auto began = all[root].Began;
+            for (size_t c = 0; c < group.Commands.size(); ++c)
+                if (auto since = group.Commands[c].Since; since <= began && (whose[i] < 0 || since >= group.Commands[whose[i]].Since)) whose[i] = static_cast<int>(c);
+        }
+        return whose;
     }
 
     std::map<std::wstring, Use> Shares::Each() const

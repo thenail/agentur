@@ -1183,10 +1183,12 @@ namespace Agentur::Core::Agents::Claude
             }
             if (Json::IsSet(message, L"is_backgrounded")) show(TextOf(message, L"description"));
         }
-        else if (subtype == L"task_progress")
+        // A summary is progress in a sentence, and has no card of its own.
+        else if (subtype == L"task_progress" || subtype == L"task_summary")
         {
-            auto doing = TextOf(message, L"summary");
-            if (doing.empty()) doing = TextOf(message, L"description");
+            std::wstring doing;
+            for (auto name : { L"summary", L"detail", L"description" })
+                if (doing.empty()) doing = TextOf(message, name);
             if (call && !item && call->State == State::Running)
             {
                 if (call->Details.IsNull()) call->Details = Value::MakeObject();

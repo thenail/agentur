@@ -92,7 +92,7 @@
     <ClCompile Include="PermissionsTests.cpp" />
     <ClCompile Include="TasksTests.cpp" />
     <ClCompile Include="OthersTests.cpp" />
-    <ClCompile Include="ServeTests.cpp" />
+    <ClCompile Include="TerminalTests.cpp" />
     <ClCompile Include="TodoTests.cpp" />
   </ItemGroup>
   <ItemGroup>

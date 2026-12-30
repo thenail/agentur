@@ -78,13 +78,13 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::PlaceList()
     {
-        bool shown = m_page == Shown::Permissions || m_page == Shown::Tokens || m_page == Shown::Todo || m_page == Shown::Server;
+        bool shown = m_page == Shown::Permissions || m_page == Shown::Tokens || m_page == Shown::Todo || m_page == Shown::Terminal;
         ListPlace().Visibility(shown ? Visibility::Visible : Visibility::Collapsed);
-        // What a server writes is sent only while its page is on show.
-        if (m_watchingServer && m_services)
+        // What a terminal writes is sent only while its page is on show.
+        if (m_watchingTerminal && m_services)
         {
-            m_watchingServer = false;
-            Ask(Link::Type::WatchServer, { { L"id", L"" } });
+            m_watchingTerminal = false;
+            Ask(Link::Type::WatchTerminal, { { L"id", L"" } });
         }
         // Its page takes memory of its own, and is soon made again.
         if (m_list)
@@ -170,7 +170,6 @@ namespace winrt::Agentur::implementation
                 if (key.starts_with(L"limit ")) return SetLimit(key.substr(6));
                 if (key.starts_with(L"server ")) return SwitchServer(key.substr(7));
                 if (key.starts_with(L"instructions ") || key.starts_with(L"folders ") || key.starts_with(L"file ")) return SetReads(key);
-                if (key.starts_with(L"runs ")) return SetRuns(key);
                 if (m_projectTab != ProjectTab::Tokens) return beginTask(key);
                 m_tokens.Days = _wtoi(key.c_str());
                 DrawTokens();
@@ -185,16 +184,23 @@ namespace winrt::Agentur::implementation
             m_tokensKnown = false;
             ShowProjectTab(m_projectTab);
         }
-        else if (m_page == Shown::Server)
+        else if (m_page == Shown::Terminal)
         {
-            m_list->Button = [this, later](std::wstring const& key) { later([this, key, id = m_server] { DoServer(key, id); }); };
-            // All that it has written, once the page can take it, and then what comes.
+            m_list->Button = [this, later](std::wstring const& key) { later([this, key, id = m_terminal] { DoTerminal(key, id); }); };
+            // Keys, and the size it is drawn at, for the console it runs in.
+            m_list->Terminal = [this](std::wstring const& type, Value const& message)
+            {
+                auto number = [&](wchar_t const* name) { auto found = message.Find(name); return found ? found->AsNumber().value_or(0) : 0.0; };
+                if (type == L"terminalInput") Ask(Link::Type::TerminalInput, { { L"id", m_terminal }, { L"data", TextOf(message, L"data") } });
+                else Ask(Link::Type::TerminalSize, { { L"id", m_terminal }, { L"columns", number(L"columns") }, { L"rows", number(L"rows") } });
+            };
+            // All that it has kept, once the page can take it, and then what comes.
             m_list->Ready = [this]
             {
-                m_watchingServer = true;
-                Ask(Link::Type::WatchServer, { { L"id", m_server } });
+                m_watchingTerminal = true;
+                Ask(Link::Type::WatchTerminal, { { L"id", m_terminal } });
             };
-            DrawServer();
+            DrawTerminal();
         }
         else if (m_page == Shown::Todo)
         {
@@ -676,7 +682,6 @@ namespace winrt::Agentur::implementation
             if (!::Agentur::Core::Central::Is(each.Folder))
             {
                 view.Set(L"reads", ReadsOf(each));
-                view.Set(L"runs", RunsOf(each));
             }
             view.Set(L"limits", LimitsOf(each));
             view.Set(L"servers", ServersOf(each.Id));

@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 #include "Json.h"
-#include "Serve/Serve.h"
+#include "Terminal/Terminal.h"
 
 /// The conversations that work in the same folder at the same time (DESIGN.md
 /// section 5, "Several in one folder"). The host writes which work where to a
@@ -17,9 +17,9 @@ namespace Agentur::Core::Others
     /// What the agents call it: "mcp__agentur-others__list".
     inline constexpr wchar_t ServerName[] = L"agentur-others";
     /// The one tool that the agents ask the user about, as they ask before a
-    /// command: a server runs whatever it is given. The others they may call
+    /// command: it runs whatever it is given. The others they may call
     /// without asking.
-    inline constexpr wchar_t AskedTool[] = L"add_server";
+    inline constexpr wchar_t AskedTool[] = L"run_in_terminal";
     std::vector<std::wstring> FreeTools();
 
     /// A conversation at work, as the others are told of it.
@@ -78,10 +78,9 @@ namespace Agentur::Core::Others
     private:
         std::pair<std::wstring, bool> Call(std::wstring const& tool, Json::Value const& given);
         std::vector<Working> Others() const;
-        /// The project's servers (Serve.h), when this is its own folder.
-        std::vector<Serve::Told> Servers() const;
-        std::pair<std::wstring, bool> Serving(std::wstring const& tool, Json::Value const& given);
-        std::pair<std::wstring, bool> Adding(std::vector<Serve::Told> const& all, std::wstring const& name, std::wstring const& command);
+        /// The project's terminals (Terminal.h), when this is its own folder.
+        std::vector<Terminal::Told> Terminals() const;
+        std::pair<std::wstring, bool> Terminaling(std::wstring const& tool, Json::Value const& given);
 
         std::wstring m_data, m_self, m_folder;
     };

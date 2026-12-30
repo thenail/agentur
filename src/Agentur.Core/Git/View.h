@@ -24,6 +24,11 @@ namespace Agentur::Core::Git
 
     Json::Value CommitRows(std::vector<Commit> const& commits, double now, Chat::Say const& say, std::wstring const& language);
 
+    /// The branches here whose commits can be shown instead, as [{ id, text }]:
+    /// the one checked out first, with the id "", then the others, with how
+    /// many commits they would bring if merged. Empty when there is no other.
+    Json::Value BranchChoices(std::vector<Branch> const& branches, std::wstring const& current, Chat::Say const& say);
+
     /// No more rows than this of a file that is opened whole.
     constexpr size_t MostWhole = 20000;
 

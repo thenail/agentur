@@ -189,6 +189,43 @@ namespace winrt::Agentur::implementation
         all.Children().Append(name);
         all.Children().Append(at);
         all.Children().Append(problem);
+        // A new branch, or one that is there: to go on with what an agent
+        // did before, or with one from the server. Offered once they are read.
+        namespace Git = ::Agentur::Core::Git;
+        ComboBox from;
+        from.Header(box_value(Strings::Get(L"WorktreeBranch")));
+        from.HorizontalAlignment(HorizontalAlignment::Stretch);
+        from.Items().Append(box_value(Strings::Get(L"WorktreeNewBranch")));
+        from.SelectedIndex(0);
+        from.Visibility(Visibility::Collapsed);
+        all.Children().InsertAt(2, from);
+        auto startable = std::make_shared<std::vector<Git::Branch>>();
+        auto chosen = [from, startable]() -> Git::Branch const*
+        {
+            auto index = from.SelectedIndex();
+            return index > 0 && index <= static_cast<int>(startable->size()) ? &(*startable)[index - 1] : nullptr;
+        };
+        if (m_services->Settings.Trusts(project))
+            m_services->Git->Branches(project, [from, startable](std::vector<Git::Branch> const& branches)
+            {
+                if (!startable->empty()) return;
+                *startable = Git::Startable(branches);
+                for (auto const& each : *startable) from.Items().Append(box_value(::Agentur::Core::Chat::Visible(each.Name)));
+                if (!startable->empty()) from.Visibility(Visibility::Visible);
+            });
+        // The name follows the branch, unless the user has written one.
+        auto suggested = std::make_shared<std::wstring>(name.Text());
+        auto filled = std::make_shared<std::wstring>(name.Text());
+        from.SelectionChanged([=](auto&&, auto&&)
+        {
+            auto branch = chosen();
+            auto called = ::Agentur::Core::Chat::FileName(project);
+            about.Text(branch ? Strings::Format(L"WorktreeOnBranch", { called, ::Agentur::Core::Chat::Visible(branch->Name) }) : Strings::Format(L"WorktreeText", { called }));
+            if (std::wstring(name.Text()) != *filled) return;
+            auto local = branch ? Git::LocalName(*branch) : std::wstring();
+            *filled = branch ? Git::NameFrom(local.substr(local.find_last_of(L'/') + 1)) : *suggested;
+            name.Text(*filled);
+        });
         ContentDialog dialog;
         dialog.XamlRoot(Root().XamlRoot());
         dialog.RequestedTheme(Root().ActualTheme());
@@ -197,17 +234,20 @@ namespace winrt::Agentur::implementation
         dialog.PrimaryButtonText(Strings::Get(L"WorktreeYes"));
         dialog.CloseButtonText(Strings::Get(L"Cancel"));
         dialog.DefaultButton(ContentDialogButton::Primary);
-        auto usable = [name, dialog] { dialog.IsPrimaryButtonEnabled(!::Agentur::Core::Git::NameFrom(std::wstring(name.Text())).empty()); };
+        auto usable = [name, dialog] { dialog.IsPrimaryButtonEnabled(!Git::NameFrom(std::wstring(name.Text())).empty()); };
         name.TextChanged([usable](auto&&, auto&&) { usable(); });
         usable();
-        auto begin = [this, name, dialog, at, problem, project]
+        auto begin = [this, name, from, chosen, dialog, at, problem, project]
         {
             name.IsEnabled(false);
+            from.IsEnabled(false);
             dialog.IsPrimaryButtonEnabled(false);
             at.Visibility(Visibility::Visible);
             problem.IsOpen(false);
             m_wantsNew = true;
-            Ask(Link::Type::NewWorktree, { { L"folder", project }, { L"name", std::wstring(name.Text()) } });
+            auto branch = chosen();
+            Ask(Link::Type::NewWorktree, { { L"folder", project }, { L"name", std::wstring(name.Text()) },
+                                           { L"branch", branch ? branch->Name : std::wstring() }, { L"remote", branch && branch->Remote } });
         };
         // It stays until there is one, or until it says why there is not.
         dialog.PrimaryButtonClick([begin](auto&&, ContentDialogButtonClickEventArgs const& e)
@@ -215,7 +255,7 @@ namespace winrt::Agentur::implementation
             e.Cancel(true);
             begin();
         });
-        m_copyAnswered = [name, dialog, at, problem](Value const& message)
+        m_copyAnswered = [name, from, dialog, at, problem](Value const& message)
         {
             if (TextOf(message, L"what") != L"made") return;
             auto why = TextOf(message, L"problem");
@@ -224,6 +264,7 @@ namespace winrt::Agentur::implementation
             problem.Message(Strings::Get(why == L"noCommit" ? L"WorktreeNoCommit" : L"WorktreeFailed"));
             problem.IsOpen(true);
             name.IsEnabled(true);
+            from.IsEnabled(true);
             dialog.IsPrimaryButtonEnabled(true);
         };
         if (!given.empty()) begin();

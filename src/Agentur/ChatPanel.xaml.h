@@ -137,6 +137,9 @@ namespace winrt::Agentur::implementation
         void Arrange();
         /// What the page's end says while the agent works.
         void TellProgress();
+        /// What each command that runs now takes of the PC, by its item, for
+        /// the rings at the end of the chat and on background tasks' cards.
+        std::map<std::wstring, ::Agentur::Core::Json::Value> Uses() const;
         void TellTurns(bool working);
         /// The error at the end that the user can have tried again, or empty.
         std::wstring Retry();
@@ -148,15 +151,15 @@ namespace winrt::Agentur::implementation
         void ShowContext();
         /// The Remote Control tag after the model in the bar under the message box.
         void ShowRemote(::Agentur::Core::Json::Value const* status);
-        /// The tokens at the top: those written in all, and how fast now.
-        void ShowTokens(::Agentur::Core::Json::Value const* status);
-        /// "" while nothing has been said in it: an empty chat's draft is the
         /// The tag after the model that counts the sub-agents at work, and
         /// the list that a click on it opens.
         void ShowSubAgents();
         void FillSubAgents();
         std::vector<::Agentur::Core::Chat::SubAgent> m_subAgents;
         bool m_subAgentsOpen{ false };
+        /// The tokens at the top: those written in all, and how fast now.
+        void ShowTokens(::Agentur::Core::Json::Value const* status);
+        /// "" while nothing has been said in it: an empty chat's draft is the
         /// same wherever it is.
         std::wstring DraftKey() const { return Empty() ? std::wstring() : m_id; }
         ::Agentur::Core::Agents::Message Written();
@@ -219,6 +222,17 @@ namespace winrt::Agentur::implementation
         bool m_begun{ false };
         bool m_several{ false }, m_pinned{ false }, m_active{ true };
 
+        /// Up and Down in the box: what was sent in it before, oldest first,
+        /// once each in a row.
+        std::vector<std::wstring> Sent() const;
+        /// by: -1 an older one, 1 a newer one. False when the keys are the
+        /// box's own: it has words that were not brought back this way.
+        bool Recall(int by);
+        /// How far back the box is, 1 for the last sent, and what it was given
+        /// then, as the box has it.
+        int m_recall{ 0 };
+        std::wstring m_recalled;
+
         ::Agentur::Core::Chat::Writing m_writing;
         std::vector<std::wstring> m_suggested;
         /// Closed with Esc: not again for the same word.
@@ -230,7 +244,7 @@ namespace winrt::Agentur::implementation
         bool m_finding{ false };
         /// Commands and reads in a row, as the page last got them.
         std::vector<::Agentur::Core::Chat::Run> m_runs;
-        std::string m_progress;
+        std::string m_progress, m_uses;
         /// What the turns changed: as the page last got it, whether it may be
         /// another now, and whether the agent worked then.
         std::string m_turns;

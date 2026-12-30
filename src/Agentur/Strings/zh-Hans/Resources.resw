@@ -1986,94 +1986,46 @@
   <data name="ReadsFoldersNote" xml:space="preserve">
     <value>例如放在别处的规格说明、设计或库。{0} 和 {1} 从下次启动起可以不经询问读取其中内容；在那里做更改时会像在项目中一样先询问。{2} 不会获得它们。</value>
   </data>
-  <data name="ServerRunning" xml:space="preserve">
+  <data name="TerminalName" xml:space="preserve">
+    <value>终端 {0}</value>
+  </data>
+  <data name="TerminalNew" xml:space="preserve">
+    <value>新建终端</value>
+  </data>
+  <data name="TerminalClose" xml:space="preserve">
+    <value>关闭终端</value>
+  </data>
+  <data name="TerminalBusy" xml:space="preserve">
     <value>正在运行</value>
   </data>
-  <data name="ServerStopped" xml:space="preserve">
-    <value>已停止</value>
-  </data>
-  <data name="ServerEnded" xml:space="preserve">
-    <value>已自行结束</value>
-  </data>
-  <data name="ServerFailed" xml:space="preserve">
+  <data name="TerminalFailed" xml:space="preserve">
     <value>失败</value>
   </data>
-  <data name="ServerFailedCode" xml:space="preserve">
-    <value>失败，退出代码 {0}</value>
+  <data name="TerminalNoStart" xml:space="preserve">
+    <value>Windows 无法启动 {0}。</value>
   </data>
-  <data name="ServerSpoken" xml:space="preserve">
-    <value>服务器</value>
+  <data name="TerminalQuit" xml:space="preserve">
+    <value>{1} 中的 {0}，正在运行命令</value>
   </data>
-  <data name="ServerQuit" xml:space="preserve">
-    <value>{1} 中的 {0}，一个正在运行的服务器</value>
+  <data name="ToMergeOne" xml:space="preserve">
+    <value>{0} 个提交待合并</value>
   </data>
-  <data name="ServerStart" xml:space="preserve">
-    <value>启动</value>
+  <data name="ToMergeMany" xml:space="preserve">
+    <value>{0} 个提交待合并</value>
   </data>
-  <data name="ServerStop" xml:space="preserve">
-    <value>停止</value>
+  <data name="BranchPick" xml:space="preserve">
+    <value>分支</value>
   </data>
-  <data name="ServerRestart" xml:space="preserve">
-    <value>重新启动</value>
+  <data name="BranchAllHere" xml:space="preserve">
+    <value>{0} 上的所有内容这里都已有。</value>
   </data>
-  <data name="ServerOpen" xml:space="preserve">
-    <value>在浏览器中打开</value>
+  <data name="WorktreeBranch" xml:space="preserve">
+    <value>分支</value>
   </data>
-  <data name="ServerEdit" xml:space="preserve">
-    <value>在项目设置中更改</value>
+  <data name="WorktreeNewBranch" xml:space="preserve">
+    <value>从最新提交新建分支</value>
   </data>
-  <data name="ServerNoFolder" xml:space="preserve">
-    <value>项目文件夹不存在。</value>
-  </data>
-  <data name="ServerNoStart" xml:space="preserve">
-    <value>Windows 无法启动它。</value>
-  </data>
-  <data name="ServerRunsOther" xml:space="preserve">
-    <value>它运行的是启动时的命令：{0}</value>
-  </data>
-  <data name="ServerNothing" xml:space="preserve">
-    <value>尚无输出。</value>
-  </data>
-  <data name="ServerNotRunning" xml:space="preserve">
-    <value>未在运行。启动它即可查看输出。</value>
-  </data>
-  <data name="ServerOutput" xml:space="preserve">
-    <value>输出</value>
-  </data>
-  <data name="RunsTitle" xml:space="preserve">
-    <value>服务器</value>
-  </data>
-  <data name="RunsNone" xml:space="preserve">
-    <value>暂无。</value>
-  </data>
-  <data name="RunsAddSuggested" xml:space="preserve">
-    <value>添加 {0}</value>
-  </data>
-  <data name="RunsName" xml:space="preserve">
-    <value>名称</value>
-  </data>
-  <data name="RunsNameHint" xml:space="preserve">
-    <value>dev</value>
-  </data>
-  <data name="RunsCommand" xml:space="preserve">
-    <value>命令</value>
-  </data>
-  <data name="RunsCommandHint" xml:space="preserve">
-    <value>npm run dev</value>
-  </data>
-  <data name="RunsAdd" xml:space="preserve">
-    <value>添加</value>
-  </data>
-  <data name="RunsMost" xml:space="preserve">
-    <value>一个项目最多可以有 {0} 个。</value>
-  </data>
-  <data name="RunsNote" xml:space="preserve">
-    <value>在你工作时持续运行的命令，例如开发服务器或监视程序。它们显示在左侧项目下的最前面，你可以在那里启动它们并查看输出。Agentur 在项目文件夹中运行它们；代理可以看到它们、读取输出，并启动或重新启动它们，但不能更改它们。</value>
-  </data>
-  <data name="ServerInput" xml:space="preserve">
-    <value>服务器的输入</value>
-  </data>
-  <data name="ServerInputHint" xml:space="preserve">
-    <value>输入一行让它读取，然后按 Enter</value>
+  <data name="WorktreeOnBranch" xml:space="preserve">
+    <value>代理将在分支 {1} 上获得 {0} 的独立副本。其中不包含未提交的更改，也不包含 Git 忽略的文件，例如 .env 和 node_modules。</value>
   </data>
 </root>

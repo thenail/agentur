@@ -86,8 +86,17 @@ namespace winrt::Agentur::implementation
         bool m_editsKnown{ false };
         std::vector<::Agentur::Core::Git::Commit> m_commits;
         bool m_commitsKnown{ false };
-        /// What the commits were read at.
-        std::pair<std::wstring, int> m_commitsOf;
+        /// What the commits were read at, and what they came of.
+        std::wstring m_commitsOf, m_commitsCame;
+        std::wstring CommitsKey() const;
+        /// The branches, read when the commits are and every round. One
+        /// chosen whose commits are shown instead, those it has that the one
+        /// checked out has not; empty for the one checked out. It is kept
+        /// while the view is open on that folder, and not stored.
+        std::vector<::Agentur::Core::Git::Branch> m_branches;
+        bool m_branchesKnown{ false };
+        std::wstring m_branch;
+        void TakeBranches(std::vector<::Agentur::Core::Git::Branch> const& branches);
         std::map<std::wstring, std::vector<File>> m_inCommit;
         /// What the conversation did last, to see when it has done more.
         std::wstring m_did;

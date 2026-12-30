@@ -200,42 +200,101 @@ namespace winrt::Agentur::implementation
         return above != m_rows.rend() ? above->Id : std::wstring{};
     }
 
+    size_t MainWindow::SpotOf(size_t panel) const
+    {
+        auto last = m_panels.size() - 1, free = (std::min)(m_free, last);
+        return panel == last ? free : panel < free ? panel : panel + 1;
+    }
+
+    size_t MainWindow::PanelOn(size_t spot) const
+    {
+        auto last = m_panels.size() - 1, free = (std::min)(m_free, last);
+        return spot == free ? last : spot < free ? spot : spot - 1;
+    }
+
+    std::vector<com_ptr<ChatPanel>> MainWindow::OnBoard() const
+    {
+        std::vector board(m_panels.begin(), m_panels.end() - 1);
+        board.insert(board.begin() + static_cast<ptrdiff_t>((std::min)(m_free, board.size())), m_panels.back());
+        return board;
+    }
+
+    void MainWindow::PutOnBoard(std::vector<com_ptr<ChatPanel>> board, com_ptr<ChatPanel> const& free)
+    {
+        auto active = m_active < m_panels.size() ? m_panels[m_active] : nullptr;
+        auto at = std::find(board.begin(), board.end(), free);
+        m_free = static_cast<size_t>(at - board.begin());
+        board.erase(at);
+        board.push_back(free);
+        m_panels = std::move(board);
+        auto still = std::find(m_panels.begin(), m_panels.end(), active);
+        m_active = still != m_panels.end() ? static_cast<size_t>(still - m_panels.begin()) : m_panels.size() - 1;
+    }
+
     void MainWindow::PinToBoard(std::wstring const& id, std::optional<size_t> at)
     {
         if (!m_services || id.empty()) return;
-        auto move = [this](size_t from, size_t to)
-        {
-            auto panel = m_panels[from];
-            m_panels.erase(m_panels.begin() + static_cast<ptrdiff_t>(from));
-            m_panels.insert(m_panels.begin() + static_cast<ptrdiff_t>(to), panel);
-        };
+        // At is a spot on the board as it will be.
         auto last = m_panels.size() - 1;
         auto from = PanelOf(id);
+        auto free = m_panels.back();
+        auto active = Panel();
+        auto board = OnBoard();
+        auto put = [&](com_ptr<ChatPanel> const& panel, size_t spot)
+        {
+            board.insert(board.begin() + static_cast<ptrdiff_t>((std::min)(spot, board.size())), panel);
+        };
         if (m_page != Shown::Chat) ShowPage(Shown::Chat, id);
         if (from && *from < last)
         {
-            auto to = at && *at < last ? *at : *from;
-            move(*from, to);
-            m_active = to;
+            auto panel = m_panels[*from];
+            if (at)
+            {
+                board.erase(std::find(board.begin(), board.end(), panel));
+                put(panel, *at);
+                PutOnBoard(std::move(board), free);
+            }
+            m_active = *PanelOf(id);
         }
         else if (m_panels.size() == Ui::Arrangement::Most)
         {
-            if (!at || *at >= last) return Open(id);
+            if (!at || PanelOn(*at) == last) return Open(id);
             // Never the same one in two chats.
-            if (from) m_panels[last]->Show(m_empty, {}, false);
-            m_active = *at;
+            if (from) free->Show(m_empty, {}, false);
+            m_active = PanelOn(*at);
             Panel()->Show(id);
         }
         else
         {
-            m_active = (std::min)(at.value_or(last), last);
+            // Without a spot, after the others, and before the free one if
+            // that one is last.
+            auto spot = at.value_or((std::min)(m_free, last) == last ? last : m_panels.size());
             if (from)
             {
-                // It stays as it is, with what is written in it; the last one is new.
-                AddPanel(m_panels.size())->Show(m_empty, {}, false);
-                move(last, m_active);
+                // It stays as it is, with what is written in it, pinned; a
+                // new one where it was shows what is chosen on the left.
+                auto now = std::find(board.begin(), board.end(), free) - board.begin();
+                auto fresh = AddPanel(m_panels.size());
+                fresh->Show(m_empty, {}, false);
+                board[static_cast<size_t>(now)] = fresh;
+                put(free, spot);
+                PutOnBoard(std::move(board), fresh);
             }
-            else AddPanel(m_active)->Show(id);
+            else
+            {
+                auto panel = AddPanel(m_panels.size());
+                panel->Show(id);
+                put(panel, spot);
+                PutOnBoard(std::move(board), free);
+            }
+            m_active = *PanelOf(id);
+        }
+        // Dragged, the one that was in use stays so, and what is chosen on
+        // the left with it; the free one, if that now has the dragged one.
+        if (at)
+        {
+            auto still = std::find(m_panels.begin(), m_panels.end(), active);
+            m_active = still != m_panels.end() && (*still)->Id() != id ? static_cast<size_t>(still - m_panels.begin()) : m_panels.size() - 1;
         }
         // The last one has nothing to show before there is an empty conversation.
         if (m_empty.empty() && m_panels.back()->Id().empty()) m_services->Send(Link::Make(Link::Type::NewConversation));
@@ -251,8 +310,11 @@ namespace winrt::Agentur::implementation
     {
         std::vector<std::wstring> board;
         for (size_t i = 0; i + 1 < m_panels.size(); ++i) board.push_back(m_panels[i]->Id());
-        if (m_services->Settings.Board == board) return;
+        // Last: -1, so that it stays last.
+        auto free = m_free < m_panels.size() - 1 ? static_cast<int>(m_free) : -1;
+        if (m_services->Settings.Board == board && m_services->Settings.BoardFree == free) return;
         m_services->Settings.Board = std::move(board);
+        m_services->Settings.BoardFree = free;
         m_services->SaveSettings();
     }
 
@@ -270,6 +332,9 @@ namespace winrt::Agentur::implementation
     {
         if (index + 1 >= m_panels.size()) return;
         auto panel = m_panels[index];
+        // The free one keeps its spot among those left.
+        m_free = SpotOf(m_panels.size() - 1);
+        if (SpotOf(index) < m_free) --m_free;
         m_panels.erase(m_panels.begin() + static_cast<ptrdiff_t>(index));
         uint32_t at = 0;
         if (Chats().Children().IndexOf(*panel, at)) Chats().Children().RemoveAt(at);
@@ -328,7 +393,7 @@ namespace winrt::Agentur::implementation
         if (width <= 0) return;
         PlaceChanges();
         if (ChangesPlace().Visibility() == Visibility::Visible) width -= ChangesColumn().Width().Value;
-        auto made = Ui::Arrangement::Of(count, static_cast<int>(m_active), width, height);
+        auto made = Ui::Arrangement::Of(count, static_cast<int>(SpotOf(m_active)), width, height);
         auto columns = Chats().ColumnDefinitions();
         auto rows = Chats().RowDefinitions();
         while (static_cast<int>(columns.Size()) > made.Columns) columns.RemoveAtEnd();
@@ -343,7 +408,8 @@ namespace winrt::Agentur::implementation
         PlaceChatSplitters(made);
         for (size_t i = 0; i < m_panels.size(); ++i)
         {
-            auto const& place = made.Places[i];
+            auto spot = SpotOf(i);
+            auto const& place = made.Places[spot];
             auto panel = m_panels[i];
             Agentur::ChatPanel element = *panel;
             Grid::SetRow(element, place.Row);
@@ -351,7 +417,7 @@ namespace winrt::Agentur::implementation
             Grid::SetColumnSpan(element, place.Columns);
             element.Visibility(place.Shown ? Visibility::Visible : Visibility::Collapsed);
             panel->SetPlace(count > 1, i + 1 < m_panels.size(), i == m_active, !made.Tabs && place.Column > 0, !made.Tabs && place.Row > 0);
-            Automation::AutomationProperties::SetName(element, count > 1 ? Strings::Format(L"ChatNumber", { std::to_wstring(i + 1), std::to_wstring(count), panel->Title() }) : panel->Title());
+            Automation::AutomationProperties::SetName(element, count > 1 ? Strings::Format(L"ChatNumber", { std::to_wstring(spot + 1), std::to_wstring(count), panel->Title() }) : panel->Title());
         }
 
         Tabs().Visibility(made.Tabs ? Visibility::Visible : Visibility::Collapsed);
@@ -362,19 +428,19 @@ namespace winrt::Agentur::implementation
         while (items.Size() < m_panels.size()) items.Append(SelectorBarItem());
         for (uint32_t i = 0; i < items.Size(); ++i)
         {
-            auto title = m_panels[i]->Title();
+            auto title = m_panels[PanelOn(i)]->Title();
             if (title.size() > 28) title = title.substr(0, 27) + L"\x2026";
             if (items.GetAt(i).Text() != title) items.GetAt(i).Text(title);
         }
-        Tabs().SelectedItem(items.GetAt(static_cast<uint32_t>(m_active)));
+        Tabs().SelectedItem(items.GetAt(static_cast<uint32_t>(SpotOf(m_active))));
         m_syncing = was;
     }
 
     void MainWindow::OnTabChanged(SelectorBar const&, SelectorBarSelectionChangedEventArgs const&)
     {
         uint32_t index = 0;
-        if (m_syncing || !Tabs().Items().IndexOf(Tabs().SelectedItem(), index)) return;
-        Choose(index);
+        if (m_syncing || !Tabs().Items().IndexOf(Tabs().SelectedItem(), index) || index >= m_panels.size()) return;
+        Choose(PanelOn(index));
         Panel()->FocusComposer();
     }
 
@@ -418,9 +484,10 @@ namespace winrt::Agentur::implementation
             auto item = Nav().SelectedItem().try_as<NavigationViewItem>();
             (item ? item : Nav().IsPaneOpen() ? NavAdd() : m_newItem).Focus(FocusState::Keyboard);
         }
-        else if (auto index = static_cast<size_t>(key[0] - L'1'); index < m_panels.size() && m_page == Shown::Chat)
+        else if (auto spot = static_cast<size_t>(key[0] - L'1'); spot < m_panels.size() && m_page == Shown::Chat)
         {
-            Choose(index);
+            // In the order they stand on the board.
+            Choose(PanelOn(spot));
             Panel()->FocusComposer();
         }
     }
@@ -551,27 +618,40 @@ namespace winrt::Agentur::implementation
     {
         auto last = m_panels.size() - 1;
         auto from = PanelOf(id);
-        bool pinned = from && *from < last, full = m_panels.size() == Ui::Arrangement::Most;
-        m_drag.At.reset();
-        for (size_t i = 0; i < m_panels.size(); ++i)
+        bool pinned = from && *from < last, full = m_panels.size() == Ui::Arrangement::Most, adds = !pinned && !full;
+        auto width = Chats().ActualWidth(), height = Chats().ActualHeight();
+        auto count = static_cast<int>(m_panels.size() + (adds ? 1 : 0));
+        // The spot on the board as it will be that the pointer is over, that
+        // of the chat that shows what is chosen on the left too: there it is
+        // pinned, and that one goes beside it.
+        std::optional<size_t> over;
+        auto to = Chats().TransformToVisual(Nav()).TransformPoint({ 0, 0 });
+        double x = at.X - to.X, y = at.Y - to.Y;
+        if (Chats().IsLoaded() && x >= 0 && y >= 0 && x < width && y < height)
         {
-            Agentur::ChatPanel element = *m_panels[i];
-            if (element.Visibility() != Visibility::Visible || !element.IsLoaded()) continue;
-            auto to = element.TransformToVisual(Nav()).TransformPoint({ 0, 0 });
-            if (at.X < to.X || at.Y < to.Y || at.X >= to.X + element.ActualWidth() || at.Y >= to.Y + element.ActualHeight()) continue;
-            if (pinned ? i < last && i != *from : !full || i < last) m_drag.At = i;
+            auto made = Ui::Arrangement::Of(count, static_cast<int>(SpotOf(m_active)), width, height);
+            if (made.Tabs) over = SpotOf(m_active);
+            else
+            {
+                auto column = static_cast<int>(x * made.Columns / width), row = static_cast<int>(y * made.Rows / height);
+                for (size_t i = 0; i < made.Places.size(); ++i)
+                    if (auto const& each = made.Places[i]; row == each.Row && column >= each.Column && column < each.Column + each.Columns) over = i;
+            }
         }
+        m_drag.At.reset();
+        // Not where it is already.
+        if (over && !(pinned && *over == SpotOf(*from)) && !(full && from && PanelOn(*over) == last)) m_drag.At = over;
         // Where it would land is shown from the beginning, if there is a place free.
-        bool shown = m_drag.At || (!pinned && !full);
+        bool shown = m_drag.At || adds;
         DropZone().Visibility(shown ? Visibility::Visible : Visibility::Collapsed);
         if (!shown) return;
-        auto place = m_drag.At.value_or(last);
-        auto width = Chats().ActualWidth(), height = Chats().ActualHeight();
-        auto made = Ui::Arrangement::Of(static_cast<int>(m_panels.size()) + (pinned || full ? 0 : 1), static_cast<int>(place), width, height);
+        // As PinToBoard puts one without a spot.
+        auto spot = m_drag.At.value_or((std::min)(m_free, last) == last ? last : m_panels.size());
+        auto made = Ui::Arrangement::Of(count, static_cast<int>(spot), width, height);
         double left = 0, top = 0;
         if (!made.Tabs)
         {
-            auto const& lands = made.Places[place];
+            auto const& lands = made.Places[spot];
             width /= made.Columns;
             height /= made.Rows;
             left = width * lands.Column;
@@ -582,7 +662,7 @@ namespace winrt::Agentur::implementation
         DropZone().Width((std::max)(0.0, width - 16));
         DropZone().Height((std::max)(0.0, height - 16));
         DropZone().Opacity(m_drag.At ? .94 : .5);
-        DropText().Text(pinned ? Strings::Get(L"DropMove") : full ? Strings::Format(L"DropReplace", { m_panels[place]->Title() }) : Strings::Get(L"DropPin"));
+        DropText().Text(pinned ? Strings::Get(L"DropMove") : full ? Strings::Format(L"DropReplace", { m_panels[PanelOn(spot)]->Title() }) : Strings::Get(L"DropPin"));
     }
 
     void MainWindow::OnLetGo(Input::PointerRoutedEventArgs const&)
@@ -783,20 +863,21 @@ namespace winrt::Agentur::implementation
         hear(m_services->UsageChanged, [this] { OnUse(); });
         hear(m_services->ReportArrived, [this](Value const& message) { OnReport(message); });
         hear(m_services->ServersArrived, [this](Value const& message) { OnServers(message); });
-        hear(m_services->DevServersChanged, [this]
+        hear(m_services->TerminalsChanged, [this](std::wstring const& opened)
         {
             DrawSoon();
-            if (m_page == Shown::Server)
+            // The one the user has just opened is on show.
+            if (!opened.empty()) return ShowTerminal(opened);
+            if (m_page == Shown::Terminal)
             {
                 // One that is gone leaves the chats on show.
-                if (!ServerStatus(m_server)) return ShowPage(Shown::Chat);
-                DrawServer();
+                if (!TerminalStatus(m_terminal)) return ShowPage(Shown::Chat);
+                DrawTerminal();
             }
-            DrawProjectSettings();
         });
-        hear(m_services->ServerOutputArrived, [this](Value const& message)
+        hear(m_services->TerminalOutputArrived, [this](Value const& message)
         {
-            if (m_list && m_page == Shown::Server && TextOf(message, L"id") == m_server) m_list->Output(message);
+            if (m_list && m_page == Shown::Terminal && TextOf(message, L"id") == m_terminal) m_list->Output(message);
         });
         hear(m_services->SettingsChanged, [this]
         {
@@ -878,6 +959,7 @@ namespace winrt::Agentur::implementation
                 if (m_active == at) ++m_active;
                 AddPanel(at)->Show(id, {}, false);
             }
+        m_free = m_services->Settings.BoardFree < 0 ? SIZE_MAX : static_cast<size_t>(m_services->Settings.BoardFree);
         // What the last chat had. It may have been pinned since.
         if (PanelOf(last)) last.clear();
         // Settings asked for from the tray stays, with the chat behind it.
@@ -977,7 +1059,7 @@ namespace winrt::Agentur::implementation
     {
         bool compact = !Nav().IsPaneOpen();
         m_model.SetConversations(m_services->Conversations);
-        m_model.SetServers(m_services->DevServers);
+        m_model.SetTerminals(m_services->Terminals);
         m_model.SetProjects(m_services->Projects);
         m_model.SetTakes(m_services->Takes);
         std::map<long long, int> files;
@@ -1024,8 +1106,10 @@ namespace winrt::Agentur::implementation
             {
                 drawn.Item = NavigationViewItem();
                 drawn.Item.Tag(box_value(key));
-                if (row.Is != RowKind::Conversation) drawn.Item.SelectsOnInvoked(false);
-                if (row.Is == RowKind::Conversation || row.Is == RowKind::Project || row.Is == RowKind::Server)
+                // A terminal has a page of its own, and is marked while it is on show: the list
+                // will not mark a row that does not select (Select).
+                if (row.Is != RowKind::Conversation && row.Is != RowKind::Terminal) drawn.Item.SelectsOnInvoked(false);
+                if (row.Is == RowKind::Conversation || row.Is == RowKind::Project || row.Is == RowKind::Terminal)
                     drawn.Item.ContextRequested([this](UIElement const& sender, Input::ContextRequestedEventArgs const& e) { OpenMenu(sender.as<NavigationViewItem>(), e); });
                 if (row.Is == RowKind::Conversation)
                 {
@@ -1062,12 +1146,12 @@ namespace winrt::Agentur::implementation
     void MainWindow::Select()
     {
         MarkAll();
-        if (m_page == Shown::Server)
+        if (m_page == Shown::Terminal)
         {
-            Row server;
-            server.Is = RowKind::Server;
-            server.Id = m_server;
-            auto drawn = m_drawn.find(KeyOf(server));
+            Row terminal;
+            terminal.Is = RowKind::Terminal;
+            terminal.Id = m_terminal;
+            auto drawn = m_drawn.find(KeyOf(terminal));
             auto item = drawn != m_drawn.end() ? drawn->second.Item : nullptr;
             m_syncing = true;
             if (Nav().SelectedItem() != item) Nav().SelectedItem(item);
@@ -1184,9 +1268,9 @@ namespace winrt::Agentur::implementation
             Grid::SetColumn(end, 1);
             line.Children().Append(end);
         }
-        else if (row.Is == RowKind::Server)
+        else if (row.Is == RowKind::Terminal)
         {
-            // Its name, and at the end how it is when it runs or has failed.
+            // Its name, and at the end whether something runs in it, or it has failed.
             auto title = text(row.Title, nullptr);
             title.VerticalAlignment(VerticalAlignment::Center);
             line.Children().Append(title);
@@ -1268,7 +1352,7 @@ namespace winrt::Agentur::implementation
         item.Content(line);
         line.Opacity(row.Gone ? 0.6 : 1);
 
-        bool inside = !compact && (row.Is == RowKind::Conversation || row.Is == RowKind::More || row.Is == RowKind::Server);
+        bool inside = !compact && (row.Is == RowKind::Conversation || row.Is == RowKind::More || row.Is == RowKind::Terminal);
         // The signs stand under the projects' folders, open or not, so that the
         // titles are in line and nothing moves when they are left out.
         if (row.Is == RowKind::More && compact)
@@ -1281,15 +1365,15 @@ namespace winrt::Agentur::implementation
         else if (!drawn.Shows.Id.size() || drawn.Shows.Shows != row.Shows || drawn.Compact != compact)
         {
             // A closed project speaks for its conversations when there is no room beside it.
-            if (row.Is == RowKind::Server && row.Shows == Ui::Sign::None)
+            if (row.Is == RowKind::Terminal && row.Shows == Ui::Sign::None)
             {
-                // Stopped: what it is, since there is nothing to tell of how.
+                // Idle: what it is, since there is nothing to tell of how.
                 FontIcon prompt;
                 prompt.Glyph(L"\xE756");
                 prompt.Style(style(L"SecondaryIcon"));
                 item.Icon(prompt);
             }
-            else if (row.Is == RowKind::More || row.Is == RowKind::Conversation || row.Is == RowKind::Server || (compact && row.Is == RowKind::Project && row.Shows != Ui::Sign::None))
+            else if (row.Is == RowKind::More || row.Is == RowKind::Conversation || row.Is == RowKind::Terminal || (compact && row.Is == RowKind::Project && row.Shows != Ui::Sign::None))
                 item.Icon(::Agentur::Icons::Of(row.Shows, !compact));
             else if (row.Is == RowKind::Place)
             {
@@ -1419,25 +1503,18 @@ namespace winrt::Agentur::implementation
             add(L"MenuHideOlder", [this, older = std::move(older)] { for (auto const& each : older) Hide(each); }, any);
             add(L"MenuHide", [this, row] { Hide(row.Id); });
         }
-        else if (row.Is == RowKind::Server)
+        else if (row.Is == RowKind::Terminal)
         {
-            auto status = ServerStatus(row.Id);
-            bool running = status && TextOf(*status, L"state") == L"running";
-            if (running)
-            {
-                add(L"ServerStop", [this, row] { DoServer(L"stop", row.Id); });
-                add(L"ServerRestart", [this, row] { DoServer(L"restart", row.Id); });
-            }
-            else add(L"ServerStart", [this, row] { DoServer(L"start", row.Id); }, !row.Gone);
-            if (running && !TextOf(*status, L"url").empty()) add(L"ServerOpen", [this, row] { DoServer(L"open", row.Id); });
+            add(L"TerminalNew", [this, row] { NewTerminal(row.Under); }, !row.Gone);
             menu.Items().Append(MenuFlyoutSeparator());
-            add(L"ServerEdit", [this, row] { DoServer(L"settings", row.Id); });
+            add(L"TerminalClose", [this, row] { DoTerminal(L"close", row.Id); });
         }
         else
         {
             auto id = std::stoll(row.Id);
             auto folder = row.Tip;
             add(L"NewConversation", [this, folder] { BeginNew(folder); }, !row.Gone);
+            add(L"TerminalNew", [this, id] { NewTerminal(id); }, !row.Gone);
             auto repository = m_services->Git->Of(folder);
             bool git = !row.Gone && repository && repository->Git;
             if (git) add(L"NewInCopy", [this, folder] { NewCopyAsync(folder); }, !repository->Now.Commit.empty());
@@ -1819,9 +1896,9 @@ namespace winrt::Agentur::implementation
             DispatcherQueue().TryEnqueue([strong = get_strong(), id = std::stoll(row.Id), open = row.Open] { strong->PressProject(id, open); });
             return;
         }
-        else if (row.Is == RowKind::Server)
+        else if (row.Is == RowKind::Terminal)
         {
-            DispatcherQueue().TryEnqueue([strong = get_strong(), id = row.Id] { strong->ShowServer(id); });
+            DispatcherQueue().TryEnqueue([strong = get_strong(), id = row.Id] { strong->ShowTerminal(id); });
             return;
         }
         else if (row.Is == RowKind::More) m_model.ShowMore(row.Under);
@@ -1972,7 +2049,7 @@ namespace winrt::Agentur::implementation
         {
             if (each.Project && std::none_of(m_services->Projects.begin(), m_services->Projects.end(), [&](auto const& project) { return project.Id == each.Project && !project.Hidden; })) return false;
             if (each.Of.empty() || each.Of == New) return true;
-            if (each.Page == Shown::Server) return ServerStatus(each.Of) != nullptr;
+            if (each.Page == Shown::Terminal) return TerminalStatus(each.Of) != nullptr;
             auto status = Status(each.Of);
             return status && !IsSet(*status, L"hidden");
         }, now);
@@ -1993,8 +2070,8 @@ namespace winrt::Agentur::implementation
             case Shown::Plans: return ShowPlansPage();
             case Shown::Todo: return ShowTodo();
             case Shown::Permissions: return ShowPermissions();
-            case Shown::Server:
-                if (ServerStatus(to->Of)) return ShowServer(to->Of);
+            case Shown::Terminal:
+                if (TerminalStatus(to->Of)) return ShowTerminal(to->Of);
                 break;
             case Shown::Tokens:
                 ShowTokens(to->Of, to->Project, to->Tab == ProjectTab::Tasks);
@@ -2038,7 +2115,7 @@ namespace winrt::Agentur::implementation
         // Another chat on the board may have been chosen since it was shown.
         auto from = m_page == Shown::Chat ? chats : m_place;
         m_page = page;
-        m_place = page == Shown::Tokens ? Place{ page, m_tokensOf, m_tokensProject, m_projectTab } : page == Shown::Server ? Place{ page, m_server } : page != Shown::Chat ? Place{ page } : !chat ? chats : *chat == New ? Place{ page, New } : PlaceOf(*chat);
+        m_place = page == Shown::Tokens ? Place{ page, m_tokensOf, m_tokensProject, m_projectTab } : page == Shown::Terminal ? Place{ page, m_terminal } : page != Shown::Chat ? Place{ page } : !chat ? chats : *chat == New ? Place{ page, New } : PlaceOf(*chat);
         // The first conversation takes the place of none.
         bool first = page == Shown::Chat && from.Page == Shown::Chat && from.Of.empty();
         if (!std::exchange(m_returning, false) && !first) m_visited.Leave(from, m_place);

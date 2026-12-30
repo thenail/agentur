@@ -155,7 +155,7 @@
     <ClInclude Include="Event.h" />
     <ClInclude Include="ChatProbe.h" />
     <ClInclude Include="Conversations.h" />
-    <ClInclude Include="DevServers.h" />
+    <ClInclude Include="Terminals.h" />
     <ClInclude Include="Host.h" />
     <ClInclude Include="Icons.h" />
     <ClInclude Include="Rings.h" />
@@ -185,6 +185,7 @@
     <ClInclude Include="Trace.h" />
     <ClInclude Include="TrayIcon.h" />
     <ClInclude Include="Native\ChildProcess.h" />
+    <ClInclude Include="Native\PseudoConsole.h" />
     <ClInclude Include="Native\Crash.h" />
     <ClInclude Include="Native\Editor.h" />
     <ClInclude Include="Native\Files.h" />
@@ -229,12 +230,12 @@
     <ClCompile Include="Conversations.Git.cpp" />
     <ClCompile Include="Conversations.Agents.cpp" />
     <ClCompile Include="Conversations.Others.cpp" />
-    <ClCompile Include="DevServers.cpp" />
+    <ClCompile Include="Terminals.cpp" />
     <ClCompile Include="MainWindow.Agents.cpp" />
     <ClCompile Include="Native\Credentials.cpp" />
     <ClCompile Include="MainWindow.Git.cpp" />
     <ClCompile Include="MainWindow.Lists.cpp" />
-    <ClCompile Include="MainWindow.Servers.cpp" />
+    <ClCompile Include="MainWindow.Terminals.cpp" />
     <ClCompile Include="ListPage.xaml.cpp">
       <DependentUpon>ListPage.xaml</DependentUpon>
     </ClCompile>
@@ -264,6 +265,7 @@
     <ClCompile Include="Strings.cpp" />
     <ClCompile Include="TrayIcon.cpp" />
     <ClCompile Include="Native\ChildProcess.cpp" />
+    <ClCompile Include="Native\PseudoConsole.cpp" />
     <ClCompile Include="Native\Crash.cpp" />
     <ClCompile Include="Native\Editor.cpp" />
     <ClCompile Include="Native\Files.cpp" />
@@ -318,8 +320,11 @@
   <ItemGroup>
     <None Include="packages.config" />
     <!-- The chat page, served to the web view from beside the exe. -->
-    <CopyFileToFolders Include="Chat\chat.html;Chat\chat.css;Chat\chat.js;Chat\blocks.js;Chat\git.html;Chat\git.css;Chat\git.js;Chat\list.html;Chat\list.css;Chat\list.js;..\..\third_party\highlight\highlight.min.js;..\..\third_party\highlight\powershell.min.js;..\..\third_party\highlight\dos.min.js">
+    <CopyFileToFolders Include="Chat\chat.html;Chat\chat.css;Chat\chat.js;Chat\blocks.js;Chat\git.html;Chat\git.css;Chat\git.js;Chat\list.html;Chat\list.css;Chat\list.js;..\..\third_party\highlight\highlight.min.js;..\..\third_party\highlight\powershell.min.js;..\..\third_party\highlight\dos.min.js;..\..\third_party\xterm\xterm.min.js;..\..\third_party\xterm\addon-fit.min.js;..\..\third_party\xterm\xterm.css">
       <DestinationFolders>$(OutDir)Chat</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\third_party\xterm\LICENSE">
+      <DestinationFolders>$(OutDir)licenses\xterm.js</DestinationFolders>
     </CopyFileToFolders>
     <!-- Both the page's and the window's. -->
     <CopyFileToFolders Include="..\..\third_party\fluent-icons\icons\*.svg">
@@ -370,6 +375,7 @@
     <Notice Include="..\..\third_party\github-vscode-theme\LICENSE" Title="GitHub Theme for VS Code: the colors of the theme Midnight" />
     <Notice Include="..\..\third_party\fluent-icons\LICENSE" Title="Fluent UI System Icons" />
     <Notice Include="..\..\third_party\highlight\LICENSE" Title="highlight.js" />
+    <Notice Include="..\..\third_party\xterm\LICENSE" Title="xterm.js" />
     <Notice Include="..\..\third_party\md4c\LICENSE.md" Title="md4c" />
     <Notice Include="$(PackagesDir)Microsoft.WindowsAppSDK.WinUI.2.3.9\license.txt" Title="Windows App SDK" />
     <Notice Include="$(PackagesDir)Microsoft.WindowsAppSDK.WinUI.2.3.9\NOTICE.txt" Title="Windows App SDK: notices for WinUI" />

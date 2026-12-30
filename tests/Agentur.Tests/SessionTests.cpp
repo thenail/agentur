@@ -253,6 +253,18 @@ TEST(Session_LostWorkIsNamed)
     CHECK_EQ(std::wstring(L"Ended together with Claude Code: Dev server"), TextOf(Chat::Describe(lost[0], Recording::English()), L"line"));
 }
 
+TEST(Session_TaskSummaryIsProgress)
+{
+    auto played = Working();
+    played->Say(R"({"type":"assistant","message":{"id":"m","content":[{"type":"tool_use","id":"a1","name":"Agent","input":{"description":"Look"}}]}})");
+    played->Say(R"({"type":"system","subtype":"task_summary","task_id":"t","tool_use_id":"a1","detail":"Searching for 0,5 m","written_at":"2026-12-29T17:41:44.012Z"})");
+    // No card of its own: what it says is on the line of the call.
+    CHECK(played->All(Kind::Notice, L"other").empty());
+    auto call = std::find_if(played->Of->Items().begin(), played->Of->Items().end(), [](Item const& item) { return item.Id == L"a1"; });
+    CHECK(call != played->Of->Items().end());
+    CHECK_EQ(std::wstring(L"Searching for 0,5 m"), TextOf(call->Details, L"progress"));
+}
+
 TEST(Session_TaskListIsOneItem)
 {
     auto played = Play(L"tasks");

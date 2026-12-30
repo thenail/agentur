@@ -69,7 +69,12 @@ namespace winrt::Agentur::implementation
         m_rounds.Interval(std::chrono::seconds(10));
         m_rounds.Tick([this](auto&&, auto&&)
         {
-            if (m_services->Settings.Trusts(m_folder)) m_services->Git->Look(m_folder, Repositories::Why::Step);
+            if (!m_services->Settings.Trusts(m_folder)) return;
+            m_services->Git->Look(m_folder, Repositories::Why::Step);
+            // An agent in a worktree commits on its branch without anything
+            // here changing.
+            m_branchesKnown = false;
+            Fetch();
         });
         // White until it has been drawn, otherwise.
         ::Agentur::WebPage::Paint(Page(), ActualTheme() == ElementTheme::Dark);
@@ -179,6 +184,10 @@ namespace winrt::Agentur::implementation
                 m_commits.clear();
                 m_inCommit.clear();
                 m_commitsKnown = false;
+                m_commitsCame.clear();
+                m_branches.clear();
+                m_branchesKnown = false;
+                m_branch.clear();
             }
             m_folder = folder;
             m_conversation = conversation;
@@ -227,18 +236,55 @@ namespace winrt::Agentur::implementation
         }
         else if (repository && repository->Git)
         {
-            auto now = std::pair{ repository->Now.Commit, repository->Now.Ahead };
+            if (!std::exchange(m_branchesKnown, true))
+                m_services->Git->Branches(m_folder, [weak, folder = m_folder](std::vector<Core::Git::Branch> const& branches)
+                {
+                    auto self = weak.get();
+                    if (!self || self->m_heard.empty() || self->m_folder != folder) return;
+                    self->TakeBranches(branches);
+                });
+            auto now = CommitsKey();
             if (m_commitsKnown && m_commitsOf == now) return;
             m_commitsKnown = true;
             m_commitsOf = now;
-            m_services->Git->Commits(m_folder, [weak, folder = m_folder](std::vector<Core::Git::Commit> const& commits)
+            m_services->Git->Commits(m_folder, [weak, folder = m_folder, now](std::vector<Core::Git::Commit> const& commits)
             {
                 auto self = weak.get();
-                if (!self || self->m_heard.empty() || self->m_folder != folder) return;
+                // Not of a branch that is no longer the one chosen.
+                if (!self || self->m_heard.empty() || self->m_folder != folder || self->m_commitsOf != now) return;
                 self->m_commits = commits;
+                self->m_commitsCame = now;
                 self->Draw();
-            });
+            }, m_branch);
         }
+    }
+
+    std::wstring ChangesPanel::CommitsKey() const
+    {
+        auto repository = m_services->Git->Of(m_folder);
+        if (!repository) return {};
+        auto key = repository->Now.Commit + L"\n" + std::to_wstring(repository->Now.Ahead) + L"\n" + m_branch;
+        // Another branch's commits change with it.
+        for (auto const& each : m_branches)
+            if (!each.Remote && each.Name == m_branch) key += L"\n" + each.Commit;
+        return key;
+    }
+
+    void ChangesPanel::TakeBranches(std::vector<Core::Git::Branch> const& branches)
+    {
+        bool same = branches == m_branches;
+        m_branches = branches;
+        auto repository = m_services->Git->Of(m_folder);
+        auto current = repository ? repository->Now.Branch : std::wstring();
+        // One that is gone, or checked out here now, is the one checked out.
+        if (!m_branch.empty() && (m_branch == current || std::none_of(m_branches.begin(), m_branches.end(), [&](auto const& each) { return !each.Remote && each.Name == m_branch; })))
+        {
+            m_branch.clear();
+            same = false;
+        }
+        if (same) return;
+        Fetch();
+        Draw();
     }
 
     void ChangesPanel::OnEdits(Value const& message)
@@ -310,6 +356,15 @@ namespace winrt::Agentur::implementation
             auto commits = Value::MakeObject();
             commits.Set(L"commits", Core::Git::CommitRows(m_commits, Core::Time::Now(), say, Strings::Language()));
             if (repository->Now.Commit.empty()) commits.Set(L"nothing", Strings::Get(L"NoCommits"));
+            else if (!m_branch.empty() && m_commits.empty() && m_commitsCame == m_commitsOf) commits.Set(L"nothing", Strings::Format(L"BranchAllHere", { Core::Chat::Visible(m_branch) }));
+            if (auto choices = Core::Git::BranchChoices(m_branches, now.Branch, say); !choices.Items().empty())
+            {
+                auto branches = Value::MakeObject();
+                branches.Set(L"label", Strings::Get(L"BranchPick"));
+                branches.Set(L"chosen", m_branch);
+                branches.Set(L"choices", choices);
+                commits.Set(L"branches", branches);
+            }
             view.Set(L"history", commits);
             auto headings = Value::MakeObject();
             headings.Set(L"now", Strings::Get(L"GitTab_now"));
@@ -528,6 +583,18 @@ namespace winrt::Agentur::implementation
         else if (type == L"unchore")
         {
             if (auto found = m_services->Chores.find(m_folder); found != m_services->Chores.end() && !found->second.Running) m_services->Chores.erase(found);
+            Draw();
+        }
+        else if (type == L"branch")
+        {
+            // Only one that is here, and not the one checked out, which is "".
+            auto repository = m_services->Git->Of(m_folder);
+            bool here = std::any_of(m_branches.begin(), m_branches.end(), [&](auto const& each) { return !each.Remote && each.Name == id; });
+            if (!id.empty() && (!here || !repository || id == repository->Now.Branch)) id.clear();
+            if (id == m_branch) return;
+            m_branch = id;
+            m_commits.clear();
+            Fetch();
             Draw();
         }
         else if (type == L"commit")

@@ -246,14 +246,14 @@ namespace winrt::Agentur::implementation
         else if (type == Link::Type::Tokens) m_services.TokensArrived(message);
         else if (type == Link::Type::Report) m_services.ReportArrived(message);
         else if (type == Link::Type::Servers) m_services.ServersArrived(message);
-        else if (type == Link::Type::DevServers)
+        else if (type == Link::Type::TerminalList)
         {
-            m_services.DevServers.clear();
-            if (auto all = message.Find(L"servers"))
-                for (auto const& each : all->Items()) m_services.DevServers.push_back(each);
-            m_services.DevServersChanged();
+            m_services.Terminals.clear();
+            if (auto all = message.Find(L"terminals"))
+                for (auto const& each : all->Items()) m_services.Terminals.push_back(each);
+            m_services.TerminalsChanged(::Agentur::Core::Json::TextOf(message, L"opened"));
         }
-        else if (type == Link::Type::ServerOutput) m_services.ServerOutputArrived(message);
+        else if (type == Link::Type::TerminalOutput) m_services.TerminalOutputArrived(message);
         else if (type == Link::Type::HandOver) m_services.HandedOver(message);
         else if (type == Link::Type::Worktree) m_services.WorktreeAnswered(message);
         else if (type == Link::Type::Items) m_services.ItemsArrived(message);

@@ -1986,94 +1986,46 @@
   <data name="ReadsFoldersNote" xml:space="preserve">
     <value>Such as specifications, designs or a library kept elsewhere. {0} and {1} may read in them without asking, the next time they start; changes there are asked for as in the project. {2} does not get them.</value>
   </data>
-  <data name="ServerRunning" xml:space="preserve">
+  <data name="TerminalName" xml:space="preserve">
+    <value>Terminal {0}</value>
+  </data>
+  <data name="TerminalNew" xml:space="preserve">
+    <value>New terminal</value>
+  </data>
+  <data name="TerminalClose" xml:space="preserve">
+    <value>Close terminal</value>
+  </data>
+  <data name="TerminalBusy" xml:space="preserve">
     <value>Running</value>
   </data>
-  <data name="ServerStopped" xml:space="preserve">
-    <value>Stopped</value>
-  </data>
-  <data name="ServerEnded" xml:space="preserve">
-    <value>Ended by itself</value>
-  </data>
-  <data name="ServerFailed" xml:space="preserve">
+  <data name="TerminalFailed" xml:space="preserve">
     <value>Failed</value>
   </data>
-  <data name="ServerFailedCode" xml:space="preserve">
-    <value>Failed with exit code {0}</value>
+  <data name="TerminalNoStart" xml:space="preserve">
+    <value>Windows could not start {0}.</value>
   </data>
-  <data name="ServerSpoken" xml:space="preserve">
-    <value>server</value>
+  <data name="TerminalQuit" xml:space="preserve">
+    <value>{0} in {1}, where a command is running</value>
   </data>
-  <data name="ServerQuit" xml:space="preserve">
-    <value>{0} in {1}, a server that is running</value>
+  <data name="ToMergeOne" xml:space="preserve">
+    <value>{0} commit to merge</value>
   </data>
-  <data name="ServerStart" xml:space="preserve">
-    <value>Start</value>
+  <data name="ToMergeMany" xml:space="preserve">
+    <value>{0} commits to merge</value>
   </data>
-  <data name="ServerStop" xml:space="preserve">
-    <value>Stop</value>
+  <data name="BranchPick" xml:space="preserve">
+    <value>Branch</value>
   </data>
-  <data name="ServerRestart" xml:space="preserve">
-    <value>Restart</value>
+  <data name="BranchAllHere" xml:space="preserve">
+    <value>Everything on {0} is here already.</value>
   </data>
-  <data name="ServerOpen" xml:space="preserve">
-    <value>Open in browser</value>
+  <data name="WorktreeBranch" xml:space="preserve">
+    <value>Branch</value>
   </data>
-  <data name="ServerEdit" xml:space="preserve">
-    <value>Change in the project&apos;s settings</value>
+  <data name="WorktreeNewBranch" xml:space="preserve">
+    <value>A new branch from the latest commit</value>
   </data>
-  <data name="ServerNoFolder" xml:space="preserve">
-    <value>The project&apos;s folder is not there.</value>
-  </data>
-  <data name="ServerNoStart" xml:space="preserve">
-    <value>Windows could not start it.</value>
-  </data>
-  <data name="ServerRunsOther" xml:space="preserve">
-    <value>It runs the command it had when it started: {0}</value>
-  </data>
-  <data name="ServerNothing" xml:space="preserve">
-    <value>Nothing written yet.</value>
-  </data>
-  <data name="ServerNotRunning" xml:space="preserve">
-    <value>It is not running. Start it to see what it writes.</value>
-  </data>
-  <data name="ServerOutput" xml:space="preserve">
-    <value>Output</value>
-  </data>
-  <data name="RunsTitle" xml:space="preserve">
-    <value>Servers</value>
-  </data>
-  <data name="RunsNone" xml:space="preserve">
-    <value>None yet.</value>
-  </data>
-  <data name="RunsAddSuggested" xml:space="preserve">
-    <value>Add {0}</value>
-  </data>
-  <data name="RunsName" xml:space="preserve">
-    <value>Name</value>
-  </data>
-  <data name="RunsNameHint" xml:space="preserve">
-    <value>dev</value>
-  </data>
-  <data name="RunsCommand" xml:space="preserve">
-    <value>Command</value>
-  </data>
-  <data name="RunsCommandHint" xml:space="preserve">
-    <value>npm run dev</value>
-  </data>
-  <data name="RunsAdd" xml:space="preserve">
-    <value>Add</value>
-  </data>
-  <data name="RunsMost" xml:space="preserve">
-    <value>A project can have no more than {0}.</value>
-  </data>
-  <data name="RunsNote" xml:space="preserve">
-    <value>Commands that keep running while you work, such as a dev server or a watcher. They are first under the project on the left, where you start them and see what they write. Agentur runs them in the project&apos;s folder; the agents can see them, read what they write, and start or restart them, but not change them.</value>
-  </data>
-  <data name="ServerInput" xml:space="preserve">
-    <value>Input for the server</value>
-  </data>
-  <data name="ServerInputHint" xml:space="preserve">
-    <value>Type a line for it to read, and press Enter</value>
+  <data name="WorktreeOnBranch" xml:space="preserve">
+    <value>The agent gets its own copy of {0}, on the branch {1}. Changes that are not committed are not in it, and neither are files that Git ignores, such as .env and node_modules.</value>
   </data>
 </root>

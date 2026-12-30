@@ -189,6 +189,67 @@ namespace Agentur::Core::Git
         return commits;
     }
 
+    std::vector<Branch> ParseBranches(std::string_view output)
+    {
+        std::vector<Branch> branches;
+        while (!output.empty())
+        {
+            auto line = Next(output, '\n');
+            auto ref = Next(line, '\0');
+            Branch branch;
+            constexpr std::string_view heads = "refs/heads/", remotes = "refs/remotes/";
+            if (ref.starts_with(heads)) ref.remove_prefix(heads.size());
+            else if (ref.starts_with(remotes))
+            {
+                ref.remove_prefix(remotes.size());
+                branch.Remote = true;
+                // "origin" alone, or what stands for its default branch.
+                if (ref.find('/') == std::string_view::npos || ref.ends_with("/HEAD")) continue;
+            }
+            else continue;
+            if (ref.empty()) continue;
+            branch.Name = Json::FromUtf8(ref);
+            branch.Commit = Json::FromUtf8(Next(line, '\0'));
+            double seconds = 0;
+            auto time = Next(line, '\0');
+            std::from_chars(time.data(), time.data() + time.size(), seconds);
+            branch.Time = seconds * 1000;
+            branch.Worktree = Json::FromUtf8(Next(line, '\0'));
+            if (auto counts = Next(line, '\0'); !counts.empty())
+            {
+                auto space = counts.find(' ');
+                if (space != std::string_view::npos)
+                {
+                    branch.Ahead = Number(counts.substr(0, space));
+                    branch.Behind = Number(counts.substr(space + 1));
+                }
+            }
+            branches.push_back(std::move(branch));
+        }
+        return branches;
+    }
+
+    std::wstring LocalName(Branch const& branch)
+    {
+        return branch.Remote ? branch.Name.substr(branch.Name.find(L'/') + 1) : branch.Name;
+    }
+
+    std::vector<Branch> Startable(std::vector<Branch> const& branches)
+    {
+        std::vector<Branch> startable;
+        auto here = [&](std::wstring const& name)
+        {
+            return std::any_of(branches.begin(), branches.end(), [&](auto const& each) { return !each.Remote && each.Name == name; }) ||
+                   std::any_of(startable.begin(), startable.end(), [&](auto const& each) { return LocalName(each) == name; });
+        };
+        for (auto const& each : branches)
+            if (!each.Remote && each.Worktree.empty()) startable.push_back(each);
+        // One on two servers is offered once, from the first.
+        for (auto const& each : branches)
+            if (each.Remote && !here(LocalName(each))) startable.push_back(each);
+        return startable;
+    }
+
     std::wstring NameFrom(std::wstring_view text)
     {
         // Letters that are an a to z with something on it.

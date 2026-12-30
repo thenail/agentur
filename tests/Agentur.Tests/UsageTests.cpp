@@ -67,6 +67,66 @@ TEST(Usage_CountsWhatHasEnded)
     CHECK(Near(500 * Mega, first.Projects[1].Memory));
 }
 
+TEST(Usage_TheCommandCountsWhatItStarted)
+{
+    // The agent (1) and a server it started earlier (2), then a command (5)
+    // that started a compiler (6); another (7) came and went in between.
+    auto agent = One(1, L"Claude Code", 10), server = One(2, L"Node.js", 1);
+    server.Parent = 1;
+    Usage::Reading before{ 100, 4, false, { { L"a", 1, 1, 11, { agent, server } } } };
+    before.Groups[0].Commands = { { L"c", 5 } };
+    agent.Seconds = 12;
+    server.Seconds = 2;
+    auto shell = One(5, L"bash", 1, 10 * Mega), compiler = One(6, L"Compiler", 8, 200 * Mega);
+    shell.Parent = 1;
+    compiler.Parent = 5;
+    Usage::Reading now{ 110, 4, false, { { L"a", 1, 1, 31, { agent, server, shell, compiler } } } };
+    now.Groups[0].Commands = { { L"c", 5 } };
+    auto shares = Usage::Between(&before, now);
+    auto const& steps = shares.Conversations[0].Steps;
+    CHECK_EQ(size_t(1), steps.size());
+    // The job took 20 s, of which the agent and the server 3: 17 of 40.
+    CHECK(Near(42.5, steps.at(L"c").Cpu));
+    CHECK(Near(210 * Mega, steps.at(L"c").Memory));
+    CHECK_EQ(-1.0, steps.at(L"c").Gpu);
+    auto json = Json::WriteCompact(shares.ToJson());
+    CHECK_EQ(json, Json::WriteCompact(Usage::Shares::FromJson(*Json::Parse(json)).ToJson()));
+    CHECK(Near(42.5, Usage::Shares::FromJson(*Json::Parse(json)).Conversations[0].Steps.at(L"c").Cpu));
+
+    // Without a command, or before anything of it runs, there is none.
+    now.Groups[0].Commands.clear();
+    CHECK(Usage::Between(&before, now).Conversations[0].Steps.empty());
+    now.Groups[0].Commands = { { L"c", 9 } };
+    now.Groups[0].Processes.resize(2);
+    now.Groups[0].Seconds = 14;
+    CHECK(Usage::Between(&before, now).Conversations[0].Steps.empty());
+}
+
+TEST(Usage_EachCommandHasWhatItStarted)
+{
+    // A build in the background (b, from 10) and a command in the foreground
+    // (f, from 20) that the agent (1) started; each has a shell and what
+    // that started. The server (3) was there before both.
+    auto process = [](unsigned long id, unsigned long parent, long long began, double seconds)
+    {
+        auto one = One(id, L"p", seconds, Mega);
+        one.Parent = parent;
+        one.Began = began;
+        return one;
+    };
+    Usage::Group group{ L"a", 1, 1, -1, { process(1, 0, 1, 1), process(3, 1, 2, 1), process(11, 1, 11, 1), process(12, 11, 12, 1), process(13, 12, 25, 1),
+                                         process(21, 1, 21, 1), process(22, 21, 22, 1),
+                                         // Its number again, but older than its parent: another's.
+                                         process(14, 22, 15, 1) } };
+    group.Commands = { { L"b", 10 }, { L"f", 20 } };
+    auto whose = Usage::CommandsOf(group);
+    std::vector<int> expected{ -1, -1, 0, 0, 0, 1, 1, 0 };
+    CHECK(whose == expected);
+    auto shares = Usage::Between(nullptr, Usage::Reading{ 0, 1, false, { group } });
+    CHECK(Near(4 * Mega, shares.Conversations[0].Steps.at(L"b").Memory));
+    CHECK(Near(2 * Mega, shares.Conversations[0].Steps.at(L"f").Memory));
+}
+
 TEST(Usage_ANewAgentIsNotTheOldOne)
 {
     Usage::Reading before{ 0, 1, false, { { L"a", 1, 1, 90, { One(1, L"Claude Code", 90) } } } };

@@ -109,6 +109,9 @@ namespace Agentur::Native
         FILETIME began{}, ended{}, kernel{}, user{};
         GetProcessTimes(handle, &began, &ended, &kernel, &user);
         process.Began = Number(began);
+        // Which command it is for goes by who started it.
+        PROCESS_BASIC_INFORMATION about{};
+        if (NtQueryInformationProcess(handle, ProcessBasicInformation, &about, sizeof(about), nullptr) >= 0) process.Parent = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(about.Reserved3));
         process.Seconds = static_cast<double>(Number(kernel) + Number(user)) / 1e7;
         // Windows 10 has no private working set to tell of here.
         PROCESS_MEMORY_COUNTERS_EX2 memory{ sizeof(memory) };
@@ -267,6 +270,7 @@ namespace Agentur::Native
         for (auto const& agent : agents)
         {
             Group group{ agent.Conversation, agent.Project, agent.Run };
+            group.Commands = agent.Commands;
             for (auto id : agent.In->Processes())
             {
                 taken.insert(id);

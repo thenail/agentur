@@ -432,13 +432,31 @@ namespace Agentur
         }, std::move(then));
     }
 
-    void Repositories::Commits(std::wstring const& folder, std::function<void(std::vector<Core::Git::Commit> const&)> then)
+    void Repositories::Branches(std::wstring const& folder, std::function<void(std::vector<Core::Git::Branch> const&)> then)
+    {
+        Ask<std::vector<Core::Git::Branch>>([folder]
+        {
+            auto read = [&](wchar_t const* format)
+            {
+                return Git::Run(folder, { L"for-each-ref", L"--sort=-committerdate", L"--count=" + std::to_wstring(MostBranches), format, L"refs/heads/", L"refs/remotes/" });
+            };
+            auto told = read(Core::Git::BranchFormat);
+            // Before git 2.41, or before the first commit, it cannot count.
+            if (!told.Ok) told = read(Core::Git::OldBranchFormat);
+            if (!told.Ok) Trace::Log(L"git: no branches in " + folder);
+            return told.Ok ? Core::Git::ParseBranches(told.Text) : std::vector<Core::Git::Branch>();
+        }, std::move(then));
+    }
+
+    void Repositories::Commits(std::wstring const& folder, std::function<void(std::vector<Core::Git::Commit> const&)> then, std::wstring const& branch)
     {
         auto repository = Of(folder);
         if (!repository) return;
-        Ask<std::vector<Core::Git::Commit>>([folder, now = repository->Now]
+        Ask<std::vector<Core::Git::Commit>>([folder, now = repository->Now, branch]
         {
             if (now.Commit.empty()) return std::vector<Core::Git::Commit>();
+            // Of another, what it would bring if it were merged here.
+            if (!branch.empty()) return Log(folder, L"HEAD..refs/heads/" + branch, MostCommits);
             auto commits = Log(folder, L"HEAD", MostCommits);
             // Without a branch on a server there is nowhere to push to.
             if (now.Ahead > 0)

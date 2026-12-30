@@ -205,7 +205,7 @@ TEST(NoTechnicalText_EveryKindOfMessage)
 {
     for (auto type : { L"api_retry", L"auth_status", L"background_tasks_changed", L"compact_boundary", L"conversation_reset", L"informational",
                        L"local_command_output", L"model_refusal_fallback", L"model_refusal_no_fallback", L"notification", L"permission_denied",
-                       L"session_state_changed", L"vcs_state_changed", L"status", L"init", L"task_notification", L"task_progress", L"task_started", L"task_updated",
+                       L"session_state_changed", L"vcs_state_changed", L"status", L"init", L"task_notification", L"task_progress", L"task_summary", L"task_started", L"task_updated",
                        L"tool_progress", L"rate_limit_event", L"hook_response", L"hook_started", L"session_writes_lost", L"memory_recall",
                        L"keep_alive", L"result", L"user", L"assistant", L"stream_event", L"control_request", L"brand_new_kind" })
         for (auto system : { true, false })
