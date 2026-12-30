@@ -24,6 +24,8 @@ namespace Agentur
         constexpr long long MostCounted = 32 * 1024 * 1024;
         /// A picture larger than this opens in the editor.
         constexpr size_t MostPicture = 16 * 1024 * 1024;
+        /// And a PDF larger than this.
+        constexpr size_t MostPdf = 32 * 1024 * 1024;
         constexpr ULONGLONG LongAgo = 5 * 60 * 1000;
         /// New ones that the chat is told of at once.
         constexpr int MostNew = 5;
@@ -384,6 +386,18 @@ namespace Agentur
             {
                 if (size > static_cast<long long>(MostPicture)) return notShown(size);
                 picture(kind, *bytes);
+                return blocks;
+            }
+            // A PDF in the browser's own viewer, which reads it in its sandbox.
+            if (bytes->substr(0, 1024).find("%PDF-") != std::string::npos)
+            {
+                if (size > static_cast<long long>(MostPdf)) return notShown(size);
+                if (size > static_cast<long long>(bytes->size())) bytes = TextIn(path, MostPdf, &size);
+                if (!bytes || size > static_cast<long long>(bytes->size())) return notShown(size);
+                auto block = Value::MakeObject();
+                block.Set(L"t", L"pdf");
+                block.Set(L"data", Core::Agents::Base64(*bytes));
+                blocks.Append(block);
                 return blocks;
             }
             if (IsBinary(*bytes)) return notShown(size);

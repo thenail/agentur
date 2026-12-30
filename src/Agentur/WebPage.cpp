@@ -126,6 +126,14 @@ namespace Agentur::WebPage
         // No reloading or printing: this is not a browser.
         settings.AreBrowserAcceleratorKeysEnabled(false);
 #endif
+        // A PDF in the viewer (DESIGN.md section 8) is the user's own file:
+        // nothing to save, and no printing here either.
+        try
+        {
+            settings.HiddenPdfToolbarItems(CoreWebView2PdfToolbarItems::Save | CoreWebView2PdfToolbarItems::SaveAs
+                | CoreWebView2PdfToolbarItems::Print | CoreWebView2PdfToolbarItems::FullScreen);
+        }
+        catch (hresult_error const&) {}
 
         auto folder = Native::Shell::ExecutablePath();
         folder = folder.substr(0, folder.find_last_of(L'\\')) + L"\\Chat";

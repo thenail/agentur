@@ -225,7 +225,11 @@ function openViewer(path, { closed, editor } = {}) {
     button('\uE8BB', say('Close'), () => viewer.close())), place)
   // Escape is for the viewer here, and not for the agent.
   viewer.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); viewer.close() } })
-  viewer.addEventListener('close', () => { viewer.remove(); closed?.() })
+  viewer.addEventListener('close', () => {
+    place.querySelectorAll('iframe.pdf').forEach((frame) => URL.revokeObjectURL(frame.src))
+    viewer.remove()
+    closed?.()
+  })
   document.body.append(viewer)
   viewer.showModal()
   place.focus()
@@ -283,6 +287,10 @@ function drawBlock(block, whole) {
         return make('div', {}, link, item.note && make('span', {}, item.note))
       }))
     case 'image': return make('img', { src: block.src, alt: '' })
+    case 'pdf': {
+      const bytes = Uint8Array.from(atob(block.data), (c) => c.charCodeAt(0))
+      return make('iframe', { class: 'pdf', src: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })) })
+    }
   }
   return make('div')
 }

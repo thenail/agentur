@@ -181,6 +181,8 @@ a:hover { text-decoration: underline; }
 .viewer .room { flex: 1; }
 .viewer .label { padding: 8px 16px; }
 .viewer .code > img { display: block; max-width: calc(100% - 32px); margin: 12px 16px; }
+.viewer .code:has(> .pdf) { padding: 0; overflow: hidden; }
+.viewer .code > .pdf { display: block; width: 100%; height: 100%; border: 0; }
 .viewer .diff + .diff { margin-top: 16px; border-top: 1px solid var(--edge); }
 .viewer .shut { flex: none; width: 32px; height: 32px; border: 0; border-radius: 4px; color: var(--second); background: none; }
 .viewer .shut:hover { background: var(--subtle); }
