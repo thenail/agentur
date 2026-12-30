@@ -26,6 +26,8 @@ Packaged, the app does some things differently, decided at run time:
 
 [Package.appxmanifest](Package.appxmanifest) holds the identity from **Product management > Product identity** in [Partner Center](https://partner.microsoft.com/dashboard/products/9NQCCZ17FXKJ/overview); `python -I tools\store.py identity` compares the two. The website, with the privacy page the listing links to, is [site](../../site/README.md).
 
+Anthropic's legal page asks a product that runs Claude Code to accept its Commercial Terms: they were accepted on 30 December 2026 with a Console account at https://platform.claude.com (agentur@nagel.se, organization nagel.se, no credits bought).
+
 The address agentur@nagel.se, which the site, the listing and **Report this answer** use, is a Cloudflare Email Routing rule on nagel.se that forwards to the same inbox as kabelpost@nagel.se.
 
 ## Uploading
