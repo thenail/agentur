@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>Vaatii Core Temp -ohjelman, joka on toisen valmistajan. Asenna se itse ja pidä se käynnissä; Agentur lukee lämpötilat siitä.</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Pidä Claude Code ajan tasalla</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>Käytössä</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>Ei käytössä</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur päivittää sen käynnistyessään ja kahdesti päivässä, mutta ei käytön mukaan laskutettavalla yhteydellä eikä silloin, kun olet poistanut sen päivitykset käytöstä. Käynnissä olevat keskustelut pitävät versionsa.</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>Muutokset</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>Agentti saa oman kopion haarassa {1}. Kopioitava kansio: {0}. Mukana eivät ole commitoimattomat muutokset eivätkä tiedostot, jotka Git ohittaa, kuten .env ja node_modules.</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>&quot;{0}&quot; päättyi koodiin {1}</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>Korjaa tekoälyllä</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>Lähettää komennon ja sen tulosteen alla olevalle agentille</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>Tämä komento epäonnistui päätteessä {0} koodilla {1}, kansiossa {2}. Selvitä miksi ja korjaa se; aja tarvittavat komennot siinä päätteessä.</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>Toisesta keskustelusta</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>Aloitettu tässä kansiossa</value>
   </data>
 </root>

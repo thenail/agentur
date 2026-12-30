@@ -522,3 +522,19 @@ TEST(Session_AMessageIntoTheTurn)
     unread = played->Of->TakeUnread();
     CHECK(unread.size() == 1 && unread[0].Text == L"Lost");
 }
+
+TEST(Session_ChoiceIsOneLineUntilSomethingElseIsSaid)
+{
+    Played played;
+    played.Of->Chose(*Json::Parse(LR"({"model":"Opus 5.5","effort":"high"})"));
+    played.Of->Chose(*Json::Parse(LR"({"model":"Opus 5.5","effort":"medium"})"));
+    auto chosen = played.All(Kind::Notice, L"chosen");
+    CHECK_EQ(size_t(1), chosen.size());
+    CHECK_EQ(std::wstring(L"Opus 5.5 \x00B7 Medium"), TextOf(Chat::Describe(chosen[0], Recording::English()), L"line"));
+
+    played.Of->Tell(L"cleared", Value::MakeObject());
+    played.Of->Chose(*Json::Parse(LR"({"model":"Fable 5.2"})"));
+    chosen = played.All(Kind::Notice, L"chosen");
+    CHECK_EQ(size_t(2), chosen.size());
+    CHECK_EQ(std::wstring(L"Fable 5.2"), TextOf(Chat::Describe(chosen[1], Recording::English()), L"line"));
+}

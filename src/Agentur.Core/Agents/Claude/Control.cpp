@@ -55,6 +55,55 @@ namespace Agentur::Core::Agents::Claude::Control
         return ChromeOnIn(text);
     }
 
+    bool UpdatesOffIn(std::string_view settings, std::string_view config, std::string_view managed, std::wstring_view variable)
+    {
+        auto on = [](std::wstring value)
+        {
+            std::transform(value.begin(), value.end(), value.begin(), [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+            return !value.empty() && value != L"0" && value != L"false";
+        };
+        auto offIn = [&](std::string_view text)
+        {
+            auto parsed = Json::Parse(Json::FromUtf8(text));
+            auto env = parsed ? parsed->Find(L"env") : nullptr;
+            auto value = env ? env->Find(L"DISABLE_AUTOUPDATER") : nullptr;
+            if (!value) return false;
+            if (auto words = value->AsString()) return on(*words);
+            if (auto number = value->AsNumber()) return *number != 0;
+            return value->AsBool().value_or(false);
+        };
+        if (on(std::wstring(variable)) || offIn(settings) || offIn(managed)) return true;
+        auto parsed = Json::Parse(Json::FromUtf8(config));
+        auto updates = parsed ? parsed->Find(L"autoUpdates") : nullptr;
+        return updates && updates->AsBool() == false && !Json::IsSet(*parsed, L"autoUpdatesProtectedForNative");
+    }
+
+    bool UpdatesOff()
+    {
+        auto read = [](std::filesystem::path const& path)
+        {
+            std::string text;
+            if (std::ifstream file(path, std::ios::binary); file)
+                text.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+            return text;
+        };
+        auto variable = [](wchar_t const* name)
+        {
+            wchar_t buffer[MAX_PATH];
+            auto length = GetEnvironmentVariableW(name, buffer, MAX_PATH);
+            return length > 0 && length < MAX_PATH ? std::wstring(buffer) : std::wstring();
+        };
+        std::filesystem::path home = Instructions::Home(), folder = home / L".claude", config = home / L".claude.json";
+        if (auto own = variable(L"CLAUDE_CONFIG_DIR"); !own.empty())
+        {
+            folder = own;
+            config = folder / L".claude.json";
+        }
+        auto managed = read(std::filesystem::path(variable(L"ProgramFiles")) / L"ClaudeCode" / L"managed-settings.json");
+        if (managed.empty()) managed = read(std::filesystem::path(variable(L"ProgramData")) / L"ClaudeCode" / L"managed-settings.json");
+        return UpdatesOffIn(read(folder / L"settings.json"), read(config), managed, variable(L"DISABLE_AUTOUPDATER"));
+    }
+
     std::string Request(std::wstring_view requestId, Json::Value request)
     {
         auto message = Json::Value::MakeObject();

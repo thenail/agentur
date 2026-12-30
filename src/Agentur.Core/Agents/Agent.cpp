@@ -76,7 +76,8 @@ namespace Agentur::Core::Agents
                       heard.erase(0, end + 1);
                   }
               },
-              Claude::Control::ServersAgain },
+              Claude::Control::ServersAgain, nullptr, nullptr,
+              { L"update" }, Claude::Control::UpdatesOff },
             { L"copilot", { L"GitHub Copilot", L"Copilot CLI" }, L"Copilot",
               L"copilot.exe", { LR"(%LOCALAPPDATA%\Microsoft\WinGet\Links)" }, L"GitHub.Copilot", { L"login" }, {}, nullptr, {}, false, false,
               [](Session::Sender send) { return std::make_unique<Acp::Session>(std::move(send)); },

@@ -281,7 +281,8 @@ namespace Agentur
         }
         else if (type == Link::Type::NewConversation)
         {
-            NewConversation(Core::Json::TextOf(message, L"folder"), Core::Json::TextOf(message, L"agent"), !Core::Json::IsSet(message, L"quietly"), Core::Json::IsSet(message, L"keep"));
+            NewConversation(Core::Json::TextOf(message, L"folder"), Core::Json::TextOf(message, L"agent"), !Core::Json::IsSet(message, L"quietly"), Core::Json::IsSet(message, L"keep"),
+                            Core::Json::TextOf(message, L"terminal"));
         }
         else if (type == Link::Type::DeleteStored) DeleteStored();
         else if (m_conversations->Take(type, message)) return;
@@ -304,7 +305,7 @@ namespace Agentur
         Send(settings);
     }
 
-    void Host::NewConversation(std::wstring folder, std::wstring const& agent, bool show, bool keep)
+    void Host::NewConversation(std::wstring folder, std::wstring const& agent, bool show, bool keep, std::wstring const& terminal)
     {
         if (!agent.empty() && m_settings.LastAgent != agent)
         {
@@ -336,7 +337,7 @@ namespace Agentur
             KeepSettings();
         }
         if (keep) m_conversations->Keep(folder);
-        m_conversations->New(folder, m_settings.LastAgent, show);
+        m_conversations->New(folder, m_settings.LastAgent, show, terminal);
     }
 
     void Host::Send(Link::Message const& message)

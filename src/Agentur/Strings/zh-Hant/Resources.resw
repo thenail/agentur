@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>需要其他廠商的程式 Core Temp。請自行安裝並保持執行，Agentur 會從中讀取溫度。</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>讓 Claude Code 保持最新</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>開啟</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>關閉</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur 會在啟動時以及每天兩次更新它，但在計量付費連線上或您已關閉其更新時不會更新。進行中的對話會保留原本的版本。</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>變更</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>代理程式將在分支 {1} 上取得 {0} 的獨立副本。其中不包含未提交的變更，也不包含 Git 忽略的檔案，例如 .env 和 node_modules。</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>「{0}」以結束代碼 {1} 結束</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>用 AI 修正</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>將命令及其輸出傳送給下方的代理程式</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>此命令在終端機 {0} 中失敗，結束代碼 {1}，位於 {2}。找出原因並修正；在該終端機中執行所需的命令。</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>來自另一個對話</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>已在此資料夾中開始</value>
   </data>
 </root>

@@ -155,6 +155,7 @@ namespace Agentur::Core
         s.NotifyNeedsYou = !root.Find(L"notifyNeedsYou") || Json::IsSet(root, L"notifyNeedsYou");
         s.NotifyDone = Json::IsSet(root, L"notifyDone");
         s.KeepAwake = Json::IsSet(root, L"keepAwake");
+        s.UpdateAgents = !root.Find(L"updateAgents") || Json::IsSet(root, L"updateAgents");
         s.ShowHeat = Json::IsSet(root, L"showHeat");
         s.QuickShortcut = Json::TextOf(root, L"quickShortcut");
         s.PhoneExplained = Json::IsSet(root, L"phoneExplained");
@@ -201,6 +202,7 @@ namespace Agentur::Core
         root.Set(L"notifyNeedsYou", NotifyNeedsYou);
         root.Set(L"notifyDone", NotifyDone);
         root.Set(L"keepAwake", KeepAwake);
+        root.Set(L"updateAgents", UpdateAgents);
         root.Set(L"showHeat", ShowHeat);
         root.Set(L"quickShortcut", QuickShortcut);
         root.Set(L"phoneExplained", PhoneExplained);

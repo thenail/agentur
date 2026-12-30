@@ -77,9 +77,26 @@ namespace Agentur::Core::Others
         }
 
         /// One of the project's terminals, as the agent is told of it.
+        std::wstring Indented(std::wstring const& lines)
+        {
+            std::wstring text;
+            size_t start = 0;
+            while (start < lines.size())
+            {
+                auto end = lines.find(L'\n', start);
+                if (end == std::wstring::npos) end = lines.size();
+                text += L"    " + lines.substr(start, end - start) + L"\n";
+                start = end + 1;
+            }
+            return text;
+        }
+
         std::wstring Described(Terminal::Told const& each)
         {
-            return L"- \"" + each.Name + L"\": " + (each.Busy ? L"a command runs in it" : L"its shell waits for a command") + L"\n";
+            auto text = L"- \"" + each.Name + L"\": " + (each.Busy ? L"a command runs in it" : L"its shell waits for a command") + L"\n";
+            // As its shell told: what ran, how it ended (0 is well) and where.
+            if (!each.Commands.empty()) text += L"  Its latest commands, newest last:\n" + Indented(each.Commands);
+            return text;
         }
 
         std::wstring TerminalsListed(std::vector<Terminal::Told> const& terminals)
@@ -90,9 +107,22 @@ namespace Agentur::Core::Others
             return text;
         }
 
-        std::wstring Instructions(std::vector<Working> const& others, std::vector<Terminal::Told> const& terminals)
+        /// For a conversation that belongs to a terminal: the user writes under
+        /// it, on its page, and means it.
+        std::wstring TerminalOwn(std::vector<Terminal::Told> const& terminals, std::wstring const& self)
         {
-            return Rules() + L"\n\nWhen you started: " + Listed(others) + L"\n" + TerminalRules() + L"\n" + TerminalsListed(terminals);
+            auto own = std::find_if(terminals.begin(), terminals.end(), [&](auto const& each) { return !self.empty() && each.Conversation == self; });
+            if (own == terminals.end()) return {};
+            auto name = L"\"" + own->Name + L"\"";
+            return L"\nThis conversation belongs to the terminal " + name + L" of this project: the user writes to you in a box under it, on its page in Agentur, "
+                   L"sees it while you work, and means it when they say \"the terminal\", \"this\" or \"the error\". Read what it shows with terminal_output (name " +
+                   name + L") before you answer about it. When a command is to run, run it there with run_in_terminal and the name " + name +
+                   L", so that the user sees it; it waits until the shell is free. Below, its latest commands are listed with their exit codes as the shell told them.\n";
+        }
+
+        std::wstring Instructions(std::vector<Working> const& others, std::vector<Terminal::Told> const& terminals, std::wstring const& self)
+        {
+            return Rules() + L"\n\nWhen you started: " + Listed(others) + L"\n" + TerminalRules() + L"\n" + TerminalOwn(terminals, self) + TerminalsListed(terminals);
         }
 
         /// The last so many lines of what a terminal shows.
@@ -364,7 +394,7 @@ namespace Agentur::Core::Others
         {
             auto version = given ? TextOf(*given, L"protocolVersion") : std::wstring();
             result = Object({ { L"protocolVersion", version.empty() ? L"2025-06-18" : version }, { L"capabilities", Object({ { L"tools", Value::MakeObject() } }) },
-                              { L"serverInfo", Object({ { L"name", ServerName }, { L"version", L"1" } }) }, { L"instructions", Instructions(Others(), Terminals()) } });
+                              { L"serverInfo", Object({ { L"name", ServerName }, { L"version", L"1" } }) }, { L"instructions", Instructions(Others(), Terminals(), m_self) } });
         }
         else if (method == L"ping") result = Value::MakeObject();
         else if (method == L"tools/list") result = Object({ { L"tools", Tools() } });

@@ -1006,6 +1006,20 @@ namespace winrt::Agentur::implementation
     {
         auto status = Status(id);
         if (!status) return;
+        // One that belongs to a terminal is under it, on its page; never the
+        // empty chat. Once something is said in it, it is on the left too.
+        if (auto terminal = TextOf(*status, L"terminal"); !terminal.empty())
+        {
+            m_terminalChats[terminal] = id;
+            if (auto later = m_terminalSayLater.find(terminal); later != m_terminalSayLater.end())
+            {
+                Ask(Link::Type::Say, { { L"id", id }, { L"text", later->second }, { L"files", Value::MakeArray() } });
+                m_terminalSayLater.erase(later);
+            }
+            if (m_page == Shown::Terminal && m_terminal == terminal) DockTerminalChat();
+            if (!TextOf(*status, L"title").empty()) DrawSoon();
+            return;
+        }
         if (TextOf(*status, L"title").empty())
         {
             m_empty = id;
@@ -1507,7 +1521,7 @@ namespace winrt::Agentur::implementation
         {
             add(L"TerminalNew", [this, row] { NewTerminal(row.Under); }, !row.Gone);
             menu.Items().Append(MenuFlyoutSeparator());
-            add(L"TerminalClose", [this, row] { DoTerminal(L"close", row.Id); });
+            add(L"TerminalClose", [this, row] { CloseTerminal(row.Id); });
         }
         else
         {
@@ -1774,7 +1788,7 @@ namespace winrt::Agentur::implementation
     std::vector<std::pair<ToggleSwitch, bool*>> MainWindow::Switches()
     {
         auto& settings = m_services->Settings;
-        return { { CommandsSwitch(), &settings.ShowCommands }, { AwakeSwitch(), &settings.KeepAwake }, { HeatSwitch(), &settings.ShowHeat },
+        return { { CommandsSwitch(), &settings.ShowCommands }, { AwakeSwitch(), &settings.KeepAwake }, { HeatSwitch(), &settings.ShowHeat }, { UpdateSwitch(), &settings.UpdateAgents },
                  { NeedsYouSwitch(), &settings.NotifyNeedsYou }, { DoneSwitch(), &settings.NotifyDone } };
     }
 

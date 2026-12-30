@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>Нужна программа Core Temp другого разработчика. Установите её сами и не закрывайте: Agentur берёт температуры из неё.</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Обновлять Claude Code</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>Вкл.</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>Откл.</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur обновляет его при запуске и дважды в день, но не через лимитное подключение и не тогда, когда вы отключили его обновления. Идущие беседы сохраняют свою версию.</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>Изменения</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>Агент получит собственную копию {0} на ветке {1}. В неё не войдут изменения без коммита и файлы, которые Git игнорирует, например .env и node_modules.</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>«{0}» завершилась с кодом {1}</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>Исправить с ИИ</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>Отправляет команду и её вывод агенту ниже</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>Эта команда завершилась ошибкой в терминале {0} с кодом {1}, в {2}. Выясни причину и исправь; выполни нужное в этом терминале.</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>Из другой беседы</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>Начата в этой папке</value>
   </data>
 </root>

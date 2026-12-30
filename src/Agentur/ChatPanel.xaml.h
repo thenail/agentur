@@ -62,6 +62,12 @@ namespace winrt::Agentur::implementation
         std::function<void()> Grew;
         /// It is the quick window's.
         bool Quick{ false };
+        /// It is under this terminal, on its page, with the conversation that
+        /// belongs to it: no greeting, and its message box at the bottom.
+        std::wstring Terminal;
+        /// Under a terminal: what is written goes to its shell instead when
+        /// this says it is a command (and takes it); the rest to the agent.
+        std::function<bool(std::wstring const&)> ToTerminal;
         double BoxHeight() { return Box().ActualHeight() + (Waits().Visibility() == Microsoft::UI::Xaml::Visibility::Visible ? Waits().ActualHeight() + 8 : 0); }
         /// Nothing has been said in it yet.
         bool Empty() const;

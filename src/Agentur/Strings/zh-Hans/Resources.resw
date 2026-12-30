@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>需要其他厂商的程序 Core Temp。请自行安装并保持运行，Agentur 会从中读取温度。</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>使 Claude Code 保持最新</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>开</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>关</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur 会在启动时以及每天两次更新它，但在按流量计费的连接上或你已关闭其更新时不会更新。正在进行的对话保留原来的版本。</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>更改</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>代理将在分支 {1} 上获得 {0} 的独立副本。其中不包含未提交的更改，也不包含 Git 忽略的文件，例如 .env 和 node_modules。</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>“{0}”以退出代码 {1} 结束</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>用 AI 修复</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>将命令及其输出发送给下方的代理</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>此命令在终端 {0} 中失败，退出代码 {1}，位于 {2}。找出原因并修复；在该终端中运行所需的命令。</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>来自另一个对话</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>已在此文件夹中开始</value>
   </data>
 </root>

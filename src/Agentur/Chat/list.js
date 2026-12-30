@@ -192,7 +192,7 @@ function readsOf(reads) {
  * what its shell writes and sends back the keys. Kept between drawings, so
  * that what is selected in it stays; the host sends all that it has kept
  * when the page is made again. */
-const shell = { id: '', term: null, fit: null, box: null, opened: false, size: '' }
+const shell = { id: '', term: null, fit: null, box: null, screen: null, pageAt: 0, opened: false, size: '' }
 
 /** A colour as xterm.js reads it, whatever the page's CSS has. */
 const paint = document.createElement('canvas').getContext('2d')
@@ -202,15 +202,28 @@ function resolved(colour, fallback) {
   return paint.fillStyle
 }
 
+/** A colour that may be see-through, as it shows on another. */
+function opaque(colour, under) {
+  paint.clearRect(0, 0, 1, 1)
+  paint.fillStyle = under
+  paint.fillRect(0, 0, 1, 1)
+  paint.fillStyle = colour
+  paint.fillRect(0, 0, 1, 1)
+  const [r, g, b] = paint.getImageData(0, 0, 1, 1).data
+  return '#' + [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')
+}
+
 /** The page's own colours, and the 16 of a console as list.css has them. */
 function themeOf() {
   const style = getComputedStyle(document.documentElement)
   const value = (name) => style.getPropertyValue(name).trim()
   const names = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
     'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite']
-  const text = resolved(value('--text'), '#000')
   const accent = resolved(value('--accent'), '#005fb8')
   const ground = resolved(value('--ground'), '#fff')
+  // What it writes is in the colour of a command's output in a conversation
+  // (chat.css .box.output), as solid as it shows there on the page's ground.
+  const text = opaque(resolved(value('--second'), '#444'), ground)
   const theme = {
     // The window's backdrop shows through, as it does behind the rest of the
     // page: the page's ground, but not drawn. xterm.js measures the contrast
@@ -218,7 +231,7 @@ function themeOf() {
     background: ground.startsWith('#') ? ground + '00' : '#00000000', foreground: text, cursor: text, cursorAccent: ground,
     selectionBackground: accent.startsWith('#') ? accent + '66' : accent,
   }
-  names.forEach((name, i) => { theme[name] = resolved(value(`--a${i}`), '#888') })
+  names.forEach((name, i) => { theme[name] = opaque(resolved(value(`--a${i}`), '#888'), ground) })
   return theme
 }
 
@@ -236,10 +249,12 @@ function makeTerminal(terminal) {
   shell.id = terminal.id
   shell.opened = false
   shell.size = ''
-  shell.box = make('div', { class: 'term' })
+  // xterm.js draws in the screen, out of the page's zoom (list.css).
+  shell.screen = make('div', { class: 'screen' })
+  shell.box = make('div', { class: 'term' }, shell.screen)
   const term = new Terminal({
     allowTransparency: true, cursorBlink: true, scrollback: 10000, fontFamily: '"Cascadia Mono", Consolas, monospace',
-    fontSize: Math.round(13 * zoomOf()), theme: themeOf(), windowsPty: { backend: 'conpty' },
+    fontSize: Math.round(13 * zoomOf()), lineHeight: 18 / 13, theme: themeOf(), windowsPty: { backend: 'conpty' },
     // As in VS Code: text that would hardly show on its colour, such as
     // PowerShell's folders (black on blue) or yellow on a light page, is
     // made lighter or darker until it reads.
@@ -249,6 +264,14 @@ function makeTerminal(terminal) {
   term.loadAddon(fit)
   term.onData((data) => post('terminalInput', { data }))
   term.onResize(({ cols, rows }) => sendSize(cols, rows))
+  // onScroll tells of new lines, onRender of all else that moves the text.
+  term.onScroll(syncPage)
+  term.onRender(syncPage)
+  // The wheel scrolls the page, as beside the terminal, and not xterm.js; but
+  // it goes to a program that takes the mouse or the whole screen.
+  shell.box.addEventListener('wheel', (e) => {
+    if (term.buffer.active.type === 'normal' && term.modes.mouseTrackingMode === 'none') e.stopPropagation()
+  }, { capture: true, passive: true })
   term.attachCustomKeyEventHandler((e) => {
     if (e.type !== 'keydown') return true
     const ctrl = e.ctrlKey && !e.altKey && !e.metaKey
@@ -281,32 +304,60 @@ function sendSize(cols, rows) {
   post('terminalSize', { columns: cols, rows })
 }
 
-/** As high as the window leaves it. */
+/** A row's height, in which the page's scrolling counts the lines. */
+const rowHeight = () => shell.screen.clientHeight / shell.term.rows || 18
+
+/** The page is as long as what the terminal keeps, and stands where the
+ * terminal does, so that it scrolls, and shows its scrollbar, as a conversation. */
+function syncPage() {
+  const { term } = shell
+  if (!view.terminal || !shell.opened || !shell.box.isConnected) return
+  const { baseY, viewportY } = term.buffer.active
+  const row = rowHeight()
+  const height = `${(innerHeight + Math.round(baseY * row)) / zoomOf()}px`
+  if (document.body.style.height !== height) document.body.style.height = height
+  // Not moved within a row, against the hand that scrolls it.
+  if (Math.round(scrollY / row) !== viewportY) scrollTo(0, viewportY * row)
+  shell.pageAt = scrollY
+}
+
+/** The user has scrolled the page, unless it stands where syncPage left it. */
+addEventListener('scroll', () => {
+  if (!view.terminal || !shell.opened || Math.abs(scrollY - shell.pageAt) < 1) return
+  shell.pageAt = scrollY
+  const line = Math.round(scrollY / rowHeight())
+  shell.term.scrollToLine(line)
+  // After a change of the text size xterm.js goes wrong the first time: it
+  // still counts in the old rows' height.
+  if (shell.term.buffer.active.viewportY !== line) shell.term.scrollToLine(line)
+})
+
+/** As high as the window leaves it, above the space at the page's end. */
 function fitTerminal() {
-  const box = shell.box
-  if (!box?.isConnected || !shell.opened) return
-  box.style.height = `${Math.max(120, innerHeight - box.getBoundingClientRect().top - 12)}px`
+  const screen = shell.screen
+  if (!screen?.isConnected || !shell.opened) return
+  screen.style.height = `${Math.max(120, innerHeight - screen.getBoundingClientRect().top - Math.round(24 * zoomOf()))}px`
   try { shell.fit.fit() } catch { }
   sendSize(shell.term.cols, shell.term.rows)
+  syncPage()
 }
 addEventListener('resize', () => requestAnimationFrame(fitTerminal))
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => restyleTerminal())
 
 function terminalOf(terminal) {
   if (shell.id !== terminal.id || !shell.term) makeTerminal(terminal)
-  return [
-    terminal.buttons?.length > 0 && make('div', { class: 'periods' }, ...terminal.buttons.map((b) =>
-      make('button', { class: 'button', 'data-key': b.key, onclick: () => post('button', { key: b.key }) }, b.text))),
-    terminal.note && make('div', { class: 'why' }, terminal.note),
-    shell.box,
-  ].filter(Boolean)
+  // A command that failed, above the screen: the agent below may fix it.
+  const failed = terminal.failed && make('div', { class: 'failed', role: 'status' },
+    make('span', { class: 'what' }, terminal.failed.text),
+    make('button', { class: 'button', title: terminal.failed.note, 'data-key': terminal.failed.key, onclick: () => post('button', { key: terminal.failed.key }) }, terminal.failed.fix))
+  return [terminal.note && make('div', { class: 'why' }, terminal.note), failed, shell.box].filter(Boolean)
 }
 
 /** After it is in the page: xterm.js measures what it draws in. */
 function placeTerminal() {
   const first = !shell.opened
   if (first) {
-    shell.term.open(shell.box)
+    shell.term.open(shell.screen)
     shell.opened = true
   }
   fitTerminal()
@@ -380,7 +431,7 @@ function draw() {
   if (view.terminal) {
     placeTerminal()
     if (typed) shell.term.focus()
-  }
+  } else document.body.style.height = ''
   if (focused) document.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true })
 }
 

@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>Wymaga programu Core Temp innego producenta. Zainstaluj go i pozostaw uruchomiony; Agentur odczytuje z niego temperatury.</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Aktualizuj Claude Code</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>Włączone</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>Wyłączone</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur aktualizuje go przy uruchomieniu i dwa razy dziennie, ale nie przy połączeniu taryfowym ani gdy wyłączysz jego aktualizacje. Trwające rozmowy zachowują swoją wersję.</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>Zmiany</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>Agent dostanie własną kopię {0} na gałęzi {1}. Nie obejmuje ona zmian bez commita ani plików ignorowanych przez Git, takich jak .env i node_modules.</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>„{0}” zakończyło się kodem {1}</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>Napraw z AI</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>Wysyła polecenie i jego wynik do agenta poniżej</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>To polecenie nie powiodło się w terminalu {0} z kodem {1}, w {2}. Ustal dlaczego i napraw to; uruchom w tym terminalu, co trzeba.</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>Z innej rozmowy</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>Rozpoczęta w tym folderze</value>
   </data>
 </root>

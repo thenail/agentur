@@ -50,7 +50,7 @@ namespace winrt::Agentur::implementation
         constexpr wchar_t const* PageTexts[]{
             L"PageAllow", L"PageDeny", L"PageDenyWhy", L"PageSend", L"PageBack", L"PageNext", L"PageOther", L"PageApprove",
             L"PageApproveEdits", L"PageKeep", L"PageKeepWhat", L"PageDecline", L"PageStop", L"PageShowAll", L"Close", L"PageNewest", L"PageLatest", L"PageIn", L"PageOut",
-            L"PageStep", L"PageConversation", L"PageOpenLink", L"PageDone", L"PageRequired", L"PageChoose", L"PageRange", L"PageLeast", L"PageMost", L"PageCopy", L"PageRetry" };
+            L"PageStep", L"PageConversation", L"PageOpenLink", L"PageDone", L"PageRequired", L"PageChoose", L"PageRange", L"PageLeast", L"PageMost", L"PageCopy", L"PageRetry", L"PageFromOther", L"PageNoteAgentur" };
 
     }
 
@@ -578,13 +578,14 @@ namespace winrt::Agentur::implementation
 
     void ChatPanel::Arrange()
     {
-        bool empty = Empty();
+        // Under a terminal its box stays at the bottom, without a greeting.
+        bool empty = Empty() && Terminal.empty();
         // The left side has its name already, unless it is one of several.
         Heading().Visibility(m_several ? Visibility::Visible : Visibility::Collapsed);
         CloseButton().Visibility(m_pinned ? Visibility::Visible : Visibility::Collapsed);
         TitleText().Opacity(m_active ? 1 : 0.62);
-        // As wide as the page's column, which grows with its text.
-        double wide = (m_calm || empty ? 680.0 : 812.0) * ::Agentur::Native::TextScale::Chosen;
+        // As wide as the page's column, or the terminal above it; grows with its text.
+        double wide = ((m_calm && Terminal.empty()) || empty ? 680.0 : 812.0) * ::Agentur::Native::TextScale::Chosen;
         Above().MaxWidth(wide);
         Waits().MaxWidth(wide);
         Greeting().Visibility(empty ? Visibility::Visible : Visibility::Collapsed);
@@ -763,7 +764,9 @@ namespace winrt::Agentur::implementation
                 auto message = Link::Make(Link::Type::NewConversation);
                 message.Set(L"agent", id);
                 message.Set(L"folder", folder);
-                message.Set(L"quietly", Quick);
+                message.Set(L"quietly", Quick || !Terminal.empty());
+                // Another agent for the terminal's, not for the empty chat.
+                if (!Terminal.empty()) message.Set(L"terminal", Terminal);
                 m_services->Send(message);
             });
             AgentMenu().Items().Append(item);
@@ -1505,6 +1508,14 @@ namespace winrt::Agentur::implementation
         {
             m_sendWhenBegun = true;
             if (BeginIn) BeginIn({});
+            return;
+        }
+        // Under a terminal, a command goes to its shell, as typed there; not
+        // an answer to what the agent asks.
+        if (m_attached.empty() && ToTerminal && !((m_state == L"working" || m_state == L"waiting") && Asking()) && ToTerminal(text))
+        {
+            SetWritten({});
+            KeepDraft();
             return;
         }
         if (auto status = Status(); m_attached.empty() && Reach && ::Agentur::Phone::IsCommand(text) && Core::Json::IsSet(*status, L"canPhone"))

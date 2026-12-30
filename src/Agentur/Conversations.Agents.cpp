@@ -7,6 +7,8 @@
 #include "Native/Credentials.h"
 #include "Native/Editor.h"
 #include "Native/Tools.h"
+#include <cwctype>
+#include <winrt/Windows.Networking.Connectivity.h>
 
 // The agents' programs on this PC (DESIGN.md section 12): where they are,
 // whether they are signed in, and helping the user to get there. Agentur
@@ -66,12 +68,79 @@ namespace Agentur
                 }
             return;
         }
+        UpdateTools();
         if (!fresh) return;
         if (m_plansWanted) LookAtPlans();
         AskForLists();
         for (auto& conversation : m_all)
             if (conversation->Shown && conversation->Is.Agent == agent) LookInto(*conversation);
         Later();
+    }
+
+    namespace
+    {
+        /// Paid by the amount, or no connection at all: then no update, as
+        /// one is some hundred megabytes. Asked again within the hour.
+        bool Metered()
+        {
+            try
+            {
+                using namespace winrt::Windows::Networking::Connectivity;
+                auto profile = NetworkInformation::GetInternetConnectionProfile();
+                if (!profile) return true;
+                auto cost = profile.GetConnectionCost();
+                return cost.NetworkCostType() != NetworkCostType::Unrestricted || cost.Roaming() || cost.OverDataLimit() || cost.ApproachingDataLimit();
+            }
+            catch (...)
+            {
+                return false;
+            }
+        }
+    }
+
+    void Conversations::UpdateTools()
+    {
+        constexpr ULONGLONG Every = 12ull * 60 * 60 * 1000;
+        if (!m_recording.empty() || !m_settings.UpdateAgents || Metered()) return;
+        for (auto const& who : Agents::All())
+        {
+            auto const& tool = m_tools[who.Id];
+            // Only one that updates itself; another's version is the user's to choose.
+            if (tool.Path.empty() || who.Update.empty() || m_updating.contains(who.Id)) continue;
+            if (auto last = m_updated.find(who.Id); last != m_updated.end() && GetTickCount64() - last->second < Every) continue;
+            auto lower = tool.Path;
+            std::transform(lower.begin(), lower.end(), lower.begin(), [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+            bool byWinget = lower.find(LR"(\microsoft\winget\)") != std::wstring::npos && !who.Package.empty();
+            m_updated[who.Id] = GetTickCount64();
+            m_updating.insert(who.Id);
+            std::thread([this, id = who.Id, path = tool.Path, byWinget, alive = std::weak_ptr(m_alive), dispatcher = m_dispatcher]
+            {
+                auto const& who = Agents::Of(id);
+                std::optional<std::string> told;
+                bool off = who.UpdatesOff && who.UpdatesOff();
+                if (!off && byWinget)
+                {
+                    wchar_t folder[MAX_PATH];
+                    auto length = ExpandEnvironmentStringsW(LR"(%LOCALAPPDATA%\Microsoft\WindowsApps\winget.exe)", folder, MAX_PATH);
+                    if (length > 0 && length <= MAX_PATH)
+                        told = Native::Tools::Output(folder, { L"upgrade", L"--exact", L"--id", who.Package, L"--silent", L"--disable-interactivity",
+                                                               L"--accept-source-agreements", L"--accept-package-agreements" }, 600);
+                }
+                else if (!off) told = Native::Tools::Output(path, who.Update, 600);
+                dispatcher.TryEnqueue([this, id, off, told, alive]
+                {
+                    if (!alive.lock()) return;
+                    m_updating.erase(id);
+                    if (off) return Trace::Log(id + L": updates are off");
+                    auto said = told ? Core::Json::FromUtf8(*told) : L"no answer";
+                    while (!said.empty() && std::iswspace(said.back())) said.pop_back();
+                    if (auto line = said.rfind(L'\n'); line != std::wstring::npos) said.erase(0, line + 1);
+                    Trace::Log(id + L": update: " + said);
+                    // Asks for its version again; the conversations it starts from now use the new one.
+                    FindTool(id);
+                });
+            }).detach();
+        }
     }
 
     void Conversations::TellAgents()

@@ -43,6 +43,8 @@ namespace Agentur
         /// What the agents' tools have asked for (Terminal::Request). Called
         /// every second while an agent runs.
         void Poll();
+        /// That conversation belongs to that terminal from now on (Conversations::New).
+        void Tie(std::wstring const& terminal, std::wstring const& conversation);
 
     private:
         struct Terminal
@@ -67,6 +69,8 @@ namespace Agentur
             bool Failed{ false };
             /// Something runs in it besides its shell.
             bool Busy{ false };
+            /// The conversation that belongs to it, if one does.
+            std::wstring Conversation;
             short Columns{ 120 }, Rows{ 30 };
         };
 

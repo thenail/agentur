@@ -143,6 +143,16 @@ namespace Agentur::Core::Agents
         m_saidSomething = said;
     }
 
+    void Session::Chose(Value input)
+    {
+        if (!m_items.empty() && m_items.back().Kind == Kind::Notice && m_items.back().Name == L"chosen")
+        {
+            m_items.back().Input = std::move(input);
+            Touch(m_items.back().Id);
+        }
+        else Tell(L"chosen", std::move(input));
+    }
+
     void Session::Other(std::wstring const& type, Value const& message)
     {
         auto contents = Value::MakeObject();

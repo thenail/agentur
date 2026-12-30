@@ -68,7 +68,9 @@ namespace winrt::Agentur::implementation
 
     void ListPage::Show(std::wstring const& title, Value const& view)
     {
+        // A terminal's page has none: the terminal takes all of it.
         TitleText().Text(title);
+        TitleText().Visibility(title.empty() ? Visibility::Collapsed : Visibility::Visible);
         auto message = view;
         message.Set(L"type", L"view");
         // Every ten seconds, and mostly the same.

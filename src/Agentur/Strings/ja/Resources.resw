@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>別の開発元のプログラム Core Temp が必要です。ご自身でインストールして実行しておくと、Agentur がそこから温度を読み取ります。</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Claude Code を最新の状態に保つ</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>オン</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur は起動時と 1 日 2 回これを更新します。ただし、従量制課金接続のときや、更新をオフにしている場合は更新しません。実行中の会話は元のバージョンのまま続きます。</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>変更</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>エージェント専用に {0} のコピーを、ブランチ {1} に用意します。コミットしていない変更や、.env や node_modules など Git が無視するファイルは含まれません。</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>「{0}」は終了コード {1} で終了しました</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>AI で修正</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>コマンドとその出力を下のエージェントに送ります</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>このコマンドはターミナル {0} で終了コード {1} で失敗しました ({2})。原因を調べて修正し、必要なものはそのターミナルで実行してください。</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>別の会話から</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>このフォルダーで開始</value>
   </data>
 </root>

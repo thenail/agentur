@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>Başka bir üreticinin programı olan Core Temp gerekir. Kendiniz yükleyin ve açık tutun; Agentur sıcaklıkları ondan okur.</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Claude Code&apos;u güncel tut</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>Açık</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>Kapalı</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur onu başlarken ve günde iki kez günceller; ancak sınırlı bağlantıda veya güncellemelerini kapattıysanız güncellemez. Devam eden konuşmalar kendi sürümlerini korur.</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>Değişiklikler</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>Aracı, {1} dalında kendi kopyasını alır: {0}. Commit edilmemiş değişiklikler ve .env ile node_modules gibi Git&apos;in yok saydığı dosyalar bu kopyada bulunmaz.</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>&quot;{0}&quot; {1} çıkış koduyla bitti</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>Yapay zekâyla düzelt</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>Komutu ve yazdıklarını aşağıdaki ajana gönderir</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>Bu komut {0} terminalinde {1} koduyla başarısız oldu, {2} içinde. Nedenini bulup düzelt; gerekeni o terminalde çalıştır.</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>Başka bir konuşmadan</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>Bu klasörde başladı</value>
   </data>
 </root>

@@ -173,6 +173,10 @@ namespace Agentur::Core::Agents
 
         /// Something that Agentur has seen itself, among what is said.
         void Tell(std::wstring name, Json::Value input);
+        /// The model and effort the user has chosen, as a line across the
+        /// conversation: { model, effort }. Chosen again before anything else
+        /// is said, the same line says the new choice.
+        void Chose(Json::Value input);
 
         /// What the agent is at right now, or nothing.
         Chat::Item const* Doing() const;

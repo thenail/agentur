@@ -445,12 +445,30 @@ namespace winrt::Agentur::implementation
         ::Agentur::Core::Json::Value const* TerminalStatus(std::wstring const& id) const;
         /// A shell in the project's folder, shown once the host has it.
         void NewTerminal(long long project);
-        /// "close" or "new", with the terminal's id after it.
-        void DoTerminal(std::wstring const& what, std::wstring const& id);
+        void CloseTerminal(std::wstring const& id);
         /// The one whose page is on show.
         std::wstring m_terminal;
         /// The host sends what it writes.
         bool m_watchingTerminal{ false };
+        /// The conversation that belongs to the terminal on show, under it, as
+        /// the page is: asked for when there is none yet.
+        void DockTerminalChat();
+        void SizeTerminalChat();
+        /// "Fix with AI" for its last command, which failed.
+        void FixInTerminal(std::wstring const& id);
+        /// What the user wrote in the box under the terminal (one line for
+        /// both): a command goes to the shell, the rest to its conversation.
+        void SayInTerminal(std::wstring const& id, std::wstring const& text);
+        std::wstring FolderOfTerminal(std::wstring const& id) const;
+    public:
+        void OnListAreaSized(IInspectable const&, Microsoft::UI::Xaml::SizeChangedEventArgs const&) { SizeTerminalChat(); }
+    private:
+        com_ptr<ChatPanel> m_terminalPanel;
+        /// Each terminal's conversation, as the host made it for the terminal.
+        std::map<std::wstring, std::wstring> m_terminalChats;
+        std::set<std::wstring> m_terminalChatAsked;
+        /// What is to be said in a terminal's conversation once there is one.
+        std::map<std::wstring, std::wstring> m_terminalSayLater;
 
         void ShowFound(::Agentur::Core::Json::Value const& message);
         ::Agentur::Core::Json::Value const* Status(std::wstring const& id) const;

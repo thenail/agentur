@@ -34,6 +34,20 @@ namespace Agentur::Core::Agents::Claude::Control
     bool ChromeOnIn(std::string_view config);
     bool ChromeOn();
 
+    /// Whether the user, or their organisation, has turned Claude Code's
+    /// updates off. Started only by Agentur, it never updates itself: it
+    /// looks for updates only in a terminal. So Agentur runs `claude update`
+    /// unless this is so; that command does not ask (tested with 2.1.358).
+    /// Off is: DISABLE_AUTOUPDATER in Agentur's environment, or in "env" of
+    /// settings.json (in CLAUDE_CONFIG_DIR, or else in .claude in the user's
+    /// folder) or of managed-settings.json (in ClaudeCode in Program Files or
+    /// ProgramData); or "autoUpdates": false in .claude.json, unless
+    /// "autoUpdatesProtectedForNative" is there too, as Claude Code itself
+    /// takes it (claude doctor says "enabled" then). UpdatesOffIn reads the
+    /// files' text.
+    bool UpdatesOffIn(std::string_view settings, std::string_view config, std::string_view managed, std::wstring_view variable);
+    bool UpdatesOff();
+
     /// Set for the process: without it, version 2.1.337 leaves out the task
     /// list when it is not run in a terminal.
     inline constexpr wchar_t TaskListVariable[] = L"CLAUDE_CODE_ENABLE_TODO_TOOLS";

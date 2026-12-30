@@ -94,6 +94,45 @@ TEST(Terminal_RowsFirstUnderTheirProject)
     CHECK_EQ(std::wstring(L"Terminal 3"), rows[3].Title);
 }
 
+TEST(Terminal_ShellTellsItsCommands)
+{
+    // As PowerShell writes with Integration (taken from a real pwsh in a pseudo console).
+    Terminal::Screen screen(10, 80);
+    CHECK(!screen.Integrated());
+    screen.Feed("\x1b]9;9;C:\\x5cDev\\x5cAgentur\x07\x1b]133;A\x07PS C:\\Dev\\Agentur> \x1b]133;B\x07");
+    CHECK(screen.Integrated());
+    CHECK(screen.Waits());
+    CHECK_EQ(std::wstring(L"C:\\Dev\\Agentur"), screen.Folder());
+    CHECK(screen.Runs().empty());
+
+    // A command that fails, its output split between two pieces.
+    screen.Feed("cmd /c \"echo out & exit 3\"\r\n\x1b]633;E;cmd /c \"echo out & exit 3\"\x07\x1b]133;C\x07out \r\nsec");
+    CHECK(!screen.Waits());
+    CHECK_EQ(size_t(1), screen.Runs().size());
+    CHECK(!screen.Runs().back().Exit);
+    screen.Feed("ond line\r\n\x1b]133;D;3\x07\x1b]9;9;C:\\x5cDev\x07\x1b]133;A\x07PS C:\\Dev> \x1b]133;B\x07");
+    auto const& failed = screen.Runs().back();
+    CHECK_EQ(1ull, failed.Number);
+    CHECK_EQ(std::wstring(L"cmd /c \"echo out & exit 3\""), failed.Command);
+    CHECK_EQ(std::wstring(L"C:\\Dev\\Agentur"), failed.Folder);
+    CHECK(failed.Exit && *failed.Exit == 3);
+    CHECK_EQ(std::wstring(L"out\nsecond line"), failed.Output);
+    CHECK_EQ(std::wstring(L"C:\\Dev"), screen.Folder());
+    CHECK(screen.Waits());
+
+    // An empty line is no command; one that goes well ends with 0, and an
+    // escaped ; in it is a ;.
+    screen.Feed("\r\n\x1b]633;E;\x07\x1b]133;C\x07\x1b]133;D\x07\x1b]133;A\x07PS C:\\Dev> \x1b]133;B\x07");
+    CHECK_EQ(size_t(1), screen.Runs().size());
+    screen.Feed("echo a; echo b\r\n\x1b]633;E;echo a\\x3b echo b\x07\x1b]133;C\x07" "a\r\nb\r\n\x1b]133;D;0\x07");
+    CHECK_EQ(size_t(2), screen.Runs().size());
+    CHECK_EQ(std::wstring(L"echo a; echo b"), screen.Runs().back().Command);
+    CHECK(screen.Runs().back().Exit == 0);
+    CHECK_EQ(std::wstring(L"a\nb"), screen.Runs().back().Output);
+    // Nothing of it is shown.
+    CHECK(screen.Text(100).find(L"133") == std::wstring::npos);
+}
+
 TEST(Terminal_ScreenIsTheTextShown)
 {
     Terminal::Screen screen(5, 40);
@@ -123,4 +162,15 @@ TEST(Terminal_ScreenIsTheTextShown)
     cut.Feed("\xA9");
     CHECK_EQ(std::wstring(L"caf\u00e9\n"), cut.Text(1));
     CHECK(cut.Changes() != changes);
+}
+
+TEST(Terminal_BoxTellsCommandsFromWords)
+{
+    using Terminal::LooksLikeCommand;
+    for (auto command : { L"git status", L"npm run dev", L"Get-ChildItem -Recurse", L"./build.ps1", L".\\build.ps1", L"$env:PATH",
+                          L"node server.js", L"cd src", L"ls", L"!start the server", L"dotnet test --no-build", L"C:\\Tools\\x.exe" })
+        CHECK(LooksLikeCommand(command));
+    for (auto words : { L"why did the build fail?", L"start the server", L"git is broken", L"make it faster", L"fix the tests please",
+                        L"what does this error mean", L"run the tests", L"", L"!", L"npm run dev\nand then open it" })
+        CHECK(!LooksLikeCommand(words));
 }

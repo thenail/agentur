@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>Needs Core Temp, a program from another maker. Install it yourself and keep it running; Agentur reads the temperatures from it.</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Keep Claude Code up to date</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur updates it when it starts and twice a day, but not on a metered connection, nor when you have turned its updates off. Conversations that are running keep their version.</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>Changes</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>The agent gets its own copy of {0}, on the branch {1}. Changes that are not committed are not in it, and neither are files that Git ignores, such as .env and node_modules.</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>&quot;{0}&quot; ended with exit code {1}</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>Fix with AI</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>Sends the command and what it wrote to the agent below</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>This command failed in the terminal {0} with exit code {1}, in {2}. Find out why and fix it; run what is needed in that terminal.</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>From another conversation</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>Begun in this folder</value>
   </data>
 </root>

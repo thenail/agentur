@@ -324,9 +324,32 @@ function task(view, el) {
     make('div', { class: 'buttons' }, make('button', { class: 'button', onclick: (e) => { e.target.disabled = true; post('stopTask', { item: view.id }) } }, say('PageStop')), use))
 }
 
+// What Agentur gives an agent from another conversation in its folder, in the
+// words of Core::Others::Delivered and Begun: drawn as from that one, not the user.
+const fromOther = /^Message from another conversation in this folder, "(.*)" \((.+?), id ([^)]+)\):\n\n([\s\S]*)\n\nThis is from another agent, not from the user\. If it asks something, answer with the tool send of agentur-others, to "[^"]*", and go on with what you were doing\.$/
+const begunBeside = /^Note from Agentur, not from the user: another conversation has begun to work in this folder, "(.*)" \((.+?), id ([^)]+)\)\. /
+
+function other(view, el) {
+  const message = fromOther.exec(view.text)
+  const begun = !message && begunBeside.exec(view.text)
+  if (!message && !begun) return false
+  const [, title, agent, id] = message ?? begun
+  const who = make('div', { class: 'who' }, sign('\uE8BD'), make('span', { class: 'label' }, say(message ? 'PageFromOther' : 'PageNoteAgentur')),
+    make('span', { class: 'title', title }, title), make('span', { class: 'agent' }, `${agent} · ${id}`))
+  if (el.dataset.time) who.append(make('span', { class: 'time' }, el.dataset.time))
+  el.className = message ? 'other' : 'other note'
+  el.removeAttribute('data-time')
+  el.replaceChildren(who, ...(message ? [make('div', { class: 'text' }, message[4])] : []))
+  if (begun) el.title = view.text
+  return true
+}
+
 function fill(view, el) {
   el.dataset.id = view.id
   if (view.kind === 'user') {
+    if (view.time) el.dataset.time = view.time
+    else delete el.dataset.time
+    if (other(view, el)) return
     el.className = 'user'
     el.textContent = view.text
     // Not a part of the words, for whoever copies them.

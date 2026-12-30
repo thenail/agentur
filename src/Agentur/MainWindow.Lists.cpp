@@ -80,6 +80,8 @@ namespace winrt::Agentur::implementation
     {
         bool shown = m_page == Shown::Permissions || m_page == Shown::Tokens || m_page == Shown::Todo || m_page == Shown::Terminal;
         ListPlace().Visibility(shown ? Visibility::Visible : Visibility::Collapsed);
+        // A terminal's conversation, under it; nothing on the other pages.
+        DockTerminalChat();
         // What a terminal writes is sent only while its page is on show.
         if (m_watchingTerminal && m_services)
         {
@@ -186,13 +188,17 @@ namespace winrt::Agentur::implementation
         }
         else if (m_page == Shown::Terminal)
         {
-            m_list->Button = [this, later](std::wstring const& key) { later([this, key, id = m_terminal] { DoTerminal(key, id); }); };
             // Keys, and the size it is drawn at, for the console it runs in.
             m_list->Terminal = [this](std::wstring const& type, Value const& message)
             {
                 auto number = [&](wchar_t const* name) { auto found = message.Find(name); return found ? found->AsNumber().value_or(0) : 0.0; };
                 if (type == L"terminalInput") Ask(Link::Type::TerminalInput, { { L"id", m_terminal }, { L"data", TextOf(message, L"data") } });
                 else Ask(Link::Type::TerminalSize, { { L"id", m_terminal }, { L"columns", number(L"columns") }, { L"rows", number(L"rows") } });
+            };
+            // "Fix with AI" under a command that failed.
+            m_list->Button = [this](std::wstring const& key)
+            {
+                if (key.starts_with(L"fix ")) DispatcherQueue().TryEnqueue([this, id = m_terminal] { FixInTerminal(id); });
             };
             // All that it has kept, once the page can take it, and then what comes.
             m_list->Ready = [this]

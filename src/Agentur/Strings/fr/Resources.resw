@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>Nécessite Core Temp, un programme d’un autre éditeur. Installez-le vous-même et laissez-le ouvert ; Agentur y lit les températures.</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Garder Claude Code à jour</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>Activé</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>Désactivé</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur le met à jour au démarrage et deux fois par jour, mais pas sur une connexion limitée, ni si vous avez désactivé ses mises à jour. Les conversations en cours gardent leur version.</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>Modifications</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>L&apos;agent reçoit sa propre copie de {0}, sur la branche {1}. Les modifications non commitées n&apos;y figurent pas, ni les fichiers ignorés par Git, comme .env et node_modules.</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>« {0} » s&apos;est terminé avec le code {1}</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>Corriger avec l&apos;IA</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>Envoie la commande et ce qu&apos;elle a écrit à l&apos;agent ci-dessous</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>Cette commande a échoué dans le terminal {0} avec le code {1}, dans {2}. Trouve pourquoi et corrige-la ; exécute ce qu&apos;il faut dans ce terminal.</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>D&apos;une autre conversation</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>A commencé dans ce dossier</value>
   </data>
 </root>

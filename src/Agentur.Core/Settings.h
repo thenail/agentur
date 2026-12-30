@@ -75,6 +75,8 @@ namespace Agentur::Core
         bool NotifyNeedsYou{ true }, NotifyDone{ false };
         /// The PC does not go to sleep by itself while an agent works.
         bool KeepAwake{ false };
+        /// Agentur updates Claude Code (Conversations::UpdateTools).
+        bool UpdateAgents{ true };
         /// The CPU's temperature in the title bar, which takes the program Core Temp.
         bool ShowHeat{ false };
         /// The quick window's: "Ctrl+Alt+Space", or empty for none.

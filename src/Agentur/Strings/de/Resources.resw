@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>Benötigt Core Temp, ein Programm eines anderen Herstellers. Installieren Sie es selbst und lassen Sie es laufen; Agentur liest die Temperaturen daraus.</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Claude Code aktuell halten</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>Ein</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur aktualisiert es beim Start und zweimal täglich, aber nicht über eine getaktete Verbindung und nicht, wenn Sie seine Updates ausgeschaltet haben. Laufende Unterhaltungen behalten ihre Version.</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>Änderungen</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>Der Agent erhält eine eigene Kopie von {0} auf dem Branch {1}. Nicht committete Änderungen sind nicht enthalten, ebenso wenig Dateien, die Git ignoriert, z. B. .env und node_modules.</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>&quot;{0}&quot; endete mit Exitcode {1}</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>Mit KI beheben</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>Sendet den Befehl und seine Ausgabe an den Agenten darunter</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>Dieser Befehl ist im Terminal {0} mit Exitcode {1} fehlgeschlagen, in {2}. Finde heraus, warum, und behebe es; führe aus, was nötig ist, in diesem Terminal.</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>Aus einer anderen Unterhaltung</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>In diesem Ordner begonnen</value>
   </data>
 </root>

@@ -43,6 +43,28 @@ TEST(Control_ChromeAsTheUserTurnedItOn)
     CHECK(!Control::ChromeOnIn(""));
 }
 
+TEST(Control_UpdatesAreOffOnlyWhenTheUserSaysSo)
+{
+    auto off = [](std::string_view settings, std::string_view config = "", std::string_view managed = "", std::wstring_view variable = L"")
+    { return Control::UpdatesOffIn(settings, config, managed, variable); };
+    CHECK(!off(""));
+    CHECK(!off("not json", "not json", "not json"));
+    CHECK(!off(R"({"env":{"OTHER":"1"}})"));
+    CHECK(off("", "", "", L"1"));
+    CHECK(!off("", "", "", L"0"));
+    CHECK(!off("", "", "", L"False"));
+    CHECK(off(R"({"env":{"DISABLE_AUTOUPDATER":"1"}})"));
+    CHECK(off(R"({"env":{"DISABLE_AUTOUPDATER":true}})"));
+    CHECK(off(R"({"env":{"DISABLE_AUTOUPDATER":1}})"));
+    CHECK(!off(R"({"env":{"DISABLE_AUTOUPDATER":"0"}})"));
+    // An organisation's own settings.
+    CHECK(off("", "", R"({"env":{"DISABLE_AUTOUPDATER":"1"}})"));
+    // Turned off in /config; but not when Claude Code itself goes on updating.
+    CHECK(off("", R"({"numStartups":3,"autoUpdates":false})"));
+    CHECK(!off("", R"({"autoUpdates":false,"autoUpdatesProtectedForNative":true})"));
+    CHECK(!off("", R"({"autoUpdates":true})"));
+}
+
 TEST(Control_InitializeIsOneLine)
 {
     CHECK_EQ(std::string(R"({"type":"control_request","request_id":"r1","request":{"subtype":"initialize","perTaskStopAffordance":true,"promptSuggestions":true}})"),

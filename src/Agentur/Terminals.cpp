@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Terminals.h"
 #include <filesystem>
+#include "Agents/Message.h"
 #include "Link.h"
 #include "Settings.h"
 #include "Strings.h"
@@ -55,6 +56,24 @@ namespace Agentur
             GetSystemDirectoryW(system, MAX_PATH);
             if (auto windows = std::wstring(system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe"; IsFile(windows)) return { windows, L"-NoLogo" };
             return { std::wstring(system) + L"\\cmd.exe", L"" };
+        }
+
+        /// PowerShell runs Integration after one's profile, as it is given
+        /// in its command line, so that it tells where its commands begin and
+        /// end; not as a file, which the execution policy might not allow.
+        std::wstring WithIntegration(std::wstring const& program, std::wstring const& arguments)
+        {
+            if (_wcsicmp(std::filesystem::path(program).filename().c_str(), L"cmd.exe") == 0) return arguments;
+            auto script = Core::Terminal::Integration();
+            auto encoded = Core::Agents::Base64(std::string_view(reinterpret_cast<char const*>(script.data()), script.size() * sizeof(wchar_t)));
+            return arguments + L" -NoExit -EncodedCommand " + encoded;
+        }
+
+        /// What changes the commands that the window is told of.
+        std::pair<unsigned long long, bool> RunsOf(Core::Terminal::Screen const& screen)
+        {
+            auto const& runs = screen.Runs();
+            return { runs.empty() ? 0 : runs.back().Number, !runs.empty() && runs.back().Exit.has_value() };
         }
     }
 
@@ -122,6 +141,19 @@ namespace Agentur
         status.Set(L"name", NameOf(terminal));
         status.Set(L"failed", terminal.Failed);
         status.Set(L"busy", terminal.Busy);
+        // The last command, once it has ended, as its shell told (Integration).
+        auto const& runs = terminal.Screen.Runs();
+        if (!runs.empty() && runs.back().Exit)
+        {
+            auto const& run = runs.back();
+            auto last = Value::MakeObject();
+            last.Set(L"number", static_cast<double>(run.Number));
+            last.Set(L"command", run.Command);
+            last.Set(L"folder", run.Folder);
+            last.Set(L"exit", static_cast<double>(*run.Exit));
+            last.Set(L"output", run.Output);
+            status.Set(L"last", last);
+        }
         return status;
     }
 
@@ -202,7 +234,7 @@ namespace Agentur
         auto [program, arguments] = Shell();
         Native::PseudoConsole::Options options;
         options.Program = program;
-        options.Arguments = arguments;
+        options.Arguments = WithIntegration(program, arguments);
         options.Folder = IsFolder(project->Folder) ? project->Folder : std::wstring();
         options.Environment = { { L"TERM_PROGRAM", L"Agentur" }, { L"COLORTERM", L"truecolor" } };
         options.Within = m_jobs(*project);
@@ -219,7 +251,10 @@ namespace Agentur
                 auto terminal = Find(key);
                 if (!terminal) return;
                 terminal->Kept.Feed(bytes);
+                auto before = RunsOf(terminal->Screen);
                 terminal->Screen.Feed(bytes);
+                // A command has begun or ended: the window shows the one that failed.
+                if (RunsOf(terminal->Screen) != before) TellAll();
                 // The shell is there: what an agent asked for is typed now.
                 if (!terminal->Command.empty() && terminal->Console) terminal->Console->Write(std::exchange(terminal->Command, {}) + "\r");
                 if (key == m_watched) Soon();
@@ -301,7 +336,7 @@ namespace Agentur
     {
         std::vector<Core::Terminal::Told> all;
         for (auto const& each : m_all)
-            if (each->Console) all.push_back({ each->Folder, NameOf(*each), each->Busy, each->Took, FileOf(each->Id) });
+            if (each->Console) all.push_back({ each->Folder, NameOf(*each), each->Busy, each->Took, FileOf(each->Id), Core::Terminal::Summary(each->Screen.Runs()), each->Conversation });
         auto text = all.empty() ? std::string() : Core::Terminal::Write(all);
         if (text == m_stateText) return;
         auto path = Core::Terminal::StatePath(Data());
@@ -360,6 +395,14 @@ namespace Agentur
                 if (terminal) terminal->Took = request.Token;
             }
         }
+        WriteState();
+    }
+
+    void Terminals::Tie(std::wstring const& terminal, std::wstring const& conversation)
+    {
+        auto found = Find(terminal);
+        if (!found || found->Conversation == conversation) return;
+        found->Conversation = conversation;
         WriteState();
     }
 

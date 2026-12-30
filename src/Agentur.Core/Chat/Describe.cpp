@@ -847,6 +847,17 @@ namespace Agentur::Core::Chat
                 line = say(L"NoticeCommit", { Visible(TextOf(item.Input, L"title")) });
                 if (files) line += L" \x00B7 " + Counted(say, L"Files", files);
             }
+            else if (name == L"chosen")
+            {
+                line = Visible(TextOf(item.Input, L"model"));
+                constexpr std::pair<wchar_t const*, wchar_t const*> efforts[]{ { L"low", L"EffortLow" }, { L"medium", L"EffortMedium" },
+                    { L"high", L"EffortHigh" }, { L"xhigh", L"EffortXhigh" }, { L"max", L"EffortMax" } };
+                if (auto effort = TextOf(item.Input, L"effort"); !effort.empty())
+                {
+                    auto known = std::find_if(std::begin(efforts), std::end(efforts), [&](auto const& each) { return effort == each.first; });
+                    line += L" \x00B7 " + (known != std::end(efforts) ? say(known->second, {}) : Humanize(effort));
+                }
+            }
             else if (name == L"notSaved") line = say(L"NoticeNotSaved", {});
             else if (name == L"cleared") line = say(L"NoticeCleared", {});
             else if (name == L"says")

@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>Vereist Core Temp, een programma van een andere maker. Installeer het zelf en laat het actief; Agentur leest de temperaturen eruit.</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Claude Code up-to-date houden</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>Aan</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>Uit</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur werkt het bij bij het starten en twee keer per dag, maar niet via een verbinding met datalimiet en niet als je de updates ervan hebt uitgeschakeld. Lopende gesprekken houden hun versie.</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>Wijzigingen</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>De agent krijgt een eigen kopie van {0}, op de branch {1}. Wijzigingen die niet zijn gecommit, zitten er niet in, en bestanden die Git negeert, zoals .env en node_modules, ook niet.</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>&quot;{0}&quot; eindigde met afsluitcode {1}</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>Oplossen met AI</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>Stuurt de opdracht en wat die schreef naar de agent hieronder</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>Deze opdracht mislukte in terminal {0} met afsluitcode {1}, in {2}. Zoek uit waarom en los het op; voer uit wat nodig is in die terminal.</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>Uit een ander gesprek</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>Begonnen in deze map</value>
   </data>
 </root>

@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>다른 제작사의 프로그램인 Core Temp가 필요합니다. 직접 설치하고 실행해 두면 Agentur가 온도를 읽어 옵니다.</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Claude Code를 최신 상태로 유지</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>켬</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>끔</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur는 시작할 때와 하루에 두 번 이를 업데이트합니다. 단, 데이터 통신 연결이거나 업데이트를 꺼 둔 경우에는 업데이트하지 않습니다. 진행 중인 대화는 기존 버전을 유지합니다.</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>변경 내용</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>에이전트가 브랜치 {1}에서 {0}의 전용 사본을 사용합니다. 커밋되지 않은 변경 내용과 .env, node_modules처럼 Git이 무시하는 파일은 포함되지 않습니다.</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>&quot;{0}&quot;이(가) 종료 코드 {1}(으)로 끝났습니다</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>AI로 수정</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>명령과 그 출력을 아래 에이전트에게 보냅니다</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>이 명령이 터미널 {0}에서 종료 코드 {1}(으)로 실패했습니다({2}). 원인을 찾아 고치고, 필요한 것은 그 터미널에서 실행하세요.</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>다른 대화에서</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>이 폴더에서 시작됨</value>
   </data>
 </root>

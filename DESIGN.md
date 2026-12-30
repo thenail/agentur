@@ -1398,20 +1398,29 @@ a watcher, or a command to try by hand. In VS Code it is a terminal. In Agentur 
 the left like a conversation, with a real terminal on the right. It is not a conversation: nothing is said in it, kept or searched.
 The project's agents can use its terminals too (below).
 
-- **Opened** from the project's right-click menu, **New terminal**, from a terminal's, or with the button on a terminal's page; at
+- **Opened** from the project's right-click menu, **New terminal**, or from a terminal's; at
   most ten in a project. Each is a shell in the project's folder: PowerShell 7 (`pwsh.exe`) when it is installed, as Windows
   Terminal and VS Code take it, otherwise Windows PowerShell, and `cmd.exe` at the last. Nothing is opened by itself, only when
   the user or an agent asks, and they are gone when Agentur quits.
 - **A real console.** The shell runs in Windows' pseudo console (ConPTY, Windows 10 1809 and later, which is Agentur's minimum),
   so programs see a terminal: colours, progress bars, full-screen programs, Ctrl+C, and keys like Vite's `r` work as in Windows
   Terminal. `TERM_PROGRAM=Agentur` and `COLORTERM=truecolor` are set for it.
-- **Drawn by [xterm.js](https://xtermjs.org/)** (MIT, with its fit add-on), VS Code's terminal, in the list page. It takes the
-  page's text colour and accent, the 16 colours of Windows Terminal, the window's backdrop behind it, and the text size from
-  Settings in its font size. Text that would hardly show on its colour (PowerShell's folders, black on blue; yellow on a light
+- **Drawn by [xterm.js](https://xtermjs.org/)** (MIT, with its fit add-on), VS Code's terminal, in the list page: all of the page, without a title or buttons, as wide as a conversation and in its middle. It has no
+  frame, on the page's own ground, and its text is as a command in a conversation: Cascadia Mono at 13/18 px, and the theme's
+  syntax colours for those that PSReadLine gives a command line (command, strings, variables and keywords, comments, parameters);
+  blue and magenta are the theme's main button colour and bright blue and bright magenta its accent (in Midnight and Daylight
+  the logo's fuchsia, so folders in `dir` sit on it as on a main button); the other console colours are Windows Terminal's. PSReadLine leaves a command line without colours while Windows says that a
+  screen reader runs (`SPI_GETSCREENREADER`, which a program can leave on after it); that is so in every terminal, and Agentur
+  leaves it so. Its text is in the colour of a command's output in a conversation (the second text colour, made
+  solid on the page's ground), with the page's accent for what is selected, and the text size
+  from Settings in its font size. Text that would hardly show on its colour (PowerShell's folders, black on blue; yellow on a light
   page) is made lighter or darker until it reads, as in VS Code (`minimumContrastRatio` 4.5, measured against the page's ground
   given as a background that is not drawn). Ctrl+C copies what is selected and otherwise goes to the shell; Ctrl+V pastes; a right click copies
   what is selected or pastes, as a console does. The window's own keys (Ctrl+N, Ctrl+W, Ctrl+1 to 4, Ctrl+Shift+G, F6) stay the
   window's. The page allows inline styles for it, since xterm.js puts its own in the page; scripts are still only Agentur's.
+  It scrolls as a conversation: the page is as long as what the terminal keeps, and the terminal stays in view over it and shows
+  the lines the page stands at (`syncPage` in list.js). So the scrollbar is the page's own, at the window's edge, and xterm.js' is
+  hidden. The wheel goes to a program only when that takes the mouse or the whole screen.
 - **On the left** the terminals are first under their project, before its conversations, named *Terminal 1*, *Terminal 2* and on,
   the lowest number free. A row has the sign of a terminal, or the green ring of Background (§5) with **Running** while a command
   runs in it besides the shell (its job has more than one process, looked at once a second), or the red disc with **Failed** when
@@ -1437,6 +1446,20 @@ The project's agents can use its terminals too (below).
   beside the bytes (`Core::Terminal::Screen`: the cursor moves, erasing and wrapping that ConPTY uses, without colours). The tool
   waits for its token, then four seconds (1.5 for a stop), and answers with the last 30 lines, which is when a server has said
   its address or its error. The files are removed when Agentur starts and quits.
+- **Shell integration.** pwsh (and Windows PowerShell) is started with `-NoExit -EncodedCommand` and a short script, after the
+  profile and without the execution policy, that wraps `prompt` and `PSConsoleHostReadLine` to say each command and where it
+  starts and ends, as VS Code and Windows Terminal do: OSC 633;E (the command line), 133;C, 133;D;exit code and 9;9 (the folder).
+  ConPTY passes them through; xterm.js ignores them, and `Screen` keeps the latest 20 commands with their exit code and up to
+  16 000 characters of what each wrote. `terminals.json` and the `terminals` tool give the latest of them to the agents. Other
+  shells work as before, without it.
+- **AI under the terminal.** Each terminal has a conversation of its own, made quietly when it is first shown (the host tags it
+  with the terminal, and `agentur-others` tells its agent that the terminal is its own). Its message box is docked under the
+  terminal, as low as the box while nothing is said, else up to 45 % of the page. One line for both, as in Warp: what looks like
+  a command (a path, `$`, `&`, a Verb-Noun, a known program not followed by words such as *is* or *the*;
+  `Core::Terminal::LooksLikeCommand`) is typed in the shell; a question, more than one line or anything else goes to the agent,
+  and `!` before it always makes it a command. When the latest command ended with an exit code other than 0, a line above the
+  terminal names it, with **Fix with AI**: it sends the command, the folder and the last 6000 characters of what it wrote to that
+  conversation, which looks into it and runs what is needed in the same terminal (asked like any command).
 
 **Settings** is one page with few controls. The groups are Agents (one row each: version and how it is paid for, and a button
 only for what is missing), Conversations (how many work at once, whether commands show their output, the permission history, deleting what Agentur has stored), Taskbar and quick
@@ -1832,6 +1855,9 @@ set. If the variable is already set in Windows, that is shown too.
   turned on, keeps the conversation on Anthropic's servers while connected.
 - Conversations are kept unencrypted in the user's profile, as the tools' own transcripts
   are. Settings can delete Agentur's copy.
+- **Terminals and the model.** What a terminal writes reaches an agent only when the user or the agent asks for it: Fix with
+  AI, or the agent's `terminal_output` tool. Its latest commands (not their output) are in `terminals.json` for the agents of
+  that project. It can hold secrets; the tooltip of Fix with AI says that it is sent.
 
 ## 14. Packaging and distribution
 

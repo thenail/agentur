@@ -50,7 +50,9 @@ namespace Agentur
         /// Starts one in the folder, which the user must have trusted. One
         /// that nothing has been said in is taken along instead of another
         /// being made: there is never more than one of those.
-        void New(std::wstring const& folder, std::wstring const& agent, bool show = true);
+        /// terminal: one that belongs to that terminal instead (its page has it
+        /// under the terminal), of which there is one empty one at most too.
+        void New(std::wstring const& folder, std::wstring const& agent, bool show = true, std::wstring const& terminal = {});
 
         /// The window's messages that are about conversations; false when
         /// this is another.
@@ -149,6 +151,8 @@ namespace Agentur
             /// Those beside it in its folder that its agent knows of, since
             /// its process started.
             std::set<std::wstring> Introduced;
+            /// The terminal it belongs to (New), as long as Agentur runs.
+            std::wstring Terminal;
 
             /// Nothing has been said in it, and it is nowhere but here.
             bool Empty() const { return Is.Title.empty(); }
@@ -178,6 +182,14 @@ namespace Agentur
         Tool const& ToolOf(Conversation const& conversation) const { return m_tools.at(conversation.Who().Id); }
         void FindTool(std::wstring const& agent);
         void OnTool(std::wstring const& agent, Tool const& tool);
+        /// Updates the agents' programs that have not been in the last
+        /// hours, in the background (Agent::Update); then looks for them
+        /// again, which tells the new version. Conversations already running
+        /// go on with the old one.
+        void UpdateTools();
+        /// When each was last updated, by GetTickCount64; there while it is.
+        std::map<std::wstring, ULONGLONG> m_updated;
+        std::set<std::wstring> m_updating;
         void TellAgents();
         /// How much of the plans is used; asks the programs now and then.
         void LookAtPlans();
@@ -345,6 +357,7 @@ namespace Agentur
         winrt::Windows::System::DispatcherQueue m_dispatcher{ nullptr };
         winrt::Windows::System::DispatcherQueueTimer m_flush{ nullptr };
         winrt::Windows::System::DispatcherQueueTimer m_rounds{ nullptr };
+        winrt::Windows::System::DispatcherQueueTimer m_updates{ nullptr };
         Core::AppSettings const& m_settings;
         /// Settings.Models as they were when last looked at.
         std::map<std::wstring, Core::AppSettings::ModelChoice> m_chosenModels;

@@ -4,6 +4,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <cwctype>
+#include <set>
+#include <vector>
 #include "Json.h"
 
 namespace Agentur::Core::Terminal
@@ -104,6 +107,7 @@ namespace Agentur::Core::Terminal
                 m_parameters.clear();
                 // A CSI, an OSC (a title), a character set that takes one more, or one alone.
                 m_in = c == L'[' ? 2 : c == L']' ? 3 : (c == L'(' || c == L')') ? 5 : 0;
+                m_osc.clear();
                 if (c == L'M' && m_row > 0) --m_row;
                 break;
             case 2:
@@ -115,11 +119,22 @@ namespace Agentur::Core::Terminal
                 else if (m_parameters.size() < 64) m_parameters.push_back(c);
                 break;
             case 3:
-                if (c == 0x07) m_in = 0;
+                // An OSC: a title, or what the shell tells (Integration).
+                if (c == 0x07)
+                {
+                    m_in = 0;
+                    Osc(std::exchange(m_osc, {}));
+                }
                 else if (c == 0x1B) m_in = 4;
+                else if (m_osc.size() < 8192) m_osc.push_back(c);
                 break;
             case 4:
-                m_in = c == L'\\' ? 0 : 3;
+                if (c == L'\\')
+                {
+                    m_in = 0;
+                    Osc(std::exchange(m_osc, {}));
+                }
+                else m_in = 3;
                 break;
             default:
                 m_in = 0;
@@ -151,10 +166,139 @@ namespace Agentur::Core::Terminal
             return;
         }
         // At the bottom the top line goes up out of the screen.
-        m_gone.push_back(Trimmed(std::move(m_grid.front())));
-        if (m_gone.size() > MostLines) m_gone.pop_front();
+        GoUp(std::move(m_grid.front()));
         m_grid.erase(m_grid.begin());
         m_grid.emplace_back();
+    }
+
+    void Screen::GoUp(std::wstring line)
+    {
+        m_gone.push_back(Trimmed(std::move(line)));
+        ++m_goneAll;
+        if (m_gone.size() > MostLines) m_gone.pop_front();
+    }
+
+    std::wstring Screen::LinesFrom(unsigned long long line) const
+    {
+        auto firstKept = m_goneAll - m_gone.size();
+        auto now = LineNow();
+        std::wstring text;
+        for (auto at = (std::max)(line, firstKept); at <= now; ++at)
+        {
+            text += at < m_goneAll ? m_gone[static_cast<size_t>(at - firstKept)] : Trimmed(m_grid[static_cast<size_t>(at - m_goneAll)]);
+            text += L'\n';
+        }
+        auto end = text.find_last_not_of(L"\n ");
+        text.erase(end == std::wstring::npos ? 0 : end + 1);
+        // The end of it, from the start of a line.
+        if (text.size() > MostOutput)
+        {
+            auto cut = text.find(L'\n', text.size() - MostOutput);
+            text = L"…\n" + text.substr(cut == std::wstring::npos ? text.size() - MostOutput : cut + 1);
+        }
+        return text;
+    }
+
+    void Screen::Osc(std::wstring const& text)
+    {
+        std::wstring_view osc(text);
+        if (osc.starts_with(L"133;"))
+        {
+            m_integrated = true;
+            auto kind = osc.size() > 4 ? osc[4] : L'\0';
+            if (kind == L'C')
+            {
+                // The command has been read and begins to run.
+                Run run;
+                run.Number = ++m_numbers;
+                run.Command = std::exchange(m_command, {});
+                run.Folder = m_folder;
+                m_runs.push_back(std::move(run));
+                if (m_runs.size() > MostRuns) m_runs.pop_front();
+                m_runStart = LineNow();
+                m_running = true;
+            }
+            else if (kind == L'D' && m_running)
+            {
+                m_running = false;
+                // With its exit code after it; without, nothing ran (an empty line).
+                if (osc.size() > 6 && osc[5] == L';' && !m_runs.empty())
+                {
+                    m_runs.back().Exit = _wtoi(text.c_str() + 6);
+                    m_runs.back().Output = LinesFrom(m_runStart);
+                }
+                else if (!m_runs.empty()) m_runs.pop_back();
+            }
+            ++m_changes;
+        }
+        else if (osc.starts_with(L"633;E;")) m_command = Unescaped(osc.substr(6));
+        else if (osc.starts_with(L"9;9;"))
+        {
+            auto folder = Unescaped(osc.substr(4));
+            if (folder.size() >= 2 && folder.front() == L'"' && folder.back() == L'"') folder = folder.substr(1, folder.size() - 2);
+            m_folder = folder;
+        }
+    }
+
+    std::wstring Unescaped(std::wstring_view text)
+    {
+        auto hex = [](wchar_t c) { return c >= L'0' && c <= L'9' ? c - L'0' : c >= L'a' && c <= L'f' ? c - L'a' + 10 : c >= L'A' && c <= L'F' ? c - L'A' + 10 : -1; };
+        std::wstring plain;
+        for (size_t i = 0; i < text.size(); ++i)
+        {
+            if (text[i] == L'\\' && i + 3 < text.size() && text[i + 1] == L'x' && hex(text[i + 2]) >= 0 && hex(text[i + 3]) >= 0)
+            {
+                plain.push_back(static_cast<wchar_t>(hex(text[i + 2]) * 16 + hex(text[i + 3])));
+                i += 3;
+            }
+            else plain.push_back(text[i]);
+        }
+        return plain;
+    }
+
+    std::wstring Integration()
+    {
+        // As VS Code's shellIntegration.ps1, smaller; for Windows PowerShell
+        // too, so [char]27 instead of `e. $? is to be read first of all.
+        return LR"ps(try {
+if (-not $Global:__AgenturMarks) {
+$Global:__AgenturMarks = @{ Last = -1; Prompt = $function:prompt; Esc = [string][char]27; Bel = [string][char]7 }
+function Global:__AgenturEscaped([string]$text) {
+if (-not $text) { return '' }
+$m = $Global:__AgenturMarks
+$text.Replace('\', '\x5c').Replace(';', '\x3b').Replace("`n", '\x0a').Replace("`r", '\x0d').Replace($m.Bel, '\x07').Replace($m.Esc, '\x1b')
+}
+function Global:prompt {
+$ok = $global:?
+$code = $global:LASTEXITCODE
+$m = $Global:__AgenturMarks
+$e = $m.Esc; $b = $m.Bel
+$last = Get-History -Count 1
+$id = if ($last) { $last.Id } else { 0 }
+$marks = ''
+if ($m.Last -ge 0) {
+if ($id -ne $m.Last) {
+$exit = if ($ok) { 0 } elseif ($code -is [int] -and $code -ne 0) { $code } else { 1 }
+$marks += "$e]133;D;$exit$b"
+} else { $marks += "$e]133;D$b" }
+}
+$m.Last = $id
+$marks += "$e]9;9;$(__AgenturEscaped $executionContext.SessionState.Path.CurrentLocation.ProviderPath)$b$e]133;A$b"
+$text = if ($m.Prompt) { & $m.Prompt } else { "PS $($executionContext.SessionState.Path.CurrentLocation)$('>' * ($nestedPromptLevel + 1)) " }
+$global:LASTEXITCODE = $code
+"$marks$text$e]133;B$b"
+}
+if (Get-Command PSConsoleHostReadLine -ErrorAction SilentlyContinue) {
+$Global:__AgenturMarks.ReadLine = $function:PSConsoleHostReadLine
+function Global:PSConsoleHostReadLine {
+$line = & $Global:__AgenturMarks.ReadLine
+$m = $Global:__AgenturMarks
+[Console]::Write("$($m.Esc)]633;E;$(__AgenturEscaped $line)$($m.Bel)$($m.Esc)]133;C$($m.Bel)")
+$line
+}
+}
+}
+} catch { })ps";
     }
 
     void Screen::Escape(wchar_t final, std::wstring const& parameters)
@@ -222,8 +366,7 @@ namespace Agentur::Core::Terminal
         case L'S':
             for (int i = 0; i < n; ++i)
             {
-                m_gone.push_back(Trimmed(std::move(m_grid.front())));
-                if (m_gone.size() > MostLines) m_gone.pop_front();
+                GoUp(std::move(m_grid.front()));
                 m_grid.erase(m_grid.begin());
                 m_grid.emplace_back();
             }
@@ -249,8 +392,7 @@ namespace Agentur::Core::Terminal
             // Above the cursor, lines go up out of the screen; below it, the empty ones go.
             if (m_row > 0)
             {
-                m_gone.push_back(Trimmed(std::move(m_grid.front())));
-                if (m_gone.size() > MostLines) m_gone.pop_front();
+                GoUp(std::move(m_grid.front()));
                 m_grid.erase(m_grid.begin());
                 --m_row;
             }
@@ -291,6 +433,70 @@ namespace Agentur::Core::Terminal
     std::wstring LogFolder(std::wstring const& data) { return data + L"\\terminal-output"; }
     std::wstring RequestPath(std::wstring const& data) { return data + L"\\terminal-requests"; }
 
+    bool LooksLikeCommand(std::wstring const& text)
+    {
+        auto start = text.find_first_not_of(L" \t\r\n");
+        if (start == std::wstring::npos) return false;
+        auto end = text.find_last_not_of(L" \t\r\n");
+        std::wstring_view line(text.data() + start, end - start + 1);
+        if (line.front() == L'!') return line.size() > 1;
+        // A question, or more than a line: words.
+        if (line.back() == L'?' || line.find(L'\n') != std::wstring_view::npos) return false;
+
+        std::vector<std::wstring> words;
+        for (size_t at = 0; at < line.size();)
+        {
+            auto next = line.find(L' ', at);
+            if (next == std::wstring_view::npos) next = line.size();
+            if (next > at) words.emplace_back(line.substr(at, next - at));
+            at = next + 1;
+        }
+        auto lower = [](std::wstring word) { for (auto& c : word) c = towlower(c); return word; };
+        auto first = lower(words.front());
+        // What only commands begin with: a path, a variable, a call, a script.
+        if (std::wstring_view(L".\\/$&~[").find(first.front()) != std::wstring_view::npos) return true;
+        if (first.find_first_of(L"\\/") != std::wstring::npos) return true;
+        for (auto ending : { L".exe", L".ps1", L".cmd", L".bat", L".sh", L".py", L".js" })
+            if (first.ends_with(ending)) return true;
+        // Verb-Noun, as PowerShell's own: Get-ChildItem.
+        auto dash = words.front().find(L'-');
+        if (dash != std::wstring::npos && dash > 1 && dash + 1 < words.front().size() && iswupper(words.front()[0]) && iswupper(words.front()[dash + 1])) return true;
+
+        static std::set<std::wstring> const programs{
+            L"git", L"gh", L"npm", L"npx", L"pnpm", L"yarn", L"node", L"deno", L"bun", L"tsc", L"vite", L"python", L"python3", L"py", L"pip", L"pip3", L"uv",
+            L"dotnet", L"msbuild", L"nuget", L"cargo", L"rustc", L"go", L"java", L"mvn", L"gradle", L"docker", L"kubectl", L"helm", L"az", L"aws", L"gcloud",
+            L"winget", L"choco", L"scoop", L"code", L"cd", L"ls", L"dir", L"cat", L"type", L"echo", L"mkdir", L"md", L"rm", L"rmdir", L"del", L"copy", L"cp",
+            L"mv", L"move", L"ren", L"cls", L"clear", L"pwd", L"where", L"which", L"curl", L"wget", L"ssh", L"scp", L"tar", L"make", L"cmake", L"ping",
+            L"ipconfig", L"netstat", L"tasklist", L"taskkill", L"start", L"explorer", L"notepad", L"exit", L"claude", L"copilot", L"opencode", L"history" };
+        if (!programs.contains(first)) return false;
+        if (words.size() == 1) return true;
+        // "git is broken", "start the server", "make it faster": a sentence.
+        static std::set<std::wstring> const sentence{
+            L"is", L"isn't", L"are", L"aren't", L"was", L"wasn't", L"does", L"doesn't", L"did", L"didn't", L"do", L"don't", L"won't", L"can't", L"cannot",
+            L"should", L"would", L"could", L"will", L"can", L"the", L"a", L"an", L"my", L"our", L"your", L"this", L"that", L"these", L"those", L"it", L"its",
+            L"me", L"us", L"them", L"please", L"up", L"again", L"for", L"to", L"with", L"why", L"how", L"what", L"and" };
+        auto second = lower(words[1]);
+        while (!second.empty() && (second.back() == L',' || second.back() == L'.')) second.pop_back();
+        if (sentence.contains(second)) return false;
+        // Words with commas, or ended as a sentence.
+        if (words.size() > 3 && (line.find(L", ") != std::wstring_view::npos || line.back() == L'.')) return false;
+        return true;
+    }
+
+    std::wstring Summary(std::deque<Run> const& runs, size_t most)
+    {
+        std::wstring text;
+        for (size_t i = runs.size() > most ? runs.size() - most : 0; i < runs.size(); ++i)
+        {
+            auto const& run = runs[i];
+            auto command = run.Command.substr(0, 300);
+            std::replace(command.begin(), command.end(), L'\n', L' ');
+            text += L"#" + std::to_wstring(run.Number) + L" " + (run.Exit ? L"exit " + std::to_wstring(*run.Exit) : std::wstring(L"runs")) +
+                    (run.Folder.empty() ? std::wstring() : L" in " + run.Folder) + L": " + command + L"\n";
+        }
+        return text;
+    }
+
     std::string Write(std::vector<Told> const& all)
     {
         auto list = Json::Value::MakeArray();
@@ -302,6 +508,8 @@ namespace Agentur::Core::Terminal
             one.Set(L"busy", each.Busy);
             one.Set(L"took", each.Took);
             one.Set(L"log", each.Log);
+            if (!each.Commands.empty()) one.Set(L"commands", each.Commands);
+            if (!each.Conversation.empty()) one.Set(L"conversation", each.Conversation);
             list.Append(one);
         }
         auto whole = Json::Value::MakeObject();
@@ -318,7 +526,7 @@ namespace Agentur::Core::Terminal
         if (!list) return all;
         for (auto const& each : list->Items())
         {
-            Told one{ Json::TextOf(each, L"folder"), Json::TextOf(each, L"name"), Json::IsSet(each, L"busy"), Json::TextOf(each, L"took"), Json::TextOf(each, L"log") };
+            Told one{ Json::TextOf(each, L"folder"), Json::TextOf(each, L"name"), Json::IsSet(each, L"busy"), Json::TextOf(each, L"took"), Json::TextOf(each, L"log"), Json::TextOf(each, L"commands"), Json::TextOf(each, L"conversation") };
             if (!one.Name.empty()) all.push_back(std::move(one));
         }
         return all;

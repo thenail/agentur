@@ -40,7 +40,7 @@ namespace Agentur
         void DeleteStored();
         /// A conversation in the folder, or in the last one used when it is
         /// empty.
-        void NewConversation(std::wstring folder, std::wstring const& agent, bool show, bool keep = false);
+        void NewConversation(std::wstring folder, std::wstring const& agent, bool show, bool keep = false, std::wstring const& terminal = {});
         void Send(Link::Message const& message);
         /// Asks first when agents would be cut off.
         void AskToQuit();

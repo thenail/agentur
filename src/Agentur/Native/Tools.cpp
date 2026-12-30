@@ -9,8 +9,6 @@ namespace Agentur::Native::Tools
 {
     namespace
     {
-        constexpr DWORD TimeoutMs = 15'000;
-
         std::wstring Expand(std::wstring const& text)
         {
             DWORD length = ExpandEnvironmentStringsW(text.c_str(), nullptr, 0);
@@ -39,7 +37,7 @@ namespace Agentur::Native::Tools
         }
     }
 
-    std::optional<std::string> Output(std::wstring const& program, std::vector<std::wstring> const& arguments)
+    std::optional<std::string> Output(std::wstring const& program, std::vector<std::wstring> const& arguments, unsigned seconds)
     {
         std::mutex lock;
         std::string output;
@@ -65,7 +63,7 @@ namespace Agentur::Native::Tools
         process.CloseInput();
 
         std::unique_lock guard(lock);
-        if (!ended.wait_for(guard, std::chrono::milliseconds(TimeoutMs), [&] { return closed; }))
+        if (!ended.wait_for(guard, std::chrono::seconds(seconds), [&] { return closed; }))
             return std::nullopt;
         return output;
     }

@@ -126,6 +126,15 @@ namespace Agentur::Core::Agents
         /// answers. Empty for an agent that cannot tell.
         std::vector<std::wstring> (*RepliesArguments)(std::wstring const& session){ nullptr };
         std::vector<Usage::Reply> (*RepliesIn)(std::string_view answer){ nullptr };
+
+        /// How it updates itself, when winget did not install it: its
+        /// arguments; one from winget is updated by winget. Agentur does it
+        /// when it starts and twice a day (Conversations::UpdateTools).
+        /// Empty for one Agentur leaves alone.
+        std::vector<std::wstring> Update;
+        /// Whether the user has turned its updates off; none when it has no
+        /// such setting.
+        bool (*UpdatesOff)(){ nullptr };
     };
 
     std::vector<Agent> const& All();

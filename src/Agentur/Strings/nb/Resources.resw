@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>Krever Core Temp, et program fra en annen produsent. Installer det selv og la det kjøre; Agentur leser temperaturene fra det.</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Hold Claude Code oppdatert</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>På</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>Av</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur oppdaterer det når det starter og to ganger om dagen, men ikke på en forbruksmålt tilkobling eller hvis du har slått av oppdateringene. Samtaler som pågår, beholder sin versjon.</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>Endringer</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>Agenten får sin egen kopi av {0}, på branchen {1}. Endringer som ikke er committet, er ikke med, og det er heller ikke filer som Git ignorerer, for eksempel .env og node_modules.</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>«{0}» avsluttet med kode {1}</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>Fiks med KI</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>Sender kommandoen og det den skrev til agenten nedenfor</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>Denne kommandoen mislyktes i terminalen {0} med kode {1}, i {2}. Finn ut hvorfor og fiks det; kjør det som trengs i den terminalen.</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>Fra en annen samtale</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>Startet i denne mappen</value>
   </data>
 </root>

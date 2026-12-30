@@ -48,15 +48,40 @@ namespace Agentur::Core::Terminal
     /// be ended.
     size_t Unended(std::string_view bytes);
 
+    /// A command that ran in a terminal, as its shell told (Integration).
+    struct Run
+    {
+        /// Counted from 1 in the terminal.
+        unsigned long long Number{ 0 };
+        std::wstring Command, Folder;
+        /// What it wrote, as plain text, the end of it when it was long.
+        std::wstring Output;
+        /// Its exit code once it has ended; 0 is that it went well.
+        std::optional<int> Exit;
+        bool operator==(Run const&) const = default;
+    };
+
+    /// What makes PowerShell tell where its prompt and each command begin and
+    /// end, with the command, its exit code and the folder, as VS Code and
+    /// Windows Terminal have it (shell integration): OSC 133 A, B, C and D,
+    /// OSC 633 E and OSC 9;9, which the terminal shows nothing of. It keeps
+    /// the prompt that one has, and is to be run after one's profile.
+    std::wstring Integration();
+    /// The text of an OSC 633 or 9;9 as the shell gave it: \x3b and the like
+    /// as they stand for.
+    std::wstring Unescaped(std::wstring_view text);
+
     /// What a terminal shows, as plain text, for the agents: the screen as the
     /// console draws it, with the cursor moves and erasing that the console
     /// uses, and the lines that have gone up out of it. Colours and the rest
-    /// are left out.
+    /// are left out. With Integration, also the commands that ran in it.
     class Screen
     {
     public:
         /// So many lines that have left the screen are kept, and no line is longer.
         static constexpr size_t MostLines = 2000, MostWidth = 1000;
+        /// So many of the latest commands are kept, and of each so much of what it wrote.
+        static constexpr size_t MostRuns = 20, MostOutput = 16000;
 
         explicit Screen(int rows = 30, int columns = 120) : m_grid(rows > 0 ? rows : 1), m_columns(columns > 0 ? columns : 1) {}
         void Feed(std::string_view bytes);
@@ -68,13 +93,34 @@ namespace Agentur::Core::Terminal
         /// Goes up whenever something has changed.
         unsigned long long Changes() const { return m_changes; }
 
+        /// Its shell tells where commands begin and end.
+        bool Integrated() const { return m_integrated; }
+        /// The shell waits at its prompt, as far as it has told.
+        bool Waits() const { return m_integrated && !m_running; }
+        /// The folder the shell is in, as it last told; empty before.
+        std::wstring const& Folder() const { return m_folder; }
+        /// The latest commands, oldest first; the last may still run.
+        std::deque<Run> const& Runs() const { return m_runs; }
+
     private:
         void Put(wchar_t c);
         void Down();
         void Escape(wchar_t final, std::wstring const& parameters);
+        void Osc(std::wstring const& text);
+        /// A line that leaves the screen at the top.
+        void GoUp(std::wstring line);
+        /// Lines counted from the first that it showed.
+        unsigned long long LineNow() const { return m_goneAll + m_row; }
+        std::wstring LinesFrom(unsigned long long line) const;
         std::wstring& Row() { return m_grid[m_row]; }
 
         std::deque<std::wstring> m_gone;
+        unsigned long long m_goneAll{ 0 };
+        std::wstring m_osc;
+        bool m_integrated{ false }, m_running{ false };
+        std::wstring m_folder, m_command;
+        std::deque<Run> m_runs;
+        unsigned long long m_runStart{ 0 }, m_numbers{ 0 };
         std::vector<std::wstring> m_grid;
         size_t m_columns;
         int m_row{ 0 };
@@ -99,8 +145,23 @@ namespace Agentur::Core::Terminal
         std::wstring Took;
         /// Where what it shows is, as plain text.
         std::wstring Log;
+        /// Its latest commands, a line each (Summary): empty when its shell
+        /// does not tell (Integration).
+        std::wstring Commands;
+        /// The conversation that belongs to it, if one does: its agent is told so.
+        std::wstring Conversation;
         bool operator==(Told const&) const = default;
     };
+
+    /// What is written in the box under a terminal is a command for its shell,
+    /// not words for the agent: "!" before it says so, "?" at its end says
+    /// not; otherwise as it begins (a path, a Verb-Noun, a known program) and
+    /// unless what follows reads as a sentence. Decided here, on the PC.
+    bool LooksLikeCommand(std::wstring const& text);
+
+    /// The latest so many commands, a line each, newest last: number, exit
+    /// code or that it runs, folder and command.
+    std::wstring Summary(std::deque<Run> const& runs, size_t most = 8);
 
     /// What a tool asks: "run" a command, in a new one or in the one named,
     /// or "stop" what runs in the one named, as Ctrl+C does.

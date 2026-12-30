@@ -141,6 +141,17 @@ a:hover { text-decoration: underline; }
 .io .glance { max-height: 80px; overflow: hidden; }
 .io .glance.end { display: flex; flex-direction: column; justify-content: flex-end; }
 .io .glance.end > * { flex-shrink: 0; }
+/* From another conversation's agent: on the agent's side, not the user's, and named */
+.other { align-self: flex-start; max-width: 80%; border: 1px solid var(--edge); border-left: 3px solid var(--accent); border-radius: 8px; padding: 6px 12px 8px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.other .who { display: flex; align-items: baseline; gap: 6px; min-width: 0; color: var(--second); font-size: 12px; line-height: 20px; }
+.other .who .sign { align-self: center; color: var(--accent); }
+.other .who .title { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.other .who .agent, .other .who .time { flex: none; color: var(--third); }
+.other .who .time { margin-left: auto; padding-left: 8px; }
+.other .text { white-space: pre-wrap; margin-top: 4px; }
+.other.note { border-left-color: var(--edge); background: none; padding: 2px 10px; }
+.other.note .who .sign { color: var(--third); }
+@media (forced-colors: active) { .other { border-color: CanvasText; border-left-color: Highlight; } }
 .user[data-time] { position: relative; margin-top: 22px; }
 .user[data-time]::before { content: attr(data-time); position: absolute; top: -21px; right: 2px; color: var(--third); font-size: 12px; line-height: 16px; }
 .inside { display: flex; flex-direction: column; gap: 4px; }

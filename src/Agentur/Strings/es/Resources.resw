@@ -1257,6 +1257,18 @@
   <data name="HeatText.Text" xml:space="preserve">
     <value>Necesita Core Temp, un programa de otro fabricante. Instálalo tú y mantenlo abierto; Agentur lee de él las temperaturas.</value>
   </data>
+  <data name="UpdateSwitch.Header" xml:space="preserve">
+    <value>Mantener Claude Code actualizado</value>
+  </data>
+  <data name="UpdateSwitch.OnContent" xml:space="preserve">
+    <value>Activado</value>
+  </data>
+  <data name="UpdateSwitch.OffContent" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="UpdateText.Text" xml:space="preserve">
+    <value>Agentur lo actualiza al iniciarse y dos veces al día, pero no con una conexión de uso medido ni si has desactivado sus actualizaciones. Las conversaciones en curso mantienen su versión.</value>
+  </data>
   <data name="Changes" xml:space="preserve">
     <value>Cambios</value>
   </data>
@@ -2030,5 +2042,23 @@
   </data>
   <data name="WorktreeOnBranch" xml:space="preserve">
     <value>El agente obtiene su propia copia de {0}, en la rama {1}. No incluye los cambios sin commit ni los archivos que Git ignora, como .env y node_modules.</value>
+  </data>
+  <data name="TerminalExitCode" xml:space="preserve">
+    <value>«{0}» terminó con el código {1}</value>
+  </data>
+  <data name="TerminalFix" xml:space="preserve">
+    <value>Corregir con IA</value>
+  </data>
+  <data name="TerminalFixNote" xml:space="preserve">
+    <value>Envía el comando y lo que escribió al agente de abajo</value>
+  </data>
+  <data name="TerminalFixAsk" xml:space="preserve">
+    <value>Este comando falló en el terminal {0} con el código {1}, en {2}. Averigua por qué y corrígelo; ejecuta lo necesario en ese terminal.</value>
+  </data>
+  <data name="PageFromOther" xml:space="preserve">
+    <value>De otra conversación</value>
+  </data>
+  <data name="PageNoteAgentur" xml:space="preserve">
+    <value>Comenzó en esta carpeta</value>
   </data>
 </root>

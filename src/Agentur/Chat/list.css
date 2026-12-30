@@ -99,14 +99,31 @@ h2:first-child { margin-top: 4px; }
 .figures tfoot td { font-weight: 600; }
 .figures a { overflow-wrap: anywhere; }
 @media (forced-colors: active) { .area svg, .key, .at .dot { forced-color-adjust: none; } }
-/* A project's terminal: the whole page below its buttons. xterm.js measures
-   in the page's own pixels, so it is out of the text size's zoom and takes
-   the size in its font instead. */
-main.terminal { max-width: none; overflow: hidden; padding-bottom: 0; }
-.term { zoom: calc(1 / var(--zoom, 1)); margin: 0 8px; padding: 6px 0 0 10px; min-height: 120px; overflow: hidden; }
-.term .xterm-viewport { background: transparent !important; }
+/* A project's terminal: the whole page, as wide as a conversation and in its
+   middle (chat.css). xterm.js measures in the page's own pixels, so it is out
+   of the text size's zoom and takes the size in its font instead. */
+main.terminal { flex: none; position: sticky; top: 0; max-width: 876px; margin: 0 auto; overflow: hidden; padding: 24px 32px 0; }
+/* Without a frame, on the page's own ground; in it Cascadia Mono 13/18 px as
+   in a command in a conversation (list.js). */
+.term { overflow: hidden; }
+.failed { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 13px; line-height: 18px; color: var(--second); }
+.failed .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.term .screen { zoom: calc(1 / var(--zoom, 1)); min-height: 120px; overflow: hidden; }
+.term .xterm .xterm-viewport { background: transparent !important; overflow: hidden; }
+/* What scrolls is the page, as in a conversation, and the terminal stays in
+   view over it (list.js, syncPage); so its own scrollbar is not shown. */
+.term .xterm-scrollable-element > .scrollbar { display: none !important; }
 /* The 16 colours of a console, as Windows Terminal has them, for xterm.js */
 :root { --a0: #0c0c0c; --a1: #c50f1f; --a2: #13a10e; --a3: #9a7400; --a4: #0037da; --a5: #881798; --a6: #3a96dd; --a7: #767676;
   --a8: #767676; --a9: #e74856; --a10: #16a50e; --a11: #9a7400; --a12: #3b78ff; --a13: #b4009e; --a14: #2a8bb0; --a15: #0c0c0c; }
 @media (prefers-color-scheme: dark) { :root { --a0: #767676; --a1: #e74856; --a2: #16c60c; --a3: #f9f1a5; --a4: #3b78ff; --a5: #b4009e; --a6: #61d6d6; --a7: #cccccc;
   --a8: #767676; --a9: #e74856; --a10: #16c60c; --a11: #f9f1a5; --a12: #3b78ff; --a13: #b4009e; --a14: #61d6d6; --a15: #f2f2f2; } }
+/* The colours PSReadLine gives a command line, as a command in a conversation
+   is highlighted (chat.css .hljs-*): the command (bright yellow), strings
+   (cyan), variables and keywords (bright green), comments (green), and
+   parameters and operators (bright black). */
+:root { --a2: var(--com); --a6: var(--str); --a8: var(--second); --a10: var(--var); --a11: var(--typ); }
+/* Blue and magenta in the theme's own: its main buttons' colour and its accent
+   (in Midnight and Daylight the logo's fuchsia), so that folders in dir sit on
+   it as text on a main button does. */
+:root { --a4: var(--button); --a5: var(--button); --a12: var(--accent); --a13: var(--accent); }

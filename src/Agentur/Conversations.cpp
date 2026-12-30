@@ -126,6 +126,23 @@ namespace Agentur
                 if (item->Kind == Kind::Notice && item->State == State::Failed && !item->Removed) return true;
             return false;
         }
+
+        /// The model and effort the session now has, as the menu names them:
+        /// "Default" by the model it stands for.
+        Value ChoiceOf(Agents::Session const& session)
+        {
+            auto models = session.Models();
+            auto value = session.Model().empty() ? std::wstring(L"default") : session.Model();
+            auto chosen = std::find_if(models.begin(), models.end(), [&](auto const& each) { return each.Value == value; });
+            std::wstring name = chosen != models.end() ? chosen->Name : value;
+            if (chosen != models.end() && value == L"default")
+                for (auto const& each : models)
+                    if (each.Value != value && !each.Resolved.empty() && each.Resolved == chosen->Resolved) name = each.Name;
+            auto choice = Value::MakeObject();
+            choice.Set(L"model", name);
+            if (!session.Effort().empty()) choice.Set(L"effort", session.Effort());
+            return choice;
+        }
     }
 
     Conversations::Conversations(winrt::Windows::System::DispatcherQueue const& dispatcher, Core::AppSettings const& settings,
@@ -172,6 +189,10 @@ namespace Agentur
         m_rounds = m_dispatcher.CreateTimer();
         m_rounds.Interval(Rounds);
         m_rounds.Tick([this, alive = std::weak_ptr(m_alive)](auto&&, auto&&) { if (alive.lock()) LookAround(); });
+        m_updates = m_dispatcher.CreateTimer();
+        m_updates.Interval(1h);
+        m_updates.Tick([this, alive = std::weak_ptr(m_alive)](auto&&, auto&&) { if (alive.lock()) UpdateTools(); });
+        m_updates.Start();
 
         auto path = Core::Store::Store::DefaultPath();
         for (int time = 0; !m_store; ++time)
@@ -385,15 +406,18 @@ namespace Agentur
         return std::any_of(m_projects.begin(), m_projects.end(), [&](auto const& each) { return each.Id == project && each.Hidden; });
     }
 
-    void Conversations::New(std::wstring const& folder, std::wstring const& agent, bool show)
+    void Conversations::New(std::wstring const& folder, std::wstring const& agent, bool show, std::wstring const& terminal)
     {
-        auto empty = std::find_if(m_all.begin(), m_all.end(), [](auto const& each) { return each->Empty(); });
+        auto empty = std::find_if(m_all.begin(), m_all.end(), [&](auto const& each) { return each->Empty() && each->Terminal == terminal; });
         if (empty == m_all.end())
         {
             m_all.push_back(std::make_unique<Conversation>());
             empty = m_all.end() - 1;
             (*empty)->Is.Id = NewId();
+            (*empty)->Terminal = terminal;
         }
+        // Its agent is told which terminal it is about.
+        if (!terminal.empty()) m_terminals->Tie(terminal, (*empty)->Is.Id);
         auto& conversation = **empty;
         auto who = Agents::Of(agent).Id;
         if (!Same(conversation.Is.Folder, folder) || conversation.Is.Agent != who)
@@ -811,7 +835,8 @@ namespace Agentur
             auto conversation = Find(id);
             // Deleted meanwhile.
             if (!conversation && !id.empty()) return true;
-            Safely([&] { m_store->PutDraft(conversation && conversation->Empty() ? L"" : id, Agents::Message::FromJson(message)); });
+            // A terminal's has its own.
+            Safely([&] { m_store->PutDraft(conversation && conversation->Empty() && conversation->Terminal.empty() ? L"" : id, Agents::Message::FromJson(message)); });
             return true;
         }
 
@@ -990,8 +1015,13 @@ namespace Agentur
                 if (!answer || !session.Answer(item, *answer)) SendTail(conversation);
             }
             else if (type == StopTask) session.StopTask(TextOf(message, L"item"));
-            else if (type == SetModel) session.SetModel(TextOf(message, L"model"));
-            else if (type == SetEffort) session.SetEffort(TextOf(message, L"effort"));
+            else if (type == SetModel || type == SetEffort)
+            {
+                auto before = std::pair(session.Model(), session.Effort());
+                if (type == SetModel) session.SetModel(TextOf(message, L"model"));
+                else session.SetEffort(TextOf(message, L"effort"));
+                if (std::pair(session.Model(), session.Effort()) != before) session.Chose(ChoiceOf(session));
+            }
             else if (type == SetMode)
             {
                 auto mode = TextOf(message, L"mode");
@@ -1105,6 +1135,7 @@ namespace Agentur
         auto session = conversation.With.get();
         auto status = Value::MakeObject();
         status.Set(L"id", is.Id);
+        if (!conversation.Terminal.empty()) status.Set(L"terminal", conversation.Terminal);
         status.Set(L"agent", is.Agent);
         status.Set(L"title", is.Title);
         status.Set(L"folder", is.Folder);
@@ -1962,6 +1993,7 @@ namespace Agentur
 
     void Conversations::SettingsChanged()
     {
+        UpdateTools();
         // The one that is not begun yet is new too.
         auto before = std::exchange(m_chosenModels, m_settings.Models);
         for (auto& each : m_all)
