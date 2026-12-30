@@ -400,7 +400,7 @@ Started in the project's folder as:
 claude -p --input-format stream-json --output-format stream-json --verbose
        --include-partial-messages --permission-prompt-tool stdio
        --permission-mode <mode> [--model <model>] [--effort <level>]
-       [--resume <id> | --session-id <uuid>]
+       [--resume <id> | --session-id <uuid>] [--chrome]
 ```
 
 - One sent while a turn runs is read after the step it is at, or has a turn of its own when it came too late. It is
@@ -418,6 +418,9 @@ claude -p --input-format stream-json --output-format stream-json --verbose
   starts is sent before the first message.
 - The process gets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in its environment. Without it, version 2.1.337
   leaves out the task list when it is not run in a terminal.
+- `--chrome` is given when the user has turned Claude in Chrome on for all conversations (`/chrome` in a
+  terminal, `claudeInChromeDefaultEnabled` in `.claude.json`, in `CLAUDE_CONFIG_DIR` or the user's folder).
+  Started with `-p`, version 2.1.337 leaves it off without the flag. Nothing else in that file is read.
 - What a background task has written is asked for with `get_task_output`, every two seconds while the
   conversation is on show and once more when the task ends.
 - `--permission-mode` is always given. Without it Claude Code takes the mode from the user's own
@@ -753,8 +756,10 @@ the button then opens the left side over the chat for a moment.
   **+** and **−** before what is added and removed. Escape closes it. The Git view has whole changes under each file.
   A click on a file name opens it over the page, as the Git view does: all of it, with what is not committed marked
   when git has it among the changes, and the line it names marked and in view. A picture is shown, and a drawing
-  (SVG) above its text. Of a long file the beginning is shown, and what is neither text nor a picture says that it
-  cannot be shown. **A click in Agentur never opens a file in another program**: **Open in the editor** at the top
+  (SVG) above its text. A PDF of up to 32 MB is shown in WebView2's own viewer, with its pages, search and zoom, but
+  no saving or printing; that viewer reads it in the browser's sandbox, and the page lets in no other frame than one
+  it made itself (`frame-src blob:`). Of a long file the beginning is shown, and what is neither text, a picture nor
+  a PDF says that it cannot be shown. **A click in Agentur never opens a file in another program**: **Open in the editor** at the top
   of the viewer does, at that line: VS Code if installed, otherwise the default app, or one chosen in Settings.
   The same goes for file links in the Git view, a task's number and the third-party notices.
 - **Changes** (Ctrl+Shift+G) in a conversation's or project's menu opens the Git view beside the chat (§11), as does
@@ -958,6 +963,10 @@ answers, seen only when its line is opened.
   Ctrl+Enter.
 - `/` lists the agent's own commands, and `@` finds files in the project.
 - Images and files can be pasted, dropped or picked.
+- **Dictation.** A microphone after the **+** puts the caret back in the box and opens Windows' own voice typing
+  (Win+H), which types what is said where the caret stands. Windows has no call that opens it, so the button presses
+  those keys. Agentur hears nothing itself and has no speech model of its own: the languages, and whether speech is
+  recognised on the PC or online, are Windows' settings.
 - A message sent while the agent works waits its turn and shows above the box,
   where it can be changed or taken back. With Claude it also has **Send now**: the agent reads it after the step it is
   at, in the same turn. One that is not read when the agent is stopped goes back above the box. Copilot has no such thing.
@@ -1290,7 +1299,8 @@ its conversations and of what runs for it outside Agentur.
   GPU 0 %". The page opens from **Resource use** in their right-click menus and in Settings, or by a click on the label below.
 - **Label.** On the left, a project gets a small label such as **8 GB** or **CPU 70 %** only when it has used
   over a quarter of the PC's memory, or over half its CPU, at two checks in a row. It goes when two in a row
-  are below. The limits are a first choice, to be adjusted in use.
+  are below. While the window can be seen there is a check every 8 seconds, so a label comes and goes in 8 to 16; else every 30.
+  Its figure is that of the last reading, as the rings at the top have it, also on its way out. The limits are a first choice, to be adjusted in use.
 - **Stop** (■ at the end of the row) ends the agent of that conversation and everything it started, after a question that names what is
   running. The conversation stays, and the next message resumes it.
 
