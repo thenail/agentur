@@ -42,6 +42,19 @@ python -I tools\store.py update notes.txt  # later versions: packages replaced, 
 
 The age ratings, the generative-AI declaration and the `runFullTrust` reason are set in Partner Center only, so the first submission is finished and submitted there. A draft's upload URL runs out after a day or so: `store.py discard`, then `draft` again. The Store refuses a package whose version is not higher than the last.
 
+### How the first submission went (30 December 2026)
+
+`store.py draft` was of little use for it: until a submission is committed, Partner Center's website does not show what the API sent. The website showed no package, no listing text and no screenshots, and pricing (Free) and properties came through empty. What the website needed, in order:
+
+1. **Pricing and availability**: base price USD 0.
+2. **Properties**: *Developer tools > Utilities*; personal information yes, with the privacy URL; website and support; the **generative AI** declaration is a box here; "record and broadcast" unticked (games only).
+3. **Age ratings**: *All other app types*; online content yes (AI-generated); violence, sexual content, language and drugs no; everything else no. Gives 3+ / PEGI 3 / ESRB Everyone. Saving accepts the IARC terms.
+4. **Packages**: the `.msix` dragged into the page by hand (Claude in Chrome uploads at most 10 MB), Desktop ticked, Save. No `runFullTrust` reason was asked for anywhere, so it went into the notes for certification.
+5. **Store listings**: **Import listings > Upload folder** with a folder laid out as Partner Center's own export is: `Agentur\listings.csv` (the export with the language columns filled from [listing.json](listing.json)) and `Agentur\<language>\chat-light.png`, `chat-dark.png`. The screenshot paths in the .csv must start with the picked folder's name (`Agentur/sv/chat-light.png`), or the import fails with "We couldn't process this .csv file" and no errors listed. The folder must be picked in Chrome's own dialog; a script-driven upload fails the same way. FileSize's `tools/store/Make-ListingImport.py` does the filling.
+6. **Additional Testing Information** (left menu): the notes for certification, by hand.
+
+Then **Submit for certification**.
+
 ## The submission
 
 - **Pricing and availability**: Free.
@@ -51,7 +64,7 @@ The age ratings, the generative-AI declaration and the `runFullTrust` reason are
 - **Age ratings**: the questionnaire. There are no purchases, and users do not meet each other. The answers come from an AI service.
 - **`runFullTrust`**: *Agentur is a desktop app built with WinUI 3 and Win32. It keeps a tray process that starts the agents' command-line programs in the folders the user has chosen, talks to them over stdin and stdout, and measures what they use of the PC, which need a full-trust process.*
 - **Notes for certification**: in [listing.json](listing.json). With OpenCode the tester sees an answer without an account; Claude Code and Copilot CLI need one.
-- **Packages**: both `.msix` files.
+- **Packages**: the x64 `.msix` only, by choice: ARM64 PCs run it emulated.
 
 ## Listing
 
