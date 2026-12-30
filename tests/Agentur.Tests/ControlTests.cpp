@@ -29,6 +29,20 @@ TEST(Control_ACopyNeedsSomethingToCopy)
     CHECK(!forks(Control::Arguments(L"", L"", L"", L"", true)));
 }
 
+TEST(Control_ChromeAsTheUserTurnedItOn)
+{
+    auto chrome = [](std::vector<std::wstring> const& arguments)
+    { return std::find(arguments.begin(), arguments.end(), L"--chrome") != arguments.end(); };
+    CHECK(chrome(Control::Arguments(L"", L"", L"", L"", false, true)));
+    CHECK(!chrome(Control::Arguments(L"")));
+
+    CHECK(Control::ChromeOnIn(R"({"numStartups":3,"claudeInChromeDefaultEnabled":true,"chromeExtension":{}})"));
+    CHECK(!Control::ChromeOnIn(R"({"claudeInChromeDefaultEnabled":false})"));
+    CHECK(!Control::ChromeOnIn(R"({"numStartups":3})"));
+    CHECK(!Control::ChromeOnIn("not json"));
+    CHECK(!Control::ChromeOnIn(""));
+}
+
 TEST(Control_InitializeIsOneLine)
 {
     CHECK_EQ(std::string(R"({"type":"control_request","request_id":"r1","request":{"subtype":"initialize","perTaskStopAffordance":true,"promptSuggestions":true}})"),

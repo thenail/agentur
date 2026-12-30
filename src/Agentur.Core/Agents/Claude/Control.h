@@ -20,9 +20,19 @@ namespace Agentur::Core::Agents::Claude::Control
     /// which can be to ask about nothing. An empty one becomes "manual".
     /// model and effort may be empty, for the user's own; resume is the id of a
     /// conversation to go on with, or empty; fork leaves that one as it is and
-    /// goes on in a copy.
+    /// goes on in a copy. chrome turns Claude in Chrome on.
     std::vector<std::wstring> Arguments(std::wstring_view permissionMode, std::wstring_view model = {},
-                                        std::wstring_view resume = {}, std::wstring_view effort = {}, bool fork = false);
+                                        std::wstring_view resume = {}, std::wstring_view effort = {}, bool fork = false,
+                                        bool chrome = false);
+
+    /// Whether the user has turned Claude in Chrome on for all their
+    /// conversations, with /chrome in a terminal. Tested with 2.1.337: started
+    /// with -p, Claude Code leaves it off all the same unless it is given
+    /// --chrome. ChromeOnIn reads it from the text of Claude Code's own
+    /// settings, ChromeOn from its file: .claude.json in CLAUDE_CONFIG_DIR, or
+    /// else in the user's folder. Nothing else in it is read.
+    bool ChromeOnIn(std::string_view config);
+    bool ChromeOn();
 
     /// Set for the process: without it, version 2.1.337 leaves out the task
     /// list when it is not run in a terminal.

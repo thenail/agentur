@@ -1,7 +1,10 @@
 #include "pch.h"
 #include <algorithm>
 #include <cwctype>
+#include <filesystem>
+#include <fstream>
 #include "Agents/Claude/Control.h"
+#include "Instructions.h"
 #include "Times.h"
 
 namespace Agentur::Core::Agents::Claude::Control
@@ -14,7 +17,7 @@ namespace Agentur::Core::Agents::Claude::Control
     }
 
     std::vector<std::wstring> Arguments(std::wstring_view permissionMode, std::wstring_view model, std::wstring_view resume,
-                                        std::wstring_view effort, bool fork)
+                                        std::wstring_view effort, bool fork, bool chrome)
     {
         std::vector<std::wstring> arguments{ L"-p", L"--input-format", L"stream-json", L"--output-format", L"stream-json", L"--verbose",
                  L"--include-partial-messages", L"--permission-prompt-tool", L"stdio",
@@ -28,7 +31,28 @@ namespace Agentur::Core::Agents::Claude::Control
                 arguments.emplace_back(value);
             }
         if (fork && !resume.empty()) arguments.push_back(L"--fork-session");
+        if (chrome) arguments.push_back(L"--chrome");
         return arguments;
+    }
+
+    bool ChromeOnIn(std::string_view config)
+    {
+        auto settings = Json::Parse(Json::FromUtf8(config));
+        auto on = settings ? settings->Find(L"claudeInChromeDefaultEnabled") : nullptr;
+        return on && on->AsBool().value_or(false);
+    }
+
+    bool ChromeOn()
+    {
+        auto folder = Instructions::Home();
+        wchar_t own[MAX_PATH];
+        auto length = GetEnvironmentVariableW(L"CLAUDE_CONFIG_DIR", own, MAX_PATH);
+        if (length > 0 && length < MAX_PATH) folder = own;
+        if (folder.empty()) return false;
+        std::ifstream file(std::filesystem::path(folder) / L".claude.json", std::ios::binary);
+        if (!file) return false;
+        std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        return ChromeOnIn(text);
     }
 
     std::string Request(std::wstring_view requestId, Json::Value request)

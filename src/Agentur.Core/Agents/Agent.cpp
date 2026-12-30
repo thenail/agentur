@@ -19,7 +19,8 @@ namespace Agentur::Core::Agents
               [](Session::Sender send) { return std::make_unique<Claude::Session>(std::move(send)); },
               [](Session const& session, std::wstring const& copyOf)
               {
-                  return Launch{ Claude::Control::Arguments(session.Mode(), session.Model(), copyOf.empty() ? session.Id() : copyOf, session.Effort(), !copyOf.empty()),
+                  return Launch{ Claude::Control::Arguments(session.Mode(), session.Model(), copyOf.empty() ? session.Id() : copyOf, session.Effort(), !copyOf.empty(),
+                                                                 Claude::Control::ChromeOn()),
                                  { { Claude::Control::TaskListVariable, L"1" }, { Claude::Control::SuggestionVariable, L"1" } } };
               },
               {}, {},
