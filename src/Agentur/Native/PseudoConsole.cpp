@@ -144,6 +144,32 @@ namespace Agentur::Native
         if (m_console && columns > 0 && rows > 0) ResizePseudoConsole(m_console, { columns, rows });
     }
 
+    bool PseudoConsole::Also(std::wstring const& program, std::wstring const& arguments)
+    {
+        std::lock_guard lock(m_lock);
+        if (!m_console || !m_job || !m_job->Handle()) return false;
+        SIZE_T size = 0;
+        InitializeProcThreadAttributeList(nullptr, 2, 0, &size);
+        std::vector<BYTE> memory(size);
+        auto attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(memory.data());
+        if (!InitializeProcThreadAttributeList(attributes, 2, 0, &size)) return false;
+        HANDLE job = m_job->Handle();
+        STARTUPINFOEXW startup{};
+        startup.StartupInfo.cb = sizeof(startup);
+        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        startup.lpAttributeList = attributes;
+        PROCESS_INFORMATION process{};
+        auto command = Core::Process::Quote(program) + L" " + arguments;
+        bool ok = UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, m_console, sizeof(m_console), nullptr, nullptr) &&
+                  UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST, &job, sizeof(job), nullptr, nullptr) &&
+                  CreateProcessW(program.c_str(), command.data(), nullptr, nullptr, FALSE, EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &startup.StartupInfo, &process);
+        DeleteProcThreadAttributeList(attributes);
+        if (!ok) return false;
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        return true;
+    }
+
     std::optional<DWORD> PseudoConsole::Code() const
     {
         DWORD code = 0;

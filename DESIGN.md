@@ -1461,8 +1461,9 @@ The project's agents can use its terminals too (below).
   with the terminal, and `agentur-others` tells its agent that the terminal is its own). Its message box is docked under the
   terminal. What the user writes in words is carried out in the terminal: *list all files* becomes `dir`, *restart the server* stops
   what runs and runs its command again, and the user need not know the commands. The conversation is folded away, since the terminal is the answer.
-  Over the box stands what the user asked last, in grey, and under it what the agent does, and then its last words, until the next command.
-  Each terminal keeps its own while another is shown. An arrow in the box opens the conversation, up to
+  Nothing stands at the box: what the user asks is written up in the terminal at once, after a `›`, and the agent's last words after a `•` when its turn is over, among
+  the commands and what they wrote (`Terminals::Say`). The console itself has to write them, or its place in the window would be lost: while the shell waits, its key F12,g
+  writes them over the prompt; while something runs, `agentur-todo --say` does, started in the same console. While an editor has the screen they wait. An arrow in the box opens the conversation, up to
   45 % of the page with a line above it, and it opens by itself when the agent asks something, such as a permission. The agent's `run_in_terminal`
   runs in this terminal unless it names another, and never in another one unasked while something runs here. It is only there: not on the
   left, where the terminal's row has its sign (needs you, at work, not yet seen), and what leads to it from the panel, a notification or the

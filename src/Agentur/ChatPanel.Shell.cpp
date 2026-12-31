@@ -114,47 +114,15 @@ namespace winrt::Agentur::implementation
     void ChatPanel::OnTalk(IInspectable const&, RoutedEventArgs const&)
     {
         m_talk = !m_talk;
-        ShowSays();
+        ShowTalk();
         FocusComposer();
     }
 
-    void ChatPanel::ShowSays()
+    void ChatPanel::ShowTalk()
     {
         if (Terminal.empty()) return;
         bool folded = Folded();
-        if (Running()) m_quiet.erase(Terminal);
-        std::wstring asked, text;
-        if (folded && !m_quiet.contains(Terminal))
-        {
-            std::wstring said;
-            for (auto id = m_order.rbegin(); id != m_order.rend(); ++id)
-            {
-                auto const& item = m_items[*id];
-                if (!item.Parent.empty()) continue;
-                if (item.Kind == Core::Chat::Kind::User)
-                {
-                    asked = Core::Terminal::Said(item.Text);
-                    break;
-                }
-                if (said.empty() && (item.Kind == Core::Chat::Kind::Answer || item.Kind == Core::Chat::Kind::Notice)) said = Core::Terminal::Said(item.Text);
-            }
-            auto status = Status();
-            if (Running() || m_state == L"starting")
-            {
-                text = status ? TextOf(*status, L"doing") : std::wstring();
-                if (text.empty()) text = Strings::Get(m_state == L"queued" ? L"StateQueued" : L"StateWorking");
-            }
-            else text = said;
-            if (text.empty() && status && IsSet(*status, L"failed")) text = Strings::Get(L"StateFailed");
-        }
-        if (SaysText().Text() != text) SaysText().Text(text);
-        SaysText().Visibility(text.empty() ? Visibility::Collapsed : Visibility::Visible);
-        if (AskedText().Text() != asked) AskedText().Text(asked);
-        AskedText().Visibility(asked.empty() ? Visibility::Collapsed : Visibility::Visible);
-        auto shown = text.empty() && asked.empty() ? Visibility::Collapsed : Visibility::Visible;
-        bool changed = Says().Visibility() != shown || std::exchange(m_folded, folded) != static_cast<int>(folded);
-        Says().Visibility(shown);
-        Says().MaxWidth(Box().MaxWidth());
+        bool changed = std::exchange(m_folded, folded) != static_cast<int>(folded);
         // The page and what stands on the box in it; it goes on behind.
         Page().Visibility(folded ? Visibility::Collapsed : Visibility::Visible);
         TalkButton().Visibility(Empty() || m_state == L"waiting" ? Visibility::Collapsed : Visibility::Visible);

@@ -466,7 +466,7 @@ namespace winrt::Agentur::implementation
         TellProgress();
         ShowSubAgents();
         UpdateButton();
-        ShowSays();
+        ShowTalk();
     }
 
     void ChatPanel::SendAll()
@@ -929,7 +929,7 @@ namespace winrt::Agentur::implementation
         ShowOffer();
         auto before = std::exchange(m_state, TextOf(*status, L"state"));
         Arrange();
-        ShowSays();
+        ShowTalk();
         if (before == L"working" && m_state == L"idle")
         {
             // For Narrator: that the answer is there, not every piece of it.
@@ -1519,9 +1519,6 @@ namespace winrt::Agentur::implementation
             ToShell(text);
             SetWritten({});
             KeepDraft();
-            // What was said is of what came before.
-            m_quiet.insert(Terminal);
-            ShowSays();
             return;
         }
         if (auto status = Status(); m_attached.empty() && Reach && ::Agentur::Phone::IsCommand(text) && Core::Json::IsSet(*status, L"canPhone"))

@@ -5,6 +5,8 @@
 #include <iterator>
 #include "Agents/Message.h"
 #include "Link.h"
+#include "Native/Shell.h"
+#include "Programs.h"
 #include "Settings.h"
 #include "Strings.h"
 #include "Trace.h"
@@ -275,7 +277,7 @@ namespace Agentur
             std::error_code none;
             std::filesystem::create_directories(Core::Terminal::KeysPath(Data()), none);
             // One with this number may have been here before.
-            for (auto ending : { L".ask", L".done", L".line", L".shell" }) std::filesystem::remove(KeysOf(terminal->Id) + ending, none);
+            for (auto ending : { L".ask", L".done", L".line", L".shell", L".say", L".said" }) std::filesystem::remove(KeysOf(terminal->Id) + ending, none);
         }
         options.Environment = { { L"TERM_PROGRAM", L"Agentur" }, { L"COLORTERM", L"truecolor" }, { L"AGENTUR_TERMINAL", KeysOf(terminal->Id) } };
         options.Within = m_jobs(*project);
@@ -300,6 +302,7 @@ namespace Agentur
                 if (RunsOf(terminal->Screen) != before) TellAll();
                 // The shell is there: what an agent asked for is typed now.
                 if (!terminal->Command.empty() && terminal->Console) terminal->Console->Write(std::exchange(terminal->Command, {}) + "\r");
+                if (!terminal->Said.empty()) PutSaid(*terminal);
                 if (key == m_watched) Soon();
             });
         };
@@ -421,6 +424,7 @@ namespace Agentur
             bool busy = each->Console && each->Console->Processes() > 1;
             changed = changed || busy != each->Busy;
             each->Busy = busy;
+            PutSaid(*each);
         }
         if (changed) TellAll();
     }
@@ -497,6 +501,46 @@ namespace Agentur
         if (!found || found->Conversation == conversation) return;
         found->Conversation = conversation;
         WriteState();
+    }
+
+    void Terminals::Say(std::wstring const& terminal, std::wstring const& text, bool user)
+    {
+        auto found = Find(terminal);
+        auto shown = Core::Terminal::Spoken(text, user);
+        if (!found || !found->Console || shown.empty()) return;
+        if (found->Said.empty()) found->SaidAt = GetTickCount64();
+        found->Said += shown;
+        PutSaid(*found);
+    }
+
+    void Terminals::PutSaid(Terminal& terminal)
+    {
+        // An editor has the screen: when it is done.
+        if (terminal.Said.empty() || !terminal.Console || terminal.Screen.Alternate()) return;
+        auto const& screen = terminal.Screen;
+        // Its shell is starting, unless it is one that never tells.
+        if (!screen.Integrated() && GetTickCount64() - terminal.SaidAt < 10'000) return;
+        auto keys = KeysOf(terminal.Id);
+        auto bytes = Core::Json::ToUtf8(terminal.Said);
+        if (screen.Waits() && IsFile(keys + L".shell"))
+        {
+            // Over the prompt, by the shell itself, which has it below again.
+            if (IsFile(keys + L".say") || !Core::Terminal::PutFile(keys + L".say", bytes)) return;
+            terminal.Console->Write(Core::Terminal::KeySay);
+        }
+        else
+        {
+            // Something runs: from a program beside it in the same console, so
+            // that the console knows of the lines.
+            if (IsFile(keys + L".said") || !Core::Terminal::PutFile(keys + L".said", bytes)) return;
+            auto self = Native::Shell::ExecutablePath();
+            if (!terminal.Console->Also(self.substr(0, self.find_last_of(L'\\') + 1) + L"agentur-todo.exe", L"--say " + Core::Process::Quote(keys + L".said")))
+            {
+                Trace::Log(L"terminals: what was said could not be written in " + terminal.Id + L", " + std::to_wstring(GetLastError()));
+                DeleteFileW((keys + L".said").c_str());
+            }
+        }
+        terminal.Said.clear();
     }
 
     std::vector<std::wstring> Terminals::WouldEnd() const

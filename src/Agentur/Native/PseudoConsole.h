@@ -51,6 +51,8 @@ namespace Agentur::Native
         /// Keys as a terminal sends them, UTF-8. False once it is gone.
         bool Write(std::string_view bytes);
         void Resize(short columns, short rows);
+        /// Starts another program in it, beside what runs there, and does not wait for it.
+        bool Also(std::wstring const& program, std::wstring const& arguments);
         /// The exit code, once it has ended.
         std::optional<DWORD> Code() const;
         /// How many processes run in it, its program with them.

@@ -225,6 +225,21 @@ TEST(Terminal_CommandPromptsOwnInPowerShell)
         is(same, same);
 }
 
+TEST(Terminal_WhatIsSaidStandsInIt)
+{
+    CHECK_EQ(std::wstring(L"\x1b[95m\u203a\x1b[0m \x1b[90mstop server\x1b[0m\r\n"), Terminal::Spoken(L"stop server\n", true));
+    CHECK_EQ(std::wstring(L"\x1b[95m\u2022\x1b[0m Stopped port 3000.\r\n  Start it again?\r\n"), Terminal::Spoken(L"**Stopped** port `3000`.\n\nStart it again?", false));
+    CHECK(Terminal::Spoken(L" \n", false).empty());
+    // Nothing that was said moves the cursor or sets a title.
+    CHECK_EQ(std::wstring(L"\x1b[95m\u2022\x1b[0m a[2Jb]0;c\r\n"), Terminal::Spoken(L"a\x1b[2Jb\x1b]0;c\x07\x9b", false));
+    CHECK(Terminal::Spoken(std::wstring(9000, L'a'), true).size() < 450);
+    Terminal::Screen screen(5, 40);
+    screen.Feed("\x1b[?1049h");
+    CHECK(screen.Alternate());
+    screen.Feed("\x1b[?1049l");
+    CHECK(!screen.Alternate());
+}
+
 TEST(Terminal_HistoryAndWhatItSuggests)
 {
     auto history = Terminal::HistoryOf(L"git status\r\nnpm test\nforeach ($i in 1..2) {`\n  $i`\n}\ngit status\nGit push\n\n");

@@ -89,14 +89,6 @@
             <TextBlock x:Name="WaitsText" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" Margin="4,0,4,0" />
         </StackPanel>
 
-        <!-- Under a terminal, while the conversation is folded away: what the user asked last, and what its agent does or said to it -->
-        <Border x:Name="Says" Grid.Row="3" Margin="32,0,32,8" MaxWidth="812" Padding="12,0,12,0" VerticalAlignment="Bottom" Visibility="Collapsed" SizeChanged="OnSaysSized">
-            <StackPanel Spacing="2">
-                <TextBlock x:Name="AskedText" MaxLines="1" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <TextBlock x:Name="SaysText" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
-            </StackPanel>
-        </Border>
-
         <Border x:Name="Box" Grid.Row="4" Margin="32,0,32,12" MaxWidth="812" CornerRadius="8" BorderThickness="1"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Style="{StaticResource BoxEdge}">
             <Grid>

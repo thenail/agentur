@@ -127,6 +127,18 @@ namespace Agentur
             return false;
         }
 
+        /// What the agent said last in the last turn; empty when nothing.
+        std::wstring LastWords(std::vector<Item> const& items)
+        {
+            for (auto item = items.rbegin(); item != items.rend(); ++item)
+            {
+                if (!item->Parent.empty() || item->Removed) continue;
+                if (item->Kind == Kind::User) break;
+                if ((item->Kind == Kind::Answer || item->Kind == Kind::Notice) && !item->Text.empty()) return item->Text;
+            }
+            return {};
+        }
+
         /// The model and effort the session now has, as the menu names them:
         /// "Default" by the model it stands for.
         Value ChoiceOf(Agents::Session const& session)
@@ -1091,6 +1103,9 @@ namespace Agentur
         // What the user has begun is to be found on the left.
         if (IsHidden(is.Project)) ShowProject(is.Project);
         if (ToolOf(conversation).Path.empty()) FindTool(is.Agent);
+
+        // Up in the terminal, where the user looks.
+        if (!conversation.Terminal.empty() && m_terminals) m_terminals->Say(conversation.Terminal, message.Text, true);
 
         message.Id = L"w" + m_run + std::to_wstring(++m_begun);
         auto& waits = conversation.Waits;
@@ -2272,6 +2287,7 @@ namespace Agentur
                 is.Unread = !conversation.Shown;
                 conversation.Missed = !conversation.Seen;
                 is.Failed = EndedBadly(session.Items());
+                if (!conversation.Terminal.empty() && m_terminals) m_terminals->Say(conversation.Terminal, LastWords(session.Items()), false);
                 if (is.Failed) conversation.Held = !conversation.Waits.empty();
                 if (is.Failed && m_resources->MemoryRanOut(is.Project, conversation.TurnBegan)) conversation.Problem = L"memoryLimit";
                 // After those that have waited longer.

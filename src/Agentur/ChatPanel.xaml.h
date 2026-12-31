@@ -85,14 +85,12 @@ namespace winrt::Agentur::implementation
         /// The focus is in the box, and nothing is written in it.
         bool IdleHere() { return Composer().FocusState() != Microsoft::UI::Xaml::FocusState::Unfocused && Composer().Text().empty(); }
         double BoxHeight() { return Box().ActualHeight() + (Waits().Visibility() == Microsoft::UI::Xaml::Visibility::Visible ? Waits().ActualHeight() + 8 : 0) +
-                                             (Says().Visibility() == Microsoft::UI::Xaml::Visibility::Visible ? Says().ActualHeight() + 8 : 0) +
                                              (Problem().IsOpen() ? Problem().ActualHeight() + 16 : 0); }
         /// Under a terminal its conversation is folded away, and what the agent
         /// does is seen in the terminal, until the user opens it or the agent
         /// asks something (DESIGN.md, "AI under the terminal").
         bool Folded() const { return !Terminal.empty() && !m_talk && m_state != L"waiting"; }
         void OnTalk(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
-        void OnSaysSized(IInspectable const&, Microsoft::UI::Xaml::SizeChangedEventArgs const&) { if (Grew) Grew(); }
         /// Nothing has been said in it yet.
         bool Empty() const;
         void KeepDraft();
@@ -125,7 +123,7 @@ namespace winrt::Agentur::implementation
         void WriteDraft(std::wstring const& text) { Composer().Text(text); Composer().SelectionStart(static_cast<int>(text.size())); ShowSuggestions(); }
         /// "tab", "up", "down", "right", "clear" or "enter" in the box under a terminal.
         void ProbeKey(std::wstring const& name);
-        std::wstring ProbeShell() { return L"[" + std::wstring(Composer().Text()) + L"] ghost [" + m_ghost + L"] goes [" + std::wstring(ShellGoes().Text()) + L"] folder [" + std::wstring(ShellFolder().Text()) + L"] list " + (Suggest().IsOpen() ? std::to_wstring(m_suggested.size()) : L"closed") + L", history " + std::to_wstring(m_history.size()) + L", asked [" + std::wstring(AskedText().Text()) + L"] says [" + std::wstring(SaysText().Text()) + L"]" + (Says().Visibility() == Microsoft::UI::Xaml::Visibility::Visible ? L"" : L" hidden"); }
+        std::wstring ProbeShell() { return L"[" + std::wstring(Composer().Text()) + L"] ghost [" + m_ghost + L"] goes [" + std::wstring(ShellGoes().Text()) + L"] folder [" + std::wstring(ShellFolder().Text()) + L"] list " + (Suggest().IsOpen() ? std::to_wstring(m_suggested.size()) : L"closed") + L", history " + std::to_wstring(m_history.size()); }
         void Pick() { ChooseSuggestion(SuggestList().SelectedIndex()); }
         /// "Send now" on the first message that waits; false when it has none.
         bool PressSendNow();
@@ -218,13 +216,9 @@ namespace winrt::Agentur::implementation
         bool RecallPast(int by);
         void ShowShell();
         void ShowGhost();
-        void ShowSays();
+        void ShowTalk();
         /// The conversation is open.
         bool m_talk{ false };
-        /// The terminals in which a command was run from the box since their
-        /// agent was asked something: its words are of what came before.
-        /// Kept for each, so that they are there again when it is shown again.
-        std::set<std::wstring> m_quiet;
         int m_folded{ -1 };
         void Remember(std::wstring const& text);
         void Put(std::wstring const& text, size_t caret);

@@ -288,6 +288,14 @@ $marks += "$e]133;D;$exit$b"
 $m.Last = $id
 $marks += "$e]9;9;$(__AgenturEscaped $executionContext.SessionState.Path.CurrentLocation.ProviderPath)$b$e]133;A$b"
 $text = if ($m.Prompt) { & $m.Prompt } else { "PS $($executionContext.SessionState.Path.CurrentLocation)$('>' * ($nestedPromptLevel + 1)) " }
+# Where it begins and how many rows it takes, for F12,g.
+try {
+$m.Left = [Console]::CursorLeft
+$wide = [Math]::Max(1, [Console]::BufferWidth)
+$lines = ([string]$text -replace "$e\[[\d;?]*[A-Za-z]", '' -replace "$e\][^$b$e]*($b|$e\\)", '') -split "`n"
+$m.Rows = $lines.Count - 1
+foreach ($each in $lines) { $m.Rows += [Math]::Floor([Math]::Max(0, $each.TrimEnd("`r").Length - 1) / $wide) }
+} catch { $m.Left = 0; $m.Rows = 0 }
 $global:LASTEXITCODE = $code
 "$marks$text$e]133;B$b"
 }
@@ -326,6 +334,16 @@ $line = [IO.File]::ReadAllText($path)
 [Microsoft.PowerShell.PSConsoleReadLine]::Insert($line)
 [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
 }
+Set-PSReadLineKeyHandler -Chord 'F12,g' -BriefDescription AgenturSay -Description 'What is said to the agent of Agentur, and its answer' -ScriptBlock {
+$m = $Global:__AgenturMarks
+$path = "$($m.Files).say"
+$text = [IO.File]::ReadAllText($path)
+[IO.File]::Delete($path)
+$left = [int]$m.Left
+[Console]::SetCursorPosition($left, [Math]::Max(0, [Console]::CursorTop - [int]$m.Rows))
+$Host.UI.Write("$($m.Esc)[J$(if ($left) { "`r`n" })$text")
+[Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt($null, [Console]::CursorTop)
+}
 $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: | Where-Object { $_.Name -notlike '__Agentur*' } | ForEach-Object { $_.Name })
 [IO.File]::WriteAllText("$files.shell", (ConvertTo-Json @{ history = [string](Get-PSReadLineOption).HistorySavePath; names = $names } -Compress))
 }
@@ -337,7 +355,11 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
     {
         // Modes and the like, such as ?25l for the cursor: nothing that is shown.
         if (!parameters.empty() && (parameters[0] == L'?' || parameters[0] == L'>' || parameters[0] == L'='))
+        {
+            // But for the second screen, which programs such as editors have.
+            if (parameters == L"?1049" || parameters == L"?1047" || parameters == L"?47") m_alternate = final == L'h';
             return;
+        }
         auto numbers = Numbers(parameters);
         int rows = static_cast<int>(m_grid.size());
         int n = (std::max)(numbers[0], 1);
@@ -713,6 +735,33 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
     bool WentWrong(int exit)
     {
         return exit != 0 && exit != static_cast<int>(0xC000013A) && exit != 130;
+    }
+
+    std::wstring Spoken(std::wstring const& text, bool user)
+    {
+        // So much of the user's words that they are known again, and all of an
+        // answer but a very long one.
+        size_t const most = user ? 400 : 4000, rows = user ? 5 : 60;
+        std::wstring shown;
+        size_t count = 0, used = 0;
+        for (size_t at = 0; at < text.size();)
+        {
+            auto end = (std::min)(text.find(L'\n', at), text.size());
+            auto line = text.substr(at, end - at);
+            at = end + 1;
+            if (!user) line = Said(line, most);
+            // Nothing in it is to be taken as an escape.
+            std::erase_if(line, [](wchar_t c) { return (c < 0x20 && c != L'\t') || (c >= 0x7F && c < 0xA0); });
+            if (line.find_first_not_of(L" \t") == std::wstring::npos) continue;
+            bool cut = count == rows || used >= most;
+            if (!cut && used + line.size() > most) line = line.substr(0, most - used) + L"…";
+            used += line.size();
+            shown += count ? std::wstring(L"  ") : std::wstring(user ? L"\x1b[95m\u203a\x1b[0m " : L"\x1b[95m\u2022\x1b[0m ");
+            shown += (user ? L"\x1b[90m" : L"") + (cut ? std::wstring(L"…") : line) + (user ? L"\x1b[0m" : L"") + L"\r\n";
+            if (cut) break;
+            ++count;
+        }
+        return shown;
     }
 
     std::wstring Said(std::wstring const& markdown, size_t most)

@@ -45,6 +45,9 @@ namespace Agentur
         void Poll();
         /// That conversation belongs to that terminal from now on (Conversations::New).
         void Tie(std::wstring const& terminal, std::wstring const& conversation);
+        /// What the user asked the agent of that terminal, or its answer, is
+        /// written in the terminal, among the commands.
+        void Say(std::wstring const& terminal, std::wstring const& text, bool user);
         bool Has(std::wstring const& terminal) { return Find(terminal) != nullptr; }
 
     private:
@@ -64,6 +67,9 @@ namespace Agentur
             /// A command an agent has asked for, typed once the shell has
             /// written its first words.
             std::string Command;
+            /// What has been said and is not in it yet, and since when.
+            std::wstring Said;
+            ULONGLONG SaidAt{ 0 };
             /// How much of it the window has.
             unsigned long long Sent{ 0 };
             /// It could not start: what it says instead stays until it is closed.
@@ -95,6 +101,7 @@ namespace Agentur
         void Complete(Terminal& terminal, Core::Json::Value const& message);
         void SendCompleted(Terminal const& terminal);
         void SendPast(Terminal const& terminal);
+        void PutSaid(Terminal& terminal);
         void Soon();
         /// Which ones run something, once a second.
         void LookAtBusy();

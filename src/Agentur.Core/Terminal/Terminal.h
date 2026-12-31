@@ -73,7 +73,8 @@ namespace Agentur::Core::Terminal
     /// (KeysPath), two keys nobody presses do it: F12,e (KeyComplete) reads
     /// what is to be completed from .ask, writes what PowerShell's own
     /// completion says to .done and tells so with OSC 633;AgenturDone, and
-    /// F12,f (KeyRun) runs what is in .line, as if it had been typed. Once
+    /// F12,f (KeyRun) runs what is in .line, as if it had been typed; and F12,g
+    /// (KeySay) writes what is in .say over the prompt (Spoken). Once
     /// they are there, .shell has where the history is and the names of its
     /// aliases and functions.
     std::wstring Integration();
@@ -111,6 +112,8 @@ namespace Agentur::Core::Terminal
         std::wstring const& Folder() const { return m_folder; }
         /// The latest commands, oldest first; the last may still run.
         std::deque<Run> const& Runs() const { return m_runs; }
+        /// A program has the whole screen, such as an editor.
+        bool Alternate() const { return m_alternate; }
         /// How many times the shell has answered what Tab in the box asked (Integration).
         unsigned long long Answers() const { return m_answers; }
 
@@ -129,7 +132,7 @@ namespace Agentur::Core::Terminal
         std::deque<std::wstring> m_gone;
         unsigned long long m_goneAll{ 0 };
         std::wstring m_osc;
-        bool m_integrated{ false }, m_running{ false };
+        bool m_integrated{ false }, m_running{ false }, m_alternate{ false };
         std::wstring m_folder, m_command;
         std::deque<Run> m_runs;
         unsigned long long m_runStart{ 0 }, m_numbers{ 0 }, m_answers{ 0 };
@@ -165,7 +168,7 @@ namespace Agentur::Core::Terminal
         bool operator==(Told const&) const = default;
     };
 
-    inline constexpr char KeyComplete[] = "\x1b[24~e", KeyRun[] = "\x1b[24~f";
+    inline constexpr char KeyComplete[] = "\x1b[24~e", KeyRun[] = "\x1b[24~f", KeySay[] = "\x1b[24~g";
     std::wstring KeysPath(std::wstring const& data);
 
     /// What is written in the box under a terminal is a command for its shell,
@@ -198,9 +201,14 @@ namespace Agentur::Core::Terminal
     /// as programs from Unix have it).
     bool WentWrong(int exit);
 
-    /// What the agent of a terminal said last, for the line over the box: its
+    /// What the agent of a terminal said, for Spoken: its
     /// Markdown as plain words on one line, and no more than fits there.
     std::wstring Said(std::wstring const& markdown, size_t most = 400);
+    /// What the user asked the agent of a terminal, or what it answered, as it
+    /// stands in the terminal among the commands: with colours, each line
+    /// ended, and none of the control characters that were in it. Empty for
+    /// nothing.
+    std::wstring Spoken(std::wstring const& text, bool user);
 
     /// The latest so many commands, a line each, newest last: number, exit
     /// code or that it runs, folder and command.
