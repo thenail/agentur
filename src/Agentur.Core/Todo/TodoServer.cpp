@@ -82,7 +82,7 @@ namespace Agentur::Core::Todo
                    L"2. Read how the project gets a change to those who use it.\n"
                    L"3. Call add with each step that is left until they have it, one item for each step, as one group, unless it is on the list. Call finish for what is now done.\n"
                    L"Skip this only when the project has no users to reach, or the change is nothing they would get.\n\n"
-                   L"This project has a to-do list. The user reads the lists of all their projects on the Todo page of Agentur, and relies on you to keep them: they do not write them themselves. Use the tools, and leave the file to them.\n\n"
+                   L"This project has a to-do list. The user reads the lists of all their projects on the Tasks page of Agentur, and relies on you to keep them: they do not write them themselves. Use the tools, and leave the file to them.\n\n"
                    L"Add an item when something is left that will not be done in this conversation:\n"
                    L"- What a change needs before it reaches those who use it, such as a build, an upload, an installation on devices, a review or a release. This is what users forget most. "
                    L"When you have changed what the project delivers, however little, look for how it is released (files such as RELEASE, README, CLAUDE.md or AGENTS.md, a docs folder, build scripts) and add each step that is left, as one group. " + release + L"\n"

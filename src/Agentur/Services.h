@@ -85,6 +85,8 @@ namespace Agentur
         Event<std::wstring const&> TerminalsChanged;
         /// What a terminal has written, for the one the window watches.
         Event<Core::Json::Value const&> TerminalOutputArrived;
+        /// What its shell says to the box under it (Link::Type::TerminalAnswer).
+        Event<Core::Json::Value const&> TerminalAnswered;
         Event<> AgentsChanged;
         Event<> UsageChanged;
         Event<Core::Json::Value const&> ItemsArrived;

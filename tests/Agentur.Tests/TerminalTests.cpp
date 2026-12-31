@@ -174,3 +174,90 @@ TEST(Terminal_BoxTellsCommandsFromWords)
                         L"what does this error mean", L"run the tests", L"", L"!", L"npm run dev\nand then open it" })
         CHECK(!LooksLikeCommand(words));
 }
+
+TEST(Terminal_BoxKnowsTheShellsOwnNames)
+{
+    using Terminal::LooksLikeCommand;
+    auto known = [](std::wstring const& name) { return name == L"deploy" || name == L"find" || name == L"get-date" || name == L"sort"; };
+    for (auto command : { L"deploy staging", L"deploy", L"get-date", L"find /i \"x\" a.txt", L"sort -Unique", L"go build", L"make clean", L"code .", L"start notepad",
+                          L"copy a.txt b.txt", L"if (1) { 2 }", L"clear", L"cd ..", L"foreach ($i in 1..2) { $i }", L"npm test | clip" })
+        CHECK(LooksLikeCommand(command, known));
+    for (auto words : { L"find files that are big", L"sort the list by name", L"go through the code", L"code review this", L"copy the button from settings", L"if it fails, tell me",
+                        L"deploy is broken", L"re-run the tests", L"yes", L"continue", L"stop", L"unknown thing", L"make it faster" })
+        CHECK(!LooksLikeCommand(words, known));
+}
+
+TEST(Terminal_CommandPromptsOwnAreCommands)
+{
+    using Terminal::LooksLikeCommand;
+    for (auto command : { L"ver", L"VER", L"vol c:", L"dir /s /b *.txt", L"dir/w", L"rd /s /q out", L"del /q a.txt", L"copy old new", L"move x y", L"rename a.txt b.txt", L"set", L"set PORT=3000",
+                          L"set path", L"time", L"date /t", L"path", L"tree", L"xcopy src dst /e", L"systeminfo", L"whoami", L"echo %PATH%", L"find \"two words here\" a.txt", L"type notes" })
+        CHECK(LooksLikeCommand(command));
+    for (auto words : { L"copy all files", L"move everything up", L"rename this file", L"time the build for me", L"set the port to 3000", L"date is wrong", L"call the api twice" })
+        CHECK(!LooksLikeCommand(words));
+
+    for (auto command : { L"dir", L"dir /s", L"ipconfig /all", L"copy old new", L"ver" }) CHECK(Terminal::RunsAnywhere(command));
+    for (auto other : { L"cd src", L"cls", L"set A=b", L"exit", L"npm run dev", L"copy all files", L"y", L"stop the server" }) CHECK(!Terminal::RunsAnywhere(other));
+}
+
+TEST(Terminal_CommandPromptsOwnInPowerShell)
+{
+    auto is = [](wchar_t const* written, wchar_t const* runs) { CHECK_EQ(std::wstring(runs), Terminal::ForPowerShell(written)); };
+    is(L"dir /s /b *.txt", L"cmd /c 'dir /s /b *.txt'");
+    is(L"dir/w", L"cmd /c 'dir/w'");
+    is(L"ver", L"cmd /c ver");
+    is(L"time", L"cmd /c time /t");
+    is(L"echo %PATH%", L"cmd /c 'echo %PATH%'");
+    is(L"type \"it's.txt\" | find \"x\"", L"type \"it's.txt\" | find \"x\"");
+    is(L"find \"it's\" a.txt", L"cmd /c 'find \"it''s\" a.txt'");
+    is(L"dir /b | findstr txt", L"cmd /c 'dir /b | findstr txt'");
+    is(L"cd /d D:\\My Files", L"cd 'D:\\My Files'");
+    is(L"cd /d \"D:\\My Files\"", L"cd 'D:\\My Files'");
+    is(L"cd %TEMP%", L"cd ([Environment]::ExpandEnvironmentVariables('%TEMP%'))");
+    is(L"set", L"cmd /c set");
+    is(L"set PORT=3000", L"$env:PORT = '3000'");
+    is(L"set PATH=%PATH%;C:\\x", L"$env:PATH = ([Environment]::ExpandEnvironmentVariables('%PATH%;C:\\x'))");
+    is(L"set /a 1+2", L"cmd /c 'set /a 1+2'");
+    is(L"set \"A=b c\"", L"$env:A = 'b c'");
+    // PowerShell's own, and what it knows as well, are as they were.
+    for (auto same : { L"dir", L"dir src", L"dir -Recurse", L"dir /b | select -First 3", L"cd src", L"cd ..", L"copy a b", L"echo hi", L"echo a /b", L"ls /usr/bin", L"dir /usr/bin", L"set x 5",
+                       L"git status", L"del $file /q", L"npm run dev", L"ipconfig /all", L"cls" })
+        is(same, same);
+}
+
+TEST(Terminal_HistoryAndWhatItSuggests)
+{
+    auto history = Terminal::HistoryOf(L"git status\r\nnpm test\nforeach ($i in 1..2) {`\n  $i`\n}\ngit status\nGit push\n\n");
+    CHECK_EQ(size_t(4), history.size());
+    CHECK_EQ(std::wstring(L"npm test"), history[0]);
+    CHECK_EQ(std::wstring(L"foreach ($i in 1..2) {\n  $i\n}"), history[1]);
+    CHECK_EQ(std::wstring(L"git status"), history[2]);
+    CHECK_EQ(size_t(2), Terminal::HistoryOf(L"a\nb\nc\n", 2).size());
+
+    CHECK_EQ(std::wstring(L"Git push"), Terminal::Suggestion(history, L"git "));
+    CHECK_EQ(std::wstring(L"git status"), Terminal::Suggestion(history, L"git s"));
+    CHECK(Terminal::Suggestion(history, L"git status").empty());
+    CHECK(Terminal::Suggestion(history, L"").empty());
+}
+
+TEST(Terminal_ShellAnswersTab)
+{
+    Terminal::Screen screen(5, 40);
+    screen.Feed("\x1b]133;A\x07PS> \x1b]133;B\x07");
+    CHECK(screen.Waits());
+    CHECK_EQ(0ull, screen.Answers());
+    screen.Feed("\x1b]633;AgenturDone\x07");
+    CHECK_EQ(1ull, screen.Answers());
+    CHECK(screen.Waits());
+    CHECK_EQ(std::wstring(L"PS>\n"), screen.Text(5));
+}
+
+TEST(Terminal_CtrlCIsNoFailure)
+{
+    CHECK(!Terminal::WentWrong(0));
+    // As the shell writes STATUS_CONTROL_C_EXIT.
+    CHECK(!Terminal::WentWrong(-1073741510));
+    CHECK(!Terminal::WentWrong(130));
+    CHECK(Terminal::WentWrong(1));
+    CHECK(Terminal::WentWrong(-1073741819));
+}

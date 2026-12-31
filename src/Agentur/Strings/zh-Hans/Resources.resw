@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>处理 {0}：{1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>没有任务</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>让代理更新任务</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>跳过权限</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>即使是危险命令也直接运行，不询问</value>
+    <value>即使是危险命令也直接运行，几乎从不询问</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>{0} 个 token</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>历史记录</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>尚无已完成的内容</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>文字大小</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>日光</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>待办</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>已逾期</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>已在此文件夹中开始</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>输入命令或询问代理</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>询问代理，或单击终端在其中输入</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>在终端中运行</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>发送给 {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>显示对话</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>隐藏对话</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>补全</value>
   </data>
 </root>

@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>Работай над {0}: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>Нет задач</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>Поручить агенту обновить задачи</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>Без разрешений</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>Выполняет даже опасные команды без вопросов</value>
+    <value>Выполняет даже опасные команды, почти никогда не спрашивает</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>Токены: {0}</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>История</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>Пока ничего не готово</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>Размер текста</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Дневной свет</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>Список дел</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>Просрочено</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>Начата в этой папке</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>Введите команду или спросите агента</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>Спросите агента или щёлкните терминал, чтобы печатать в нём</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>Выполнится в терминале</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>Получит {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>Показать беседу</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>Скрыть беседу</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>Варианты завершения</value>
   </data>
 </root>

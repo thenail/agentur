@@ -376,7 +376,7 @@
                         <RowDefinition x:Name="TerminalChatRow" Height="0" />
                     </Grid.RowDefinitions>
                     <Border x:Name="ListPlace" Visibility="Collapsed" />
-                    <Border x:Name="TerminalChatPlace" Grid.Row="1" Visibility="Collapsed" />
+                    <Border x:Name="TerminalChatPlace" Grid.Row="1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Visibility="Collapsed" />
                 </Grid>
 
                 <!-- The plans with the agents' makers, side by side where there is room; made in code -->

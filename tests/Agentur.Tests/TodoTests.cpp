@@ -2,6 +2,7 @@
 #include "Central.h"
 #include "Recording.h"
 #include "Agents/Agent.h"
+#include "Times.h"
 #include "Todo/TodoServer.h"
 #include "Todo/TodoView.h"
 #include <windows.h>
@@ -193,14 +194,66 @@ TEST(Todo_ThePage)
     Todo::List shop;
     for (auto const& each : list.Items)
         if (Todo::SameFolder(each.Project, L"C:\\Dev\\Shop")) shop.Items.push_back(each);
-    auto alone = Todo::Page(shop, L"2026-12-27", now, say, L"en-US", {}, {}, true);
+    auto alone = Todo::ProjectPage(shop, nullptr, L"2026-12-27", now, say, L"en-US");
     names.clear();
     for (auto const& each : alone.Find(L"groups")->Items()) names.push_back(TextOf(each, L"name"));
     CHECK(names.back() == L"Other" && std::find(names.begin(), names.end(), L"Shop") == names.end());
     CHECK(Json::Write(alone).find(L"\x00B7 Shop") == std::wstring::npos);
-    alone = Todo::Page({}, L"2026-12-27", now, say, L"en-US", {}, { L"C:\\Dev\\Zoo" }, true);
-    CHECK(alone.Find(L"groups")->Items().empty());
-    CHECK_EQ(std::wstring(L"fill 0|C:\\Dev\\Zoo"), TextOf(*alone.Find(L"action"), L"key"));
+    CHECK(!alone.Find(L"done"));
+    alone = Todo::ProjectPage({}, nullptr, L"2026-12-27", now, say, L"en-US");
+    CHECK(alone.Find(L"groups")->Items().empty() && !TextOf(alone, L"nothing").empty() && !alone.Find(L"done"));
+}
+
+TEST(Todo_AProjectsTasksAndItsListAreOne)
+{
+    auto now = Time::Parse(L"2026-12-27T12:00:00Z"), day = 24.0 * 60 * 60 * 1000;
+    auto say = Recording::English().Say;
+    Todo::List list;
+    auto add = [&](wchar_t const* title, wchar_t const* due, wchar_t const* group, double done)
+    { list.Add({ 0, L"C:\\Dev\\Park", title, L"", due, group, false, now }); list.Items.back().Done = done; };
+    add(L"Check", L"2026-12-27", L"", 0);
+    add(L"Upload", L"", L"To the iPads", 0);
+    add(L"Ask", L"", L"", 0);
+    add(L"Build", L"", L"To the iPads", now - 1000);
+    add(L"Old", L"", L"", now - 20 * day);
+
+    Tasks::Board board;
+    board.Statuses = { L"To Do", L"In Progress", L"Done" };
+    auto task = [&](wchar_t const* id, wchar_t const* title, wchar_t const* status, double since)
+    {
+        Tasks::Task one;
+        one.File = std::wstring(L"C:\\Dev\\Park\\backlog\\tasks\\") + id + L".md";
+        one.Id = id;
+        one.Title = title;
+        one.Status = status;
+        one.Since = since;
+        one.Understood = true;
+        board.Tasks.push_back(one);
+    };
+    task(L"T-1", L"Swings", L"To Do", 0);
+    task(L"T-2", L"Fence", L"Done", now - 2000);
+    task(L"T-3", L"Gate", L"Done", now - day);
+
+    auto page = Todo::ProjectPage(list, &board, L"2026-12-27", now, say, L"en-US");
+    auto const& groups = page.Find(L"groups")->Items();
+    CHECK_EQ(size_t(2), groups.size());
+    CHECK(TextOf(groups[0], L"name") == L"Today" && TextOf(groups[1], L"name") == L"Other");
+    CHECK((Titles(*groups[1].Find(L"features")) == std::vector<std::wstring>{ L"To the iPads" }));
+    CHECK((Titles(*groups[1].Find(L"rows")) == std::vector<std::wstring>{ L"Ask", L"Swings" }));
+
+    // What is done is by day, of both, however long ago.
+    auto const& done = *page.Find(L"done");
+    CHECK_EQ(std::wstring(L"4 done"), TextOf(done, L"end"));
+    auto const& days = done.Find(L"groups")->Items();
+    CHECK_EQ(size_t(3), days.size());
+    CHECK(TextOf(days[0], L"name") == L"Today" && TextOf(days[1], L"name") == L"Yesterday");
+    CHECK((Titles(*days[0].Find(L"rows")) == std::vector<std::wstring>{ L"Build", L"Fence" }));
+    CHECK_EQ(std::wstring(L"To the iPads"), TextOf(days[0].Find(L"rows")->Items()[0], L"end"));
+    CHECK((Titles(*days[1].Find(L"rows")) == std::vector<std::wstring>{ L"Gate" }));
+    CHECK((Titles(*days[2].Find(L"rows")) == std::vector<std::wstring>{ L"Old" }));
+
+    // A project with only one of them shows that one.
+    CHECK_EQ(std::wstring(), TextOf(Todo::ProjectPage({}, &board, L"2026-12-27", now, say, L"en-US").Find(L"groups")->Items().at(0), L"name"));
 }
 
 TEST(Todo_TheAgentIsToldWhereTheProjectSaysHowItIsReleased)

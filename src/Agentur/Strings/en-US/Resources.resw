@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>Work on {0}: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>No tasks</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>Have an agent update the tasks</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>Bypass permissions</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>Runs even dangerous commands without asking</value>
+    <value>Runs even dangerous commands, almost never asks</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>{0} token</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>History</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>Nothing done yet</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>Text size</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Daylight</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>Todo</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>Overdue</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>Begun in this folder</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>Type a command or ask the agent</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>Ask the agent, or click in the terminal to type there</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>Runs in the terminal</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>Goes to {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>Show the conversation</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>Hide the conversation</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>Completions</value>
   </data>
 </root>

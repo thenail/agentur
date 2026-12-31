@@ -1,4 +1,4 @@
-/* Pages of lines that open: Tasks and the permission history. The lines are
+/* Pages of lines that open: tasks and the permission history. The lines are
    those of the Changes page. */
 /* Not the Changes page's two lists side by side: one below the other, and
    the whole page scrolls. */
@@ -28,6 +28,8 @@ h2:first-child { margin-top: 4px; }
 .row.dim .title { color: var(--second); }
 /* The tasks of a feature */
 .parts { margin: 0 0 12px 20px; }
+/* All that is done, below what is left */
+.row.past { margin-top: 20px; }
 .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .checks li { display: flex; gap: 8px; }
 .checks .sign { color: var(--third); }
@@ -124,6 +126,6 @@ main.terminal { flex: none; position: sticky; top: 0; max-width: 876px; margin: 
    parameters and operators (bright black). */
 :root { --a2: var(--com); --a6: var(--str); --a8: var(--second); --a10: var(--var); --a11: var(--typ); }
 /* Blue and magenta in the theme's own: its main buttons' colour and its accent
-   (in Midnight and Daylight the logo's fuchsia), so that folders in dir sit on
-   it as text on a main button does. */
+   (in Midnight and Daylight the logo's fuchsia). Folders in dir are in the
+   accent (Core::Terminal::Integration). */
 :root { --a4: var(--button); --a5: var(--button); --a12: var(--accent); --a13: var(--accent); }

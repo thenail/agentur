@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "Terminals.h"
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include "Agents/Message.h"
 #include "Link.h"
 #include "Settings.h"
@@ -29,6 +31,29 @@ namespace Agentur
             std::wstring name;
             for (auto c : id) name.push_back(iswalnum(c) ? c : L'-');
             return Core::Terminal::LogFolder(Data()) + L"\\" + name + L".txt";
+        }
+
+        /// The start of the paths of the files its shell and the box talk through.
+        std::wstring KeysOf(std::wstring const& id)
+        {
+            std::wstring name;
+            for (auto c : id) name.push_back(iswalnum(c) ? c : L'-');
+            return Core::Terminal::KeysPath(Data()) + L"\\" + name;
+        }
+
+        /// A file as text, the end of it when it is long.
+        std::wstring TextIn(std::wstring const& path, unsigned long long most)
+        {
+            std::ifstream file(std::filesystem::path(path), std::ios::binary | std::ios::ate);
+            if (!file) return {};
+            auto size = static_cast<unsigned long long>(file.tellg());
+            auto from = size > most ? size - most : 0;
+            file.seekg(static_cast<std::streamoff>(from));
+            std::string bytes(std::istreambuf_iterator<char>(file), {});
+            // Not from the middle of a line.
+            if (from) bytes.erase(0, (std::min)(bytes.find('\n'), bytes.size() - 1) + 1);
+            if (bytes.starts_with("\xEF\xBB\xBF")) bytes.erase(0, 3);
+            return Core::Json::FromUtf8(bytes);
         }
 
         bool IsFile(std::wstring const& path)
@@ -69,11 +94,12 @@ namespace Agentur
             return arguments + L" -NoExit -EncodedCommand " + encoded;
         }
 
-        /// What changes the commands that the window is told of.
-        std::pair<unsigned long long, bool> RunsOf(Core::Terminal::Screen const& screen)
+        /// What the window is told of at once: the commands, whether the shell
+        /// waits for one, and its folder.
+        std::tuple<unsigned long long, bool, bool, std::wstring> RunsOf(Core::Terminal::Screen const& screen)
         {
             auto const& runs = screen.Runs();
-            return { runs.empty() ? 0 : runs.back().Number, !runs.empty() && runs.back().Exit.has_value() };
+            return { runs.empty() ? 0 : runs.back().Number, !runs.empty() && runs.back().Exit.has_value(), screen.Waits(), screen.Folder() };
         }
     }
 
@@ -99,6 +125,7 @@ namespace Agentur
         std::filesystem::remove_all(Core::Terminal::LogFolder(Data()), none);
         std::filesystem::remove_all(Core::Terminal::RequestPath(Data()), none);
         std::filesystem::remove(Core::Terminal::StatePath(Data()), none);
+        std::filesystem::remove_all(Core::Terminal::KeysPath(Data()), none);
     }
 
     Terminals::~Terminals()
@@ -110,6 +137,7 @@ namespace Agentur
         std::error_code none;
         std::filesystem::remove(Core::Terminal::StatePath(Data()), none);
         std::filesystem::remove_all(Core::Terminal::LogFolder(Data()), none);
+        std::filesystem::remove_all(Core::Terminal::KeysPath(Data()), none);
     }
 
     Terminals::Terminal* Terminals::Find(std::wstring const& id)
@@ -141,6 +169,8 @@ namespace Agentur
         status.Set(L"name", NameOf(terminal));
         status.Set(L"failed", terminal.Failed);
         status.Set(L"busy", terminal.Busy);
+        status.Set(L"waits", terminal.Screen.Waits());
+        status.Set(L"folder", terminal.Screen.Folder());
         // The last command, once it has ended, as its shell told (Integration).
         auto const& runs = terminal.Screen.Runs();
         if (!runs.empty() && runs.back().Exit)
@@ -178,10 +208,12 @@ namespace Agentur
         if (type == NewTerminal)
         {
             auto project = message.Find(L"project");
-            Open(project ? static_cast<long long>(project->AsNumber().value_or(0)) : 0);
+            auto opened = Open(project ? static_cast<long long>(project->AsNumber().value_or(0)) : 0);
+            // Typed once its shell is there.
+            if (opened) opened->Command = Core::Json::ToUtf8(TextOf(message, L"text"));
             return true;
         }
-        if (type != CloseTerminal && type != WatchTerminal && type != TerminalInput && type != TerminalSize) return false;
+        if (type != CloseTerminal && type != WatchTerminal && type != TerminalInput && type != TerminalSize && type != TerminalRun && type != TerminalComplete && type != TerminalPast) return false;
         auto id = TextOf(message, L"id");
         if (type == CloseTerminal) Close(id);
         else if (type == WatchTerminal)
@@ -192,6 +224,9 @@ namespace Agentur
         else if (auto terminal = Find(id); terminal && terminal->Console)
         {
             if (type == TerminalInput) terminal->Console->Write(Core::Json::ToUtf8(TextOf(message, L"data")));
+            else if (type == TerminalRun) Run(*terminal, TextOf(message, L"text"));
+            else if (type == TerminalComplete) Complete(*terminal, message);
+            else if (type == TerminalPast) SendPast(*terminal);
             else
             {
                 auto number = [&](wchar_t const* name, short least)
@@ -236,7 +271,13 @@ namespace Agentur
         options.Program = program;
         options.Arguments = WithIntegration(program, arguments);
         options.Folder = IsFolder(project->Folder) ? project->Folder : std::wstring();
-        options.Environment = { { L"TERM_PROGRAM", L"Agentur" }, { L"COLORTERM", L"truecolor" } };
+        {
+            std::error_code none;
+            std::filesystem::create_directories(Core::Terminal::KeysPath(Data()), none);
+            // One with this number may have been here before.
+            for (auto ending : { L".ask", L".done", L".line", L".shell" }) std::filesystem::remove(KeysOf(terminal->Id) + ending, none);
+        }
+        options.Environment = { { L"TERM_PROGRAM", L"Agentur" }, { L"COLORTERM", L"truecolor" }, { L"AGENTUR_TERMINAL", KeysOf(terminal->Id) } };
         options.Within = m_jobs(*project);
         options.Columns = terminal->Columns;
         options.Rows = terminal->Rows;
@@ -252,7 +293,9 @@ namespace Agentur
                 if (!terminal) return;
                 terminal->Kept.Feed(bytes);
                 auto before = RunsOf(terminal->Screen);
+                auto answers = terminal->Screen.Answers();
                 terminal->Screen.Feed(bytes);
+                if (terminal->Screen.Answers() != answers) SendCompleted(*terminal);
                 // A command has begun or ended: the window shows the one that failed.
                 if (RunsOf(terminal->Screen) != before) TellAll();
                 // The shell is there: what an agent asked for is typed now.
@@ -313,6 +356,56 @@ namespace Agentur
         message.Set(L"whole", whole);
         m_send(message);
         terminal.Sent = terminal.Kept.Whole();
+    }
+
+    void Terminals::Run(Terminal& terminal, std::wstring const& text)
+    {
+        auto keys = KeysOf(terminal.Id);
+        // Whole, as it was written: typed, each key would go through what the
+        // user's profile binds to it, and a new line would run the first.
+        if (terminal.Screen.Waits() && IsFile(keys + L".shell") && !IsFile(keys + L".line") && Core::Terminal::PutFile(keys + L".line", Core::Json::ToUtf8(text)))
+            terminal.Console->Write(Core::Terminal::KeyRun);
+        else terminal.Console->Write(Core::Json::ToUtf8(text) + "\r");
+    }
+
+    void Terminals::Complete(Terminal& terminal, Value const& message)
+    {
+        terminal.Token = TextOf(message, L"token");
+        auto keys = KeysOf(terminal.Id);
+        if (!terminal.Screen.Waits() || !IsFile(keys + L".shell")) return;
+        auto ask = Value::MakeObject();
+        ask.Set(L"token", terminal.Token);
+        ask.Set(L"text", TextOf(message, L"text"));
+        auto caret = message.Find(L"caret");
+        ask.Set(L"caret", caret ? caret->AsNumber().value_or(0) : 0.0);
+        if (Core::Terminal::PutFile(keys + L".ask", Core::Json::ToUtf8(Core::Json::WriteCompact(ask)))) terminal.Console->Write(Core::Terminal::KeyComplete);
+    }
+
+    void Terminals::SendCompleted(Terminal const& terminal)
+    {
+        auto said = Core::Json::Parse(TextIn(KeysOf(terminal.Id) + L".done", 1024 * 1024));
+        // Another has been asked meanwhile.
+        if (!said || TextOf(*said, L"token") != terminal.Token) return;
+        auto message = Link::Make(Link::Type::TerminalAnswer);
+        message.Set(L"id", terminal.Id);
+        message.Set(L"what", L"completed");
+        for (auto name : { L"token", L"from", L"length", L"all" })
+            if (auto found = said->Find(name)) message.Set(name, *found);
+        m_send(message);
+    }
+
+    void Terminals::SendPast(Terminal const& terminal)
+    {
+        auto shell = Core::Json::Parse(TextIn(KeysOf(terminal.Id) + L".shell", 1024 * 1024));
+        if (!shell) return;
+        auto message = Link::Make(Link::Type::TerminalAnswer);
+        message.Set(L"id", terminal.Id);
+        message.Set(L"what", L"past");
+        auto history = Value::MakeArray();
+        for (auto const& each : Core::Terminal::HistoryOf(TextIn(TextOf(*shell, L"history"), 256 * 1024))) history.Append(each);
+        message.Set(L"history", history);
+        if (auto names = shell->Find(L"names")) message.Set(L"names", *names);
+        m_send(message);
     }
 
     void Terminals::Soon()

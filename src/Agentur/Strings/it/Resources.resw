@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>Lavora su {0}: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>Nessuna attività</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>Fai aggiornare le attività a un agente</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>Ignora autorizzazioni</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>Esegue anche comandi pericolosi senza chiedere</value>
+    <value>Esegue anche comandi pericolosi, non chiede quasi mai</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>{0} token</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>Cronologia</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>Ancora niente di completato</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>Dimensione del testo</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Luce del giorno</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>Da fare</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>In ritardo</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>Iniziata in questa cartella</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>Scrivi un comando o chiedi all&apos;agente</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>Chiedi all&apos;agente o fai clic nel terminale per scrivere lì</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>Viene eseguito nel terminale</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>Va a {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>Mostra la conversazione</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>Nascondi la conversazione</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>Completamenti</value>
   </data>
 </root>

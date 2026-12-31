@@ -47,7 +47,9 @@ namespace Agentur
     /// server:<0 or 1>,<name> turns one off or on, and look:<name> photographs
     /// the page of lists. terminal: opens a terminal in the project on show,
     /// keys:<text> types in it (~ for Enter), and termtext:<name> writes its
-    /// lines. tick:<name> ticks or unticks that file in Changes, tick:* all of them; branch:<name> shows that
+    /// lines; tshow:<number> goes to an open one, from 0. In the box under it tbox:<text> writes, tkey:<name> presses a key
+    /// (ChatPanel::ProbeKey), and tlook:<name> logs what the box shows and
+    /// leaves <name>.shoot, for a script that photographs the window. tick:<name> ticks or unticks that file in Changes, tick:* all of them; branch:<name> shows that
     /// branch's commits there, branch: those of the one checked out;
     /// chore:<commit or sync>,<seconds> presses that button in
     /// Changes, and changesshot:<name> writes a picture and the text of it. A step with

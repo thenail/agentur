@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>Travaille sur {0} : {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>Aucune tâche</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>Faire mettre à jour les tâches par un agent</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>Ignorer les autorisations</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>Exécute même les commandes dangereuses sans demander</value>
+    <value>Exécute même les commandes dangereuses, ne demande presque jamais</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>{0} jeton</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>Historique</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>Rien de terminé pour l&apos;instant</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>Taille du texte</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Lumière du jour</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>À faire</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>En retard</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>A commencé dans ce dossier</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>Saisissez une commande ou demandez à l&apos;agent</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>Demandez à l&apos;agent, ou cliquez dans le terminal pour y écrire</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>S&apos;exécute dans le terminal</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>Envoyé à {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>Afficher la conversation</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>Masquer la conversation</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>Complétions</value>
   </data>
 </root>

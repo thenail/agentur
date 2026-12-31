@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>{0} 작업을 진행해 줘: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>작업 없음</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>에이전트에게 작업 업데이트 맡기기</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>권한 확인 건너뛰기</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>위험한 명령도 묻지 않고 실행합니다</value>
+    <value>위험한 명령도 실행하며 거의 묻지 않습니다</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>토큰 {0}개</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>기록</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>아직 완료된 것이 없음</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>텍스트 크기</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>데이라이트</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>할 일</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>기한 지남</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>이 폴더에서 시작됨</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>명령을 입력하거나 에이전트에게 질문</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>에이전트에게 질문하거나 터미널을 클릭하여 입력</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>터미널에서 실행</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>{0}에 보냄</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>대화 표시</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>대화 숨기기</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>완성 후보</value>
   </data>
 </root>

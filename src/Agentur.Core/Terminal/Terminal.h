@@ -1,6 +1,7 @@
 #pragma once
 
 #include <deque>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -66,6 +67,15 @@ namespace Agentur::Core::Terminal
     /// Windows Terminal have it (shell integration): OSC 133 A, B, C and D,
     /// OSC 633 E and OSC 9;9, which the terminal shows nothing of. It keeps
     /// the prompt that one has, and is to be run after one's profile.
+    ///
+    /// The box under the terminal is where one types, so it also gives the box
+    /// what the prompt had. With AGENTUR_TERMINAL set to the start of a path
+    /// (KeysPath), two keys nobody presses do it: F12,e (KeyComplete) reads
+    /// what is to be completed from .ask, writes what PowerShell's own
+    /// completion says to .done and tells so with OSC 633;AgenturDone, and
+    /// F12,f (KeyRun) runs what is in .line, as if it had been typed. Once
+    /// they are there, .shell has where the history is and the names of its
+    /// aliases and functions.
     std::wstring Integration();
     /// The text of an OSC 633 or 9;9 as the shell gave it: \x3b and the like
     /// as they stand for.
@@ -101,6 +111,8 @@ namespace Agentur::Core::Terminal
         std::wstring const& Folder() const { return m_folder; }
         /// The latest commands, oldest first; the last may still run.
         std::deque<Run> const& Runs() const { return m_runs; }
+        /// How many times the shell has answered what Tab in the box asked (Integration).
+        unsigned long long Answers() const { return m_answers; }
 
     private:
         void Put(wchar_t c);
@@ -120,7 +132,7 @@ namespace Agentur::Core::Terminal
         bool m_integrated{ false }, m_running{ false };
         std::wstring m_folder, m_command;
         std::deque<Run> m_runs;
-        unsigned long long m_runStart{ 0 }, m_numbers{ 0 };
+        unsigned long long m_runStart{ 0 }, m_numbers{ 0 }, m_answers{ 0 };
         std::vector<std::wstring> m_grid;
         size_t m_columns;
         int m_row{ 0 };
@@ -153,11 +165,42 @@ namespace Agentur::Core::Terminal
         bool operator==(Told const&) const = default;
     };
 
+    inline constexpr char KeyComplete[] = "\x1b[24~e", KeyRun[] = "\x1b[24~f";
+    std::wstring KeysPath(std::wstring const& data);
+
     /// What is written in the box under a terminal is a command for its shell,
     /// not words for the agent: "!" before it says so, "?" at its end says
-    /// not; otherwise as it begins (a path, a Verb-Noun, a known program) and
-    /// unless what follows reads as a sentence. Decided here, on the PC.
-    bool LooksLikeCommand(std::wstring const& text);
+    /// not; otherwise as it begins (a path, a Verb-Noun, a known program, or
+    /// one that known says is there, in lower case) and unless what follows
+    /// reads as a sentence. A name that is also a common word (find, sort) is
+    /// one with something only commands have after it. Decided here, on the PC.
+    bool LooksLikeCommand(std::wstring const& text, std::function<bool(std::wstring const&)> const& known = {});
+
+    /// One of the Command Prompt's own that shows or does something by itself
+    /// (dir, copy, ipconfig), so that it can run in another terminal while
+    /// something runs in this one; not cd, set or cls, which are of the shell.
+    bool RunsAnywhere(std::wstring const& text);
+    /// A command as the Command Prompt has it, for PowerShell, which knows
+    /// "dir" but not "dir /s", "ver" or "echo %PATH%": those go through cmd.
+    /// "cd /d" and "set A=b" are of the shell itself, and become PowerShell's.
+    /// Anything else is as it was.
+    std::wstring ForPowerShell(std::wstring const& text);
+
+    /// The latest so many commands in PSReadLine's history file, oldest first
+    /// and each once, at its latest. One of several lines has ` at their ends.
+    std::vector<std::wstring> HistoryOf(std::wstring_view file, size_t most = 1000);
+    /// The latest of them that begins with what is written, as PSReadLine
+    /// suggests it; empty when none goes on from there.
+    std::wstring Suggestion(std::vector<std::wstring> const& history, std::wstring_view written);
+
+    /// Whether a command that ended with this exit code failed: not when it
+    /// went well, nor when Ctrl+C stopped it (Windows' code for that, and 130
+    /// as programs from Unix have it).
+    bool WentWrong(int exit);
+
+    /// What the agent of a terminal said last, for the line over the box: its
+    /// Markdown as plain words on one line, and no more than fits there.
+    std::wstring Said(std::wstring const& markdown, size_t most = 400);
 
     /// The latest so many commands, a line each, newest last: number, exit
     /// code or that it runs, folder and command.

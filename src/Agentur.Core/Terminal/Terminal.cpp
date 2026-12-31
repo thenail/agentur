@@ -232,6 +232,7 @@ namespace Agentur::Core::Terminal
             ++m_changes;
         }
         else if (osc.starts_with(L"633;E;")) m_command = Unescaped(osc.substr(6));
+        else if (osc == L"633;AgenturDone") ++m_answers;
         else if (osc.starts_with(L"9;9;"))
         {
             auto folder = Unescaped(osc.substr(4));
@@ -260,6 +261,8 @@ namespace Agentur::Core::Terminal
     {
         // As VS Code's shellIntegration.ps1, smaller; for Windows PowerShell
         // too, so [char]27 instead of `e. $? is to be read first of all.
+        // Folders in dir are in the accent's colour instead of on a block of
+        // it, unless one's profile has another.
         return LR"ps(try {
 if (-not $Global:__AgenturMarks) {
 $Global:__AgenturMarks = @{ Last = -1; Prompt = $function:prompt; Esc = [string][char]27; Bel = [string][char]7 }
@@ -296,6 +299,35 @@ $m = $Global:__AgenturMarks
 [Console]::Write("$($m.Esc)]633;E;$(__AgenturEscaped $line)$($m.Bel)$($m.Esc)]133;C$($m.Bel)")
 $line
 }
+}
+if ($PSStyle.FileInfo.Directory -eq "$([char]27)[44;1m") { $PSStyle.FileInfo.Directory = "$([char]27)[94;1m" }
+$files = $env:AGENTUR_TERMINAL
+Remove-Item Env:AGENTUR_TERMINAL -ErrorAction SilentlyContinue
+if ($files -and (Get-Command Set-PSReadLineKeyHandler -ErrorAction SilentlyContinue)) {
+$Global:__AgenturMarks.Files = $files
+Set-PSReadLineKeyHandler -Chord 'F12,e' -BriefDescription AgenturComplete -Description 'Tab in the box of Agentur' -ScriptBlock {
+$m = $Global:__AgenturMarks
+$out = @{ token = ''; from = 0; length = 0; all = @() }
+try {
+$ask = [IO.File]::ReadAllText("$($m.Files).ask") | ConvertFrom-Json
+$out.token = $ask.token
+$c = TabExpansion2 -inputScript $ask.text -cursorColumn $ask.caret
+$out.from = $c.ReplacementIndex; $out.length = $c.ReplacementLength
+$out.all = @($c.CompletionMatches | Select-Object -First 100 | ForEach-Object { @{ text = $_.CompletionText; name = $_.ListItemText; kind = [string]$_.ResultType; about = $_.ToolTip } })
+} catch { }
+try { [IO.File]::WriteAllText("$($m.Files).done", (ConvertTo-Json $out -Compress -Depth 4)) } catch { }
+[Console]::Write("$($m.Esc)]633;AgenturDone$($m.Bel)")
+}
+Set-PSReadLineKeyHandler -Chord 'F12,f' -BriefDescription AgenturRun -Description 'A command from the box of Agentur' -ScriptBlock {
+$path = "$($Global:__AgenturMarks.Files).line"
+$line = [IO.File]::ReadAllText($path)
+[IO.File]::Delete($path)
+[Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
+[Microsoft.PowerShell.PSConsoleReadLine]::Insert($line)
+[Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
+}
+$names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: | Where-Object { $_.Name -notlike '__Agentur*' } | ForEach-Object { $_.Name })
+[IO.File]::WriteAllText("$files.shell", (ConvertTo-Json @{ history = [string](Get-PSReadLineOption).HistorySavePath; names = $names } -Compress))
 }
 }
 } catch { })ps";
@@ -433,7 +465,9 @@ $line
     std::wstring LogFolder(std::wstring const& data) { return data + L"\\terminal-output"; }
     std::wstring RequestPath(std::wstring const& data) { return data + L"\\terminal-requests"; }
 
-    bool LooksLikeCommand(std::wstring const& text)
+    std::wstring KeysPath(std::wstring const& data) { return data + L"\\terminal-keys"; }
+
+    bool LooksLikeCommand(std::wstring const& text, std::function<bool(std::wstring const&)> const& known)
     {
         auto start = text.find_first_not_of(L" \t\r\n");
         if (start == std::wstring::npos) return false;
@@ -462,14 +496,56 @@ $line
         auto dash = words.front().find(L'-');
         if (dash != std::wstring::npos && dash > 1 && dash + 1 < words.front().size() && iswupper(words.front()[0]) && iswupper(words.front()[dash + 1])) return true;
 
+        // The same in lower case, as many type it; not "re-run the tests".
+        static std::set<std::wstring> const verbs{ L"get", L"set", L"new", L"remove", L"start", L"stop", L"test", L"invoke", L"import", L"export", L"install", L"update",
+                                                   L"select", L"where", L"foreach", L"write", L"out", L"add", L"clear", L"copy", L"move", L"rename", L"resolve", L"measure" };
+        if (dash != std::wstring::npos && verbs.contains(first.substr(0, dash)) && known && known(first)) return true;
+        // Things only commands have: a pipe, a flag, a path, a variable, quotes for a name.
+        auto rest = line.substr((std::min)(line.size(), words.front().size()));
+        bool plainly = line.find(L" | ") != std::wstring_view::npos || rest.find(L" -") != std::wstring_view::npos || rest.find(L" /") != std::wstring_view::npos ||
+                       rest.find_first_of(L"\\$*{}=>") != std::wstring_view::npos;
+        if (!plainly && words.size() < 4)
+            for (size_t i = 1; i < words.size(); ++i)
+                if (auto dot = words[i].find(L'.'); words[i] == L"." || words[i] == L".." || (dot != std::wstring::npos && dot + 1 < words[i].size())) plainly = true;
+
         static std::set<std::wstring> const programs{
             L"git", L"gh", L"npm", L"npx", L"pnpm", L"yarn", L"node", L"deno", L"bun", L"tsc", L"vite", L"python", L"python3", L"py", L"pip", L"pip3", L"uv",
-            L"dotnet", L"msbuild", L"nuget", L"cargo", L"rustc", L"go", L"java", L"mvn", L"gradle", L"docker", L"kubectl", L"helm", L"az", L"aws", L"gcloud",
-            L"winget", L"choco", L"scoop", L"code", L"cd", L"ls", L"dir", L"cat", L"type", L"echo", L"mkdir", L"md", L"rm", L"rmdir", L"del", L"copy", L"cp",
-            L"mv", L"move", L"ren", L"cls", L"clear", L"pwd", L"where", L"which", L"curl", L"wget", L"ssh", L"scp", L"tar", L"make", L"cmake", L"ping",
-            L"ipconfig", L"netstat", L"tasklist", L"taskkill", L"start", L"explorer", L"notepad", L"exit", L"claude", L"copilot", L"opencode", L"history" };
-        if (!programs.contains(first)) return false;
+            L"dotnet", L"msbuild", L"nuget", L"cargo", L"rustc", L"java", L"mvn", L"gradle", L"docker", L"kubectl", L"helm", L"az", L"aws", L"gcloud",
+            L"winget", L"choco", L"scoop", L"cd", L"ls", L"dir", L"cat", L"echo", L"mkdir", L"md", L"rm", L"rmdir", L"del", L"cp",
+            L"mv", L"ren", L"cls", L"pwd", L"curl", L"wget", L"ssh", L"scp", L"tar", L"cmake", L"ping",
+            L"ipconfig", L"netstat", L"tasklist", L"taskkill", L"chdir", L"erase", L"rd", L"pushd", L"popd", L"ver", L"vol", L"assoc", L"ftype", L"mklink",
+            L"xcopy", L"robocopy", L"attrib", L"tree", L"findstr", L"systeminfo", L"whoami", L"hostname", L"tracert", L"nslookup", L"netsh", L"net",
+            L"schtasks", L"chkdsk", L"sfc", L"shutdown", L"explorer", L"notepad", L"claude", L"copilot", L"opencode" };
+        // Names that begin a sentence as well: "find files that are big".
+        static std::set<std::wstring> const both{
+            L"go", L"code", L"type", L"copy", L"move", L"clear", L"where", L"which", L"make", L"start", L"exit", L"history", L"find", L"sort", L"select",
+            L"compare", L"measure", L"group", L"diff", L"write", L"kill", L"set", L"help", L"more", L"print", L"replace", L"change", L"convert", L"label",
+            L"expand", L"compact", L"choice", L"query", L"reset", L"timeout", L"clip", L"sleep", L"tee", L"man", L"mount", L"while", L"if", L"for", L"foreach",
+            L"function", L"pause", L"prompt", L"import", L"test", L"install", L"run", L"open", L"show", L"check", L"fix", L"at", L"fc", L"write", L"link", L"route",
+            L"do", L"is", L"why", L"how", L"what", L"can", L"please", L"hi", L"hello", L"yes", L"no", L"ok", L"thanks", L"continue", L"stop", L"h", L"r",
+            L"date", L"time", L"path", L"call", L"rename" };
+        if (both.contains(first))
+        {
+            if (plainly) return true;
+            // "if (", "foreach ("; "go build", "make clean", "clear".
+            if ((first == L"if" || first == L"for" || first == L"foreach" || first == L"while") && words.size() > 1) return words[1].front() == L'(';
+            static std::set<std::wstring> const alone{ L"clear", L"exit", L"history", L"help", L"make", L"code", L"pause", L"date", L"time", L"path", L"set" };
+            if (words.size() == 1) return alone.contains(first);
+            static std::set<std::wstring> const go{ L"build", L"run", L"test", L"mod", L"get", L"install", L"vet", L"fmt", L"generate", L"version", L"env", L"work" };
+            if (first == L"go") return go.contains(lower(words[1]));
+            static std::set<std::wstring> const two{ L"make", L"start", L"type", L"where", L"which", L"help", L"kill", L"man", L"sleep", L"set", L"call" };
+            // find "some words" in.txt
+            if (first == L"find" && words.size() > 2 && words[1].front() == L'"') return true;
+            // "copy old new", but not "copy all files" or "move this up".
+            static std::set<std::wstring> const three{ L"copy", L"move", L"rename" };
+            static std::set<std::wstring> const loose{ L"all", L"every", L"everything", L"file", L"files", L"folder", L"folders", L"here", L"there", L"into", L"in", L"from", L"on",
+                                                       L"to", L"up", L"down", L"it", L"them", L"this", L"that", L"back", L"over", L"out" };
+            bool names = words.size() == 3 && three.contains(first) && !loose.contains(lower(words[1])) && !loose.contains(lower(words[2]));
+            if (!names && (words.size() != 2 || !two.contains(first))) return false;
+        }
+        else if (!programs.contains(first) && !(known && known(first))) return plainly && line.find(L" | ") != std::wstring_view::npos;
         if (words.size() == 1) return true;
+        if (plainly && words.size() < 4) return true;
         // "git is broken", "start the server", "make it faster": a sentence.
         static std::set<std::wstring> const sentence{
             L"is", L"isn't", L"are", L"aren't", L"was", L"wasn't", L"does", L"doesn't", L"did", L"didn't", L"do", L"don't", L"won't", L"can't", L"cannot",
@@ -481,6 +557,198 @@ $line
         // Words with commas, or ended as a sentence.
         if (words.size() > 3 && (line.find(L", ") != std::wstring_view::npos || line.back() == L'.')) return false;
         return true;
+    }
+
+    namespace
+    {
+        /// Without the spaces around it; a part of the text it is given.
+        std::wstring_view Inside(std::wstring_view text)
+        {
+            auto from = text.find_first_not_of(L" \t\r\n");
+            if (from == std::wstring_view::npos) return {};
+            return text.substr(from, text.find_last_not_of(L" \t\r\n") - from + 1);
+        }
+
+        /// Its first word, in lower case, without what stands right after it: "dir/s".
+        std::wstring NameIn(std::wstring_view line)
+        {
+            std::wstring name(line.substr(0, line.find_first_of(L" \t/|&<>")));
+            for (auto& c : name) c = static_cast<wchar_t>(towlower(c));
+            return name;
+        }
+
+        /// As a string of PowerShell's in which nothing is replaced.
+        std::wstring Quoted(std::wstring_view text)
+        {
+            std::wstring quoted = L"'";
+            for (auto c : text)
+            {
+                quoted += c;
+                if (c == L'\'') quoted += c;
+            }
+            return quoted + L"'";
+        }
+
+        /// %NAME%, as the Command Prompt has its variables.
+        bool HasVariable(std::wstring_view text)
+        {
+            auto from = text.find(L'%');
+            if (from == std::wstring_view::npos) return false;
+            auto to = text.find(L'%', from + 1);
+            return to != std::wstring_view::npos && to > from + 1 && text.substr(from, to - from).find(L' ') == std::wstring_view::npos;
+        }
+
+        /// The same with its variables, for PowerShell.
+        std::wstring Filled(std::wstring_view text)
+        {
+            return HasVariable(text) ? L"([Environment]::ExpandEnvironmentVariables(" + Quoted(text) + L"))" : Quoted(text);
+        }
+
+        /// "/s" or "/a:h", but not a path such as "/usr/bin".
+        bool HasSwitch(std::wstring_view line)
+        {
+            for (size_t at = line.find(L'/'); at != std::wstring_view::npos; at = line.find(L'/', at + 1))
+            {
+                auto word = line.substr(at + 1, line.find_first_of(L" \t|&", at) == std::wstring_view::npos ? std::wstring_view::npos : line.find_first_of(L" \t|&", at) - at - 1);
+                bool begins = at && (line[at - 1] == L' ' || line.substr(0, at).find(L' ') == std::wstring_view::npos);
+                if (begins && !word.empty() && (iswalpha(word.front()) || word.front() == L'?' || word.front() == L'-') && word.find(L'\\') == std::wstring_view::npos)
+                {
+                    // Several in one, "/s/b", are switches too; "/usr/bin" is not.
+                    auto next = word.find(L'/');
+                    if (next == std::wstring_view::npos || next <= 2) return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    bool RunsAnywhere(std::wstring const& text)
+    {
+        static std::set<std::wstring> const names{
+            L"dir", L"copy", L"move", L"del", L"erase", L"ren", L"rename", L"rd", L"rmdir", L"md", L"mkdir", L"type", L"ver", L"vol", L"assoc", L"ftype", L"mklink", L"date", L"time",
+            L"path", L"xcopy", L"robocopy", L"attrib", L"tree", L"find", L"findstr", L"fc", L"where", L"systeminfo", L"whoami", L"hostname", L"tasklist", L"taskkill",
+            L"ipconfig", L"netstat", L"ping", L"tracert", L"nslookup", L"echo" };
+        return names.contains(NameIn(Inside(text))) && LooksLikeCommand(text);
+    }
+
+    std::wstring ForPowerShell(std::wstring const& text)
+    {
+        auto line = Inside(text);
+        // What is written for PowerShell, or of several lines, is for it.
+        if (line.empty() || line.find_first_of(L"$`\n\r") != std::wstring_view::npos) return text;
+        auto name = NameIn(line);
+        // Between two commands there, but a part of the value in "set PATH=a;b".
+        if (name != L"set" && line.find(L';') != std::wstring_view::npos) return text;
+        auto rest = Inside(line.substr(name.size()));
+        bool switches = HasSwitch(line), variable = HasVariable(rest), alone = line.find_first_of(L"|&<>") == std::wstring_view::npos;
+
+        if (name == L"cd" || name == L"chdir")
+        {
+            bool drive = rest.size() > 2 && rest[0] == L'/' && towlower(rest[1]) == L'd' && rest[2] == L' ';
+            if (!alone || (!drive && !variable)) return text;
+            if (drive) rest = Inside(rest.substr(3));
+            if (rest.size() > 1 && rest.front() == L'"' && rest.back() == L'"') rest = rest.substr(1, rest.size() - 2);
+            return L"cd " + Filled(rest);
+        }
+        if (name == L"set" && rest.starts_with(L"/") && alone) return L"cmd /c " + Quoted(line);
+        if (name == L"set")
+        {
+            if (rest.size() > 1 && rest.front() == L'"' && rest.back() == L'"') rest = rest.substr(1, rest.size() - 2);
+            auto equals = rest.find(L'=');
+            if (equals == std::wstring_view::npos) return rest.find(L' ') == std::wstring_view::npos && !rest.starts_with(L"-") && alone ? L"cmd /c " + (rest.empty() ? std::wstring(L"set") : Quoted(L"set " + std::wstring(rest))) : text;
+            auto variableName = rest.substr(0, equals);
+            if (!equals || !alone || !std::all_of(variableName.begin(), variableName.end(), [](wchar_t c) { return iswalnum(c) || c == L'_'; })) return text;
+            return L"$env:" + std::wstring(variableName) + L" = " + Filled(rest.substr(equals + 1));
+        }
+
+        // Those that PowerShell has not, and those it has with other switches.
+        static std::set<std::wstring> const only{ L"ver", L"vol", L"assoc", L"ftype", L"mklink", L"path", L"rename", L"time", L"call", L"verify" };
+        static std::set<std::wstring> const both{ L"dir", L"copy", L"move", L"del", L"erase", L"ren", L"rd", L"rmdir", L"md", L"mkdir", L"type", L"start", L"echo", L"date" };
+        bool goes = only.contains(name) || (both.contains(name) && ((switches && name != L"echo") || variable)) || (name == L"find" && line.find(L'"') != std::wstring_view::npos);
+        if (!goes) return text;
+        // Into a pipe only with what cmd has at its other end.
+        static std::set<std::wstring> const filters{ L"find", L"findstr", L"more", L"sort", L"clip" };
+        for (auto at = line.find(L'|'); at != std::wstring_view::npos; at = line.find(L'|', at + 1))
+            if (!filters.contains(NameIn(Inside(line.substr(at + 1))))) return text;
+        // Alone it would ask for a new time.
+        if (name == L"time" && rest.empty()) return L"cmd /c time /t";
+        return L"cmd /c " + (line == name ? std::wstring(line) : Quoted(line));
+    }
+
+    std::vector<std::wstring> HistoryOf(std::wstring_view file, size_t most)
+    {
+        std::vector<std::wstring> all;
+        std::wstring command;
+        for (size_t at = 0; at < file.size();)
+        {
+            auto end = (std::min)(file.find(L'\n', at), file.size());
+            auto line = file.substr(at, end - at);
+            at = end + 1;
+            if (!line.empty() && line.back() == L'\r') line.remove_suffix(1);
+            if (!line.empty() && line.back() == L'`')
+            {
+                command += std::wstring(line.substr(0, line.size() - 1)) + L"\n";
+                continue;
+            }
+            command += line;
+            if (!command.empty()) all.push_back(std::move(command));
+            command.clear();
+        }
+        std::set<std::wstring> seen;
+        std::vector<std::wstring> kept;
+        for (auto each = all.rbegin(); each != all.rend() && kept.size() < most; ++each)
+            if (seen.insert(*each).second) kept.push_back(std::move(*each));
+        std::reverse(kept.begin(), kept.end());
+        return kept;
+    }
+
+    std::wstring Suggestion(std::vector<std::wstring> const& history, std::wstring_view written)
+    {
+        if (written.empty()) return {};
+        for (auto each = history.rbegin(); each != history.rend(); ++each)
+            if (each->size() > written.size() && _wcsnicmp(each->c_str(), std::wstring(written).c_str(), written.size()) == 0) return *each;
+        return {};
+    }
+
+    bool WentWrong(int exit)
+    {
+        return exit != 0 && exit != static_cast<int>(0xC000013A) && exit != 130;
+    }
+
+    std::wstring Said(std::wstring const& markdown, size_t most)
+    {
+        std::wstring text;
+        bool begins = true;
+        for (size_t i = 0; i < markdown.size(); ++i)
+        {
+            auto c = markdown[i];
+            if (c == L'\n' || c == L'\r')
+            {
+                begins = true;
+                continue;
+            }
+            if (begins && (c == L' ' || c == L'\t' || c == L'#' || c == L'>')) continue;
+            if (begins && !text.empty()) text += L' ';
+            begins = false;
+            if (c == L'`' || (c == L'*' && i + 1 < markdown.size() && markdown[i + 1] == L'*') || (c == L'*' && i && markdown[i - 1] == L'*')) continue;
+            // Of a link its words.
+            if (c == L'[')
+                if (auto end = markdown.find(L"](", i); end != std::wstring::npos && markdown.find(L'\n', i) > end)
+                    if (auto close = markdown.find(L')', end); close != std::wstring::npos)
+                    {
+                        text += markdown.substr(i + 1, end - i - 1);
+                        i = close;
+                        continue;
+                    }
+            text += c;
+        }
+        while (!text.empty() && text.back() == L' ') text.pop_back();
+        if (text.size() > most)
+        {
+            text.resize(IS_HIGH_SURROGATE(text[most - 2]) ? most - 2 : most - 1);
+            text += L'\x2026';
+        }
+        return text;
     }
 
     std::wstring Summary(std::deque<Run> const& runs, size_t most)

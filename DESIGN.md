@@ -646,7 +646,7 @@ It is Agentur's own drawing, not the Segoe glyph it resembles. Conversations on 
   Right-click a project: new conversation, open folder, open in editor, add to or remove from the favorites, move a favorite up or down, remove from Agentur (the folder stays, and it comes back when it is added). In a git
   project also a new conversation in a worktree, and its changes (§11).
 - **Order.** Projects stand by name, as the user's Windows region sorts: å, ä and ö are last in Swedish, and 2 is before 10.
-- **All projects** (§5) is with Token use and Todo above the list, and stays there when the list scrolls. A press opens its latest conversation, or a
+- **All projects** (§5) is with Token use and Tasks above the list, and stays there when the list scrolls. A press opens its latest conversation, or a
   new one when there is none; pressed again, the page with all of its conversations. It shows their sign as a closed project does.
 - **Unread** is first in the list, over a line, when there is something in it: every conversation, whichever project it is in, that has an answer not yet
   seen or waits for the user. Those that wait are first, then the latest. The project's name is under the title. They are in their projects too, so
@@ -1023,14 +1023,13 @@ as long as it is the one on show. For Narrator the graph is named with all three
 one comes. A click goes back to it.
 
 **Token use** is a page of its own: how many tokens the models have read (input, and how much of that came from the cache)
-and written (output). For all projects it is the first line on the left, above Todo, and opens from Settings too; for one it opens from the menu of a project or a conversation. Each
+and written (output). For all projects it is the first line on the left, above Tasks, and opens from Settings too; for one it opens from the menu of a project or a conversation. Each
 project and conversation in it is a link to its own page, and the path at the top leads back.
 
-- **A press on a project** on the left opens its page, with tabs at the top. **Tasks** comes first: what remains to be done in
-  that project, by feature (see *Tasks* in §8). **Todo** has what the Todo page has of this project. **Token use** is as below. *Token use* in
-  the project's menu opens this tab. **History** has what is done. **Conversations** has
-  all of them in the project, the latest first, and those that are hidden under a heading of their own. Each line has two small buttons,
-  hide (or show again) and delete, and a click on it opens the conversation, which then is on the left again. **Settings** has the project's limits and its MCP servers (below),
+- **A press on a project** on the left opens its page, with tabs at the top. **Conversations** comes first: all of them in the project, the latest first, and those that are hidden under a heading of their own. Each line has two small buttons,
+  hide (or show again) and delete, and a click on it opens the conversation, which then is on the left again. **Tasks** has what remains to be done in
+  that project, and what is done (see *Tasks* in §8). **Token use** is as below. *Token use* in
+  the project's menu opens this tab. **Settings** has the project's limits and its MCP servers (below),
   which apply as soon as they are changed. The next press on the project, on any tab, hides its conversations, or shows them again. There is no arrow for that.
 
 - 7 days, 30 days or all time. For all projects, a project and a conversation alike, a graph shows the tokens used, read and written together, added up from the start
@@ -1158,14 +1157,14 @@ that works everywhere in Windows.
   UI process (§3), which waits for it while the shortcut is on. The goal is half a second from the shortcut to
   a box that takes text.
 
-**Tasks.** What is left to do in a project, and what is done, on the first and the last tab of its page. It is not the
-**Tasks** card, which is an agent's own list for the turn it is on. There was a page with the tasks of all projects, opened from the left side; the user
-had it taken away, since each project has its own.
+**Tasks.** What is left to do in a project, and what is done, on the **Tasks** tab of its page. It is not the
+**Tasks** card, which is an agent's own list for the turn it is on. **Tasks** on the left side has only the to-do
+lists of all projects: with the tasks from every project's files too it was too much, and was taken away.
 
 ```
 ┌──────────────────────────────────────────────────┐
 │ Familjekalender                                  │
-│ Tasks   Token use   History                      │
+│ Conversations   Tasks   Token use   Settings     │
 │                                                  │
 │   ● Sign in                               3 left │
 │       Create the sign-in clients          High   │
@@ -1173,9 +1172,14 @@ had it taken away, since each project has its own.
 │       Write the guide                            │
 │   On the wall                             5 left │
 │   Other                                   1 left │
+│                                                  │
+│   History                                12 done │
 └──────────────────────────────────────────────────┘
 ```
 
+- **One list.** What the to-do list has of the project (*The to-do list* below) and the tasks the project keeps in files of its own are shown as one, since both answer what is
+  left here. They were on two tabs, and what is done on a third. What is late, today's and that of the next two weeks come first, then the steps to an end and the features, then
+  the rest. Where each is kept stays as it is: the files belong to the project, and the to-do list to the user. The rest of this section is about the project's own files.
 - **The format** is that of [Backlog.md](https://github.com/MrLesk/Backlog.md) (MIT): one Markdown file per
   task in the project's `backlog\tasks`, with a few fields at the top. The files are in the project, so every
   agent and the user's other tools see the same tasks. Agentur has no format of its own.
@@ -1192,7 +1196,7 @@ had it taken away, since each project has its own.
 - **Order.** Tasks at
   work come first, then those that can be started, by priority, then, fainter, those that wait for another one, each after what it waits for. Drafts and archived tasks are
   left out.
-- **History** has what is done by day, the latest first, with those moved to `backlog\completed`. A feature of which nothing is left is one line on the day it was finished,
+- **History** is the last line, and opens to what is done by day, the latest first, with those moved to `backlog\completed` and the items of the to-do list. A feature of which nothing is left is one line on the day it was finished,
   with how many tasks it had, and opens to them. The tasks of features that go on have a line each, with the name of the feature at the end. The day is
   the one on which the task got its status.
 - A tree of what waits for what, with a picture of each task's chain, was built and taken away again: it was too much to take in.
@@ -1203,9 +1207,9 @@ had it taken away, since each project has its own.
   opens the file over the page, as a file name in the chat does.
 - **Agentur never writes the files.** To add, change or finish a task, the user asks the agent. **Have an agent update the tasks**, above
   the list, opens a new chat in the project with a message that asks for it: compare the tasks with the code, the documents and the latest changes, mark
-  what is done, correct what is wrong, and add what is left. The user sends it.
-- **Setting it up** is asked of an agent too. Agentur does not install or run Backlog.md, and needs only
-  the files. Without them the tab says that there are no tasks, and the same button has an agent make them.
+  what is done, correct what is wrong, and add what is left. The user sends it. In a project without such files the message asks for what is left to be added to the to-do list.
+- **Setting it up** is left to the project. Agentur does not install or run Backlog.md, needs only
+  the files, and does not ask for them where there are none.
 
 How it is read:
 
@@ -1220,13 +1224,13 @@ How it is read:
 - The text is untrusted, like an agent's (§13). It is shown with the same Markdown rules as the chat, and a
   message made from it is never sent by itself.
 
-**Todo.** What is left to do in all projects, on a page of its own: the second line on the left, above the projects, where it stays when they scroll. When they do, a line divides them from what is above, as below. With many projects going on nobody
+**The to-do list.** What is left to do in all projects, on a page of its own, **Tasks**: the second line on the left, above the projects, where it stays when they scroll. When they do, a line divides them from what is above, as below. With many projects going on nobody
 remembers that a change in one of them still has to be built, uploaded and installed, or that something is to be checked on the seventh.
 The agents keep the list; the user reads it, and starts from it.
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ Todo                                                     │
+│ Tasks                                                    │
 │ Next 14 days                                             │
 │   Compare prices with the shop    You · Shop · January 7 │
 │ Park                                                     │
@@ -1235,7 +1239,8 @@ The agents keep the list; the user reads it, and starts from it.
 └──────────────────────────────────────────────────────────┘
 ```
 
-- **It is not Tasks.** Tasks are what a project is to become, in files that belong to it. Todo is what follows from work already done, and what has a day.
+- **Beside a project's own tasks.** Those are what a project is to become, in files that belong to it. This list is what follows from work already done, and what has a day.
+  A project's page shows both as one; this page has only the list, or the plans of every project would hide what is due.
 - **Order.** What is late, today's and that of the next two weeks come first, by day, with the name of the project. Then each project with the rest. Steps to the
   same end are one line that opens, as a feature is. What was done in the last week is at the end, and can be taken back.
 - **"You"** marks what only the user can do. The line on the left has a count of what is late or for today.
@@ -1409,7 +1414,7 @@ The project's agents can use its terminals too (below).
   frame, on the page's own ground, and its text is as a command in a conversation: Cascadia Mono at 13/18 px, and the theme's
   syntax colours for those that PSReadLine gives a command line (command, strings, variables and keywords, comments, parameters);
   blue and magenta are the theme's main button colour and bright blue and bright magenta its accent (in Midnight and Daylight
-  the logo's fuchsia, so folders in `dir` sit on it as on a main button); the other console colours are Windows Terminal's. PSReadLine leaves a command line without colours while Windows says that a
+  the logo's fuchsia; folders in `dir` are written in it, not on a block of it as PowerShell has them, unless one's profile says otherwise); the other console colours are Windows Terminal's. PSReadLine leaves a command line without colours while Windows says that a
   screen reader runs (`SPI_GETSCREENREADER`, which a program can leave on after it); that is so in every terminal, and Agentur
   leaves it so. Its text is in the colour of a command's output in a conversation (the second text colour, made
   solid on the page's ground), with the page's accent for what is selected, and the text size
@@ -1454,12 +1459,37 @@ The project's agents can use its terminals too (below).
   shells work as before, without it.
 - **AI under the terminal.** Each terminal has a conversation of its own, made quietly when it is first shown (the host tags it
   with the terminal, and `agentur-others` tells its agent that the terminal is its own). Its message box is docked under the
-  terminal, as low as the box while nothing is said, else up to 45 % of the page. One line for both, as in Warp: what looks like
-  a command (a path, `$`, `&`, a Verb-Noun, a known program not followed by words such as *is* or *the*;
-  `Core::Terminal::LooksLikeCommand`) is typed in the shell; a question, more than one line or anything else goes to the agent,
-  and `!` before it always makes it a command. When the latest command ended with an exit code other than 0, a line above the
+  terminal. What the user writes in words is carried out in the terminal: *list all files* becomes `dir`, *restart the server* stops
+  what runs and runs its command again, and the user need not know the commands. The conversation is folded away, since the terminal is the answer.
+  Over the box stands what the user asked last, in grey, and under it what the agent does, and then its last words, until the next command.
+  Each terminal keeps its own while another is shown. An arrow in the box opens the conversation, up to
+  45 % of the page with a line above it, and it opens by itself when the agent asks something, such as a permission. The agent's `run_in_terminal`
+  runs in this terminal unless it names another, and never in another one unasked while something runs here. It is only there: not on the
+  left, where the terminal's row has its sign (needs you, at work, not yet seen), and what leads to it from the panel, a notification or the
+  search opens the terminal. In the project's **Conversations** it is among the hidden ones, where it stays when the terminal is closed
+  and can be opened as any other; one that is at work then comes to the left. One line for both, as in Warp: what looks like
+  a command (a path, `$`, `&`, a Verb-Noun, a program on the PC or an alias or function of the shell, not followed by words such as
+  *is* or *the*; a name that is also a common word, such as *find*, only with something commands have after it;
+  `Core::Terminal::LooksLikeCommand`) runs in the shell; a question, more than one line or anything else goes to the agent,
+  and `!` before it always makes it a command. The box says which it will be while one writes. When the latest command ended with an exit code other than 0 (or that of Ctrl+C), a line above the
   terminal names it, with **Fix with AI**: it sends the command, the folder and the last 6000 characters of what it wrote to that
   conversation, which looks into it and runs what is needed in the same terminal (asked like any command).
+- **The box is the prompt.** While the shell waits, its own prompt is not shown (list.js, `hidePrompt`, from the 133 marks), and
+  what is typed in the terminal goes to the box, so there is one place to type. The box has what the prompt had:
+  - The folder stands over the words.
+  - The Command Prompt's own commands (`dir`, `copy`, `ver`, `ipconfig`) never go to the agent. PowerShell knows some of them only by name, so
+    `dir /s`, `ver` or `echo %PATH%` is run as `cmd /c '…'`, `cd /d` as `cd`, and `set A=b` as `$env:A = 'b'` (`Core::Terminal::ForPowerShell`). While
+    something runs, those that do not change the shell run in another terminal of the project that waits in the same folder, or a new one, which is then shown.
+  - **Tab** completes as PowerShell does, with the shell's own variables, aliases and modules: the host leaves the words in a file
+    and presses F12,e in the shell, whose handler answers with `TabExpansion2` in another file (`terminal-keys\` in Agentur's
+    folder) and a mark, 15 to 160 ms later. One answer is put in; of more there is a list, as after `/` and `@`.
+  - **Up and Down** go through PSReadLine's history file and what was said to the agent, only those that begin with what is
+    written. The rest of the latest such stands grey after the words: Right or End takes it, Ctrl+Right its next word.
+  - A command is run whole through F12,f, not typed: several lines stay together, and a profile that closes quotes does not add
+    any. Ctrl+L clears. Ctrl+C with nothing marked stops what runs.
+  - The prompt comes back where it is needed: while a program runs, which then has the focus if the command came from the box and
+    nothing is written there; when the shell asks to go on with a command that is not whole; and in a shell without the
+    integration. While a program runs the box is for the agent (but for the Command Prompt's own, above), and `!` before the words types them to the program.
 
 **Settings** is one page with few controls. The groups are Agents (one row each: version and how it is paid for, and a button
 only for what is missing), Conversations (how many work at once, whether commands show their output, the permission history, deleting what Agentur has stored), Taskbar and quick
@@ -1493,7 +1523,7 @@ describe them, since it has no colours for backgrounds and text, so they are bui
 | Used for | Midnight | Daylight |
 | --- | --- | --- |
 | Window, chat and pages | `#24292e` | `#ffffff` |
-| Left side | `#24292e` | `#f6f8fa` |
+| Left side | `#24292e` | `#ffffff` |
 | Menus, lists that open and dialogs | `#1f2428` | `#ffffff` |
 | Cards, buttons and the message box | `#2f363d` | `#f6f8fa` |
 | Code blocks | `#1f2428` | `#f6f8fa` |
@@ -1519,7 +1549,7 @@ describe them, since it has no colours for backgrounds and text, so they are bui
 Eight digits are a colour and its opacity, as in CSS. Midnight's values are from GitHub's theme for VS Code (6.8.0), Daylight's
 from Primer, GitHub's design system (`@primer/primitives` 11.10.1). In Midnight, secondary text and comments are lighter than
 GitHub's `#959da5` and `#6a737d`, bad has the colour of its errors in code, and the changed part of an added line is fainter,
-so that all can be read well enough. The left side is as the window, where GitHub's is `#1f2428`.
+so that all can be read well enough. The left side is as the window in both, where GitHub's is `#1f2428` and `#f6f8fa`.
 
 - The accent is the logo's fuchsia, not GitHub's blue: the main button has its darker colour (`#c026d3`, [brand/mark.svg](brand/mark.svg)), and links have its lighter one in Midnight, which can be read on the dark, and a darker one in Daylight. GitHub's main button is green, but green means that something went well in Agentur.
 - The window has one plain colour in Mica's place, with no wallpaper and no veil. The pages show it through their
@@ -1598,7 +1628,7 @@ chosen one has a check mark:
 | Accept edits | Edits and deletes project files without asking | `acceptEdits` | not offered |
 | Plan | Explores and presents a plan before editing | `plan` | Plan |
 | Auto | Runs what it judges lower-risk, blocks the rest, rarely asks | `auto`, if the model has it | `allow_all` auto, if offered |
-| Bypass permissions | Runs even dangerous commands without asking | `bypassPermissions` | `allow_all` on |
+| Bypass permissions | Runs even dangerous commands, almost never asks | `bypassPermissions` | `allow_all` on |
 
 - The list comes from the agent. Those that Claude Code always has are there before it runs; Auto comes when it has said that
   the model has it, and is remembered. A mode of its own that somebody else chose is shown by its own name.
@@ -1622,6 +1652,8 @@ chosen one has a check mark:
 - The button shows what the agent says it uses. If it refuses a mode, the button goes back.
 - Claude Code can go to Bypass only when it was started with `--allow-dangerously-skip-permissions`, so it always is. That
   allows nothing by itself.
+- Claude Code asks before a few commands in Bypass too, such as an `rm` of which it cannot tell what it would remove. Agentur
+  shows these requests as any other, and does not answer them itself.
 - The button is not there while another program runs the conversation: that one's mode is not known.
 - Approving a plan with "accept edits" also changes the mode, and the button shows it.
 - Effort stays in the button for the model, so it is not repeated here.
@@ -1858,6 +1890,7 @@ set. If the variable is already set in Windows, that is shown too.
 - **Terminals and the model.** What a terminal writes reaches an agent only when the user or the agent asks for it: Fix with
   AI, or the agent's `terminal_output` tool. Its latest commands (not their output) are in `terminals.json` for the agents of
   that project. It can hold secrets; the tooltip of Fix with AI says that it is sent.
+  The box reads the shell's history file for its suggestions; it stays on the PC, and no agent is given it.
 
 ## 14. Packaging and distribution
 

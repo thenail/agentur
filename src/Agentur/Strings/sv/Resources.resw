@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>Arbeta med {0}: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>Inga uppgifter</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>Låt en agent uppdatera uppgifterna</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>Hoppa över behörigheter</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>Kör även farliga kommandon utan att fråga</value>
+    <value>Kör även farliga kommandon och frågar nästan aldrig</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>{0} token</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>Historik</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>Inget klart än</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>Textstorlek</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Dagsljus</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>Att göra</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>Försenat</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>Började i den här mappen</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>Skriv ett kommando eller fråga agenten</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>Fråga agenten, eller klicka i terminalen för att skriva där</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>Körs i terminalen</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>Går till {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>Visa konversationen</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>Dölj konversationen</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>Kompletteringar</value>
   </data>
 </root>

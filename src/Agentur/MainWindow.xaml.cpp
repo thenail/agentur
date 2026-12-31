@@ -73,9 +73,9 @@ namespace winrt::Agentur::implementation
         auto inAll = Strings::Format(L"NewIn", { Strings::Get(L"AllProjects") });
         ToolTipService::SetToolTip(NavAllNew(), box_value(inAll));
         Automation::AutomationProperties::SetName(NavAllNew(), inAll);
-        NavTodoText().Text(Strings::Get(L"TodoPage"));
+        NavTodoText().Text(Strings::Get(L"Tasks"));
         NavTodoIcon().Child(::Agentur::Icons::Get(L"todo"));
-        Automation::AutomationProperties::SetName(NavTodo(), Strings::Get(L"TodoPage"));
+        Automation::AutomationProperties::SetName(NavTodo(), Strings::Get(L"Tasks"));
         HearDragging();
         NavAdd().Icon(::Agentur::Icons::Get(L"addproject"));
         PermissionLink().Content(box_value(Strings::Get(L"PermissionHistory")));
@@ -873,8 +873,10 @@ namespace winrt::Agentur::implementation
                 // One that is gone leaves the chats on show.
                 if (!TerminalStatus(m_terminal)) return ShowPage(Shown::Chat);
                 DrawTerminal();
+                TellShell();
             }
         });
+        hear(m_services->TerminalAnswered, [this](Value const& message) { OnTerminalAnswer(message); });
         hear(m_services->TerminalOutputArrived, [this](Value const& message)
         {
             if (m_list && m_page == Shown::Terminal && TextOf(message, L"id") == m_terminal) m_list->Output(message);
@@ -943,7 +945,10 @@ namespace winrt::Agentur::implementation
     void MainWindow::Begin()
     {
         for (auto const& each : m_services->Conversations)
-            if (TextOf(each, L"title").empty()) m_empty = TextOf(each, L"id");
+        {
+            if (auto terminal = TextOf(each, L"terminal"); !terminal.empty()) m_terminalChats[terminal] = TextOf(each, L"id");
+            else if (TextOf(each, L"title").empty()) m_empty = TextOf(each, L"id");
+        }
         // Not one in a project that is not on the left.
         auto listed = [&](Value const& status)
         {
@@ -992,6 +997,8 @@ namespace winrt::Agentur::implementation
     {
         m_wantsNew = false;
         if (m_changes) m_changes->CloseFile();
+        // A terminal's is only there.
+        if (auto terminal = TerminalUnder(id); !terminal.empty()) return ShowTerminal(terminal);
         ShowPage(Shown::Chat, id);
         // One on the board is there already; others go to the last chat.
         m_active = PanelOf(id).value_or(m_panels.size() - 1);
@@ -1007,9 +1014,16 @@ namespace winrt::Agentur::implementation
         auto status = Status(id);
         if (!status) return;
         // One that belongs to a terminal is under it, on its page; never the
-        // empty chat. Once something is said in it, it is on the left too.
+        // empty chat, and not on the left: the terminal's row has its sign.
         if (auto terminal = TextOf(*status, L"terminal"); !terminal.empty())
         {
+            m_terminalChatAsked.erase(terminal);
+            if (IsSet(*status, L"lost"))
+            {
+                // Deleted: the terminal gets a new one when it is shown next.
+                m_terminalChats.erase(terminal);
+                return DrawSoon();
+            }
             m_terminalChats[terminal] = id;
             if (auto later = m_terminalSayLater.find(terminal); later != m_terminalSayLater.end())
             {
@@ -2088,7 +2102,7 @@ namespace winrt::Agentur::implementation
                 if (TerminalStatus(to->Of)) return ShowTerminal(to->Of);
                 break;
             case Shown::Tokens:
-                ShowTokens(to->Of, to->Project, to->Tab == ProjectTab::Tasks);
+                ShowTokens(to->Of, to->Project, to->Tab != ProjectTab::Tokens);
                 if (to->Tab != m_projectTab) ShowProjectTab(to->Tab);
                 return;
             case Shown::Chat: break;

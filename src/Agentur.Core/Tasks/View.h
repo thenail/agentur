@@ -15,8 +15,8 @@ namespace Agentur::Core::Tasks
     /// buttons { key, sign, text }: here one, to begin with the task or the feature.
     Json::Value Group(Board const& board, Chat::Say const& say);
 
-    /// What is done, the latest first: groups { name, features, rows }, one for
-    /// each day. A feature of which nothing is left is one line, on the day it was
+    /// What is done, the latest first: groups { name, time, features, rows }, one for
+    /// each day; time is that of the latest in it. A feature of which nothing is left is one line, on the day it was
     /// finished; the tasks of others say which they are a part of.
     Json::Value History(Board const& board, Chat::Say const& say, double now, std::wstring const& language);
 

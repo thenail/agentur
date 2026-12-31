@@ -132,8 +132,7 @@ namespace winrt::Agentur::implementation
         m_put = draft.Text;
         if (draft.Text != Composer().Text())
         {
-            Composer().Text(draft.Text);
-            Composer().SelectionStart(static_cast<int>(draft.Text.size()));
+            Put(draft.Text, draft.Text.size());
         }
         m_attached = draft.Files;
         ShowAttached();
@@ -143,7 +142,7 @@ namespace winrt::Agentur::implementation
 
     void ChatPanel::ShowOffer()
     {
-        auto words = m_offer.empty() ? Strings::Get(L"ComposerBox/PlaceholderText") : m_offer;
+        auto words = !m_offer.empty() ? m_offer : Strings::Get(Terminal.empty() ? L"ComposerBox/PlaceholderText" : m_shellTells && !m_shellWaits ? L"TerminalBoxRuns" : L"TerminalBox");
         if (Composer().PlaceholderText() != words)
         {
             Composer().PlaceholderText(words);
@@ -467,6 +466,7 @@ namespace winrt::Agentur::implementation
         TellProgress();
         ShowSubAgents();
         UpdateButton();
+        ShowSays();
     }
 
     void ChatPanel::SendAll()
@@ -815,7 +815,7 @@ namespace winrt::Agentur::implementation
         if (m_paceOpen) ShowPace();
         auto input = status ? status->Find(L"input") : nullptr, output = status ? status->Find(L"output") : nullptr;
         bool counted = input && output && output->AsNumber().value_or(0) > 0;
-        TokensButton().Visibility((counted || speed >= 1) && Tokens && !m_several ? Visibility::Visible : Visibility::Collapsed);
+        TokensButton().Visibility((counted || speed >= 1) && Tokens && !m_several && Terminal.empty() ? Visibility::Visible : Visibility::Collapsed);
         if (!counted && speed < 1) return;
         auto words = Words();
         std::wstring shown, told, named = Strings::Get(L"TokenUse");
@@ -929,6 +929,7 @@ namespace winrt::Agentur::implementation
         ShowOffer();
         auto before = std::exchange(m_state, TextOf(*status, L"state"));
         Arrange();
+        ShowSays();
         if (before == L"working" && m_state == L"idle")
         {
             // For Narrator: that the answer is there, not every piece of it.
@@ -1135,7 +1136,7 @@ namespace winrt::Agentur::implementation
     {
         // The task list stands on the box when nothing is between them: then
         // the box's top edge is the line under it, and its top corners are square.
-        bool joined = m_todo && Waits().Visibility() == Visibility::Collapsed;
+        bool joined = m_todo && !Folded() && Waits().Visibility() == Visibility::Collapsed;
         Box().CornerRadius(joined ? Microsoft::UI::Xaml::CornerRadius{ 0, 0, 8, 8 } : Microsoft::UI::Xaml::CornerRadius{ 8, 8, 8, 8 });
         if (std::exchange(m_joined, joined) == joined || !m_pageReady) return;
         auto told = Value::MakeObject();
@@ -1510,12 +1511,17 @@ namespace winrt::Agentur::implementation
             if (BeginIn) BeginIn({});
             return;
         }
+        if (!Terminal.empty()) Remember(text);
         // Under a terminal, a command goes to its shell, as typed there; not
-        // an answer to what the agent asks.
-        if (m_attached.empty() && ToTerminal && !((m_state == L"working" || m_state == L"waiting") && Asking()) && ToTerminal(text))
+        // an answer to what the agent asks, but with "!" also then.
+        if (m_attached.empty() && ToShell && IsForShell(text) && (text.starts_with(L"!") || !((m_state == L"working" || m_state == L"waiting") && Asking())))
         {
+            ToShell(text);
             SetWritten({});
             KeepDraft();
+            // What was said is of what came before.
+            m_quiet.insert(Terminal);
+            ShowSays();
             return;
         }
         if (auto status = Status(); m_attached.empty() && Reach && ::Agentur::Phone::IsCommand(text) && Core::Json::IsSet(*status, L"canPhone"))
@@ -1579,9 +1585,8 @@ namespace winrt::Agentur::implementation
         m_recall = back;
         auto text = back > 0 ? sent[sent.size() - static_cast<size_t>(back)] : std::wstring();
         m_put = text;
-        Composer().Text(text);
+        Put(text, text.size());
         m_recalled = std::wstring(Composer().Text());
-        Composer().SelectionStart(static_cast<int>(m_recalled.size()));
         return true;
     }
 
@@ -1597,8 +1602,11 @@ namespace winrt::Agentur::implementation
         UpdateButton();
         ShowOffer();
         ShowSuggestions();
-        // The agent can start meanwhile.
-        if (!m_id.empty() && m_typedIn != m_id && HasText() && Composer().Text() != m_put && !ReadOnly())
+        if (!Terminal.empty()) ShowShell();
+        // The agent can start meanwhile; under a terminal not for a command.
+        std::wstring words(Composer().Text());
+        bool toAgent = Terminal.empty() || (words.find(L' ') != std::wstring::npos && !IsForShell(words));
+        if (toAgent && !m_id.empty() && m_typedIn != m_id && HasText() && Composer().Text() != m_put && !ReadOnly())
         {
             m_typedIn = m_id;
             Tell(Link::Type::Typing);
@@ -1619,6 +1627,11 @@ namespace winrt::Agentur::implementation
             PasteAsync();
             return;
         }
+        if (!Terminal.empty() && ShellKey(key, shift, control))
+        {
+            e.Handled(true);
+            return;
+        }
         // Before the suggestions: a command brought back opens them.
         if ((key == VirtualKey::Up || key == VirtualKey::Down) && !shift && !control && GetKeyState(VK_MENU) >= 0 && Recall(key == VirtualKey::Up ? -1 : 1))
         {
@@ -1637,7 +1650,7 @@ namespace winrt::Agentur::implementation
             }
             else if (key == VirtualKey::Tab && !shift) ChooseSuggestion(SuggestList().SelectedIndex());
             // A command written out is sent.
-            else if (key == VirtualKey::Enter && !shift && m_suggested[static_cast<size_t>((std::max)(0, SuggestList().SelectedIndex()))] != m_writing.Query)
+            else if (key == VirtualKey::Enter && !shift && (m_completing || m_suggested[static_cast<size_t>((std::max)(0, SuggestList().SelectedIndex()))] != m_writing.Query))
                 ChooseSuggestion(SuggestList().SelectedIndex());
             else ours = false;
             if (ours)
@@ -1650,8 +1663,7 @@ namespace winrt::Agentur::implementation
         {
             // To be read, and changed or sent.
             e.Handled(true);
-            Composer().Text(m_offer);
-            Composer().SelectionStart(static_cast<int>(m_offer.size()));
+            Put(m_offer, m_offer.size());
             return;
         }
         if (key == VirtualKey::Tab && shift && !control && ModeButton().Visibility() == Visibility::Visible)
@@ -2040,11 +2052,13 @@ namespace winrt::Agentur::implementation
 
     void ChatPanel::HideSuggestions()
     {
+        m_completing = false;
         if (Suggest().IsOpen()) Suggest().IsOpen(false);
     }
 
     void ChatPanel::ShowSuggestions()
     {
+        ShowGhost();
         if (!m_services || !Composer().IsEnabled() || Composer().SelectionLength()) return HideSuggestions();
         using Kind = Core::Chat::Writing::Kind;
         m_writing = Core::Chat::WritingAt(Composer().Text(), static_cast<size_t>(Composer().SelectionStart()));
@@ -2052,7 +2066,7 @@ namespace winrt::Agentur::implementation
         auto status = Status();
         if (m_writing.Is == Kind::Nothing || m_dismissed == m_writing.From || !status) return HideSuggestions();
 
-        std::vector<std::pair<std::wstring, std::wstring>> rows;
+        std::vector<Offered> rows;
         std::vector<std::wstring> suggested;
         if (m_writing.Is == Kind::Command)
         {
@@ -2063,7 +2077,7 @@ namespace winrt::Agentur::implementation
             for (auto const& each : Core::Chat::FindCommands(commands, m_writing.Query))
             {
                 suggested.push_back(each.Name);
-                rows.emplace_back(L"/" + each.Name + (each.Hint.empty() ? L"" : L" " + each.Hint), each.Description);
+                rows.push_back({ L"/" + each.Name + (each.Hint.empty() ? L"" : L" " + each.Hint), each.Description, L"\xE756" });
             }
         }
         else
@@ -2075,16 +2089,22 @@ namespace winrt::Agentur::implementation
                 {
                     suggested.push_back(path);
                     auto slash = path.find_last_of(L'/');
-                    rows.emplace_back(slash == std::wstring::npos ? path : path.substr(slash + 1), slash == std::wstring::npos ? L"" : path.substr(0, slash));
+                    rows.push_back({ slash == std::wstring::npos ? path : path.substr(slash + 1), slash == std::wstring::npos ? L"" : path.substr(0, slash), L"\xE8A5" });
                 }
         }
         if (rows.empty()) return HideSuggestions();
+        m_completing = false;
         if (Suggest().IsOpen() && suggested == m_suggested) return;
+        OpenSuggestions(rows, std::move(suggested), Strings::Get(m_writing.Is == Kind::Command ? L"SuggestCommands" : L"SuggestFiles"), m_writing.Is == Kind::Command ? 220 : 280);
+    }
+
+    void ChatPanel::OpenSuggestions(std::vector<Offered> const& rows, std::vector<std::wstring> suggested, std::wstring const& listName, double wide)
+    {
         m_suggested = std::move(suggested);
 
         auto look = [](wchar_t const* name) { return Application::Current().Resources().Lookup(box_value(name)).as<Microsoft::UI::Xaml::Style>(); };
         auto items = single_threaded_vector<IInspectable>();
-        for (auto const& [name, about] : rows)
+        for (auto const& [name, about, glyph] : rows)
         {
             Grid row;
             row.ColumnSpacing(10);
@@ -2094,11 +2114,11 @@ namespace winrt::Agentur::implementation
                 column.Width(width);
                 row.ColumnDefinitions().Append(column);
             }
-            auto icon = Plain(m_writing.Is == Kind::Command ? L"\xE756" : L"\xE8A5", 16);
+            auto icon = Plain(glyph, 16);
             row.Children().Append(icon);
             TextBlock first;
             first.Text(name);
-            first.MaxWidth(m_writing.Is == Kind::Command ? 220 : 280);
+            first.MaxWidth(wide);
             first.TextTrimming(TextTrimming::CharacterEllipsis);
             Grid::SetColumn(first, 1);
             row.Children().Append(first);
@@ -2115,7 +2135,7 @@ namespace winrt::Agentur::implementation
             items.Append(row);
         }
         SuggestBox().RequestedTheme(ActualTheme());
-        Automation::AutomationProperties::SetName(SuggestList(), Strings::Get(m_writing.Is == Kind::Command ? L"SuggestCommands" : L"SuggestFiles"));
+        Automation::AutomationProperties::SetName(SuggestList(), listName);
         SuggestList().ItemsSource(items);
         Suggest().XamlRoot(XamlRoot());
         // The quick window is too low for it.
@@ -2146,10 +2166,20 @@ namespace winrt::Agentur::implementation
     void ChatPanel::ChooseSuggestion(int index)
     {
         if (index < 0 || static_cast<size_t>(index) >= m_suggested.size()) return;
+        if (m_completing)
+        {
+            std::wstring text(Composer().Text());
+            auto chosen = m_suggested[static_cast<size_t>(index)];
+            auto from = (std::min)(m_completeFrom, text.size());
+            text.replace(from, m_completeLength, chosen);
+            HideSuggestions();
+            Put(text, from + chosen.size());
+            FocusComposer();
+            return;
+        }
         auto written = Core::Chat::Choose(Composer().Text(), m_writing, m_suggested[static_cast<size_t>(index)]);
         HideSuggestions();
-        Composer().Text(written.Text);
-        Composer().SelectionStart(static_cast<int>(written.Caret));
+        Put(written.Text, written.Caret);
         FocusComposer();
     }
 

@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>Pracuj nad {0}: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>Brak zadań</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>Zleć agentowi aktualizację zadań</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>Pomijaj uprawnienia</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>Wykonuje nawet niebezpieczne polecenia bez pytania</value>
+    <value>Wykonuje nawet niebezpieczne polecenia, prawie nigdy nie pyta</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>Tokeny: {0}</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>Historia</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>Nic jeszcze nie ukończono</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>Rozmiar tekstu</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Światło dzienne</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>Do zrobienia</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>Zaległe</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>Rozpoczęta w tym folderze</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>Wpisz polecenie lub zapytaj agenta</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>Zapytaj agenta lub kliknij terminal, aby w nim pisać</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>Uruchomi się w terminalu</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>Trafi do: {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>Pokaż rozmowę</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>Ukryj rozmowę</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>Uzupełnienia</value>
   </data>
 </root>

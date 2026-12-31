@@ -408,13 +408,16 @@ namespace Agentur
 
     void Conversations::New(std::wstring const& folder, std::wstring const& agent, bool show, std::wstring const& terminal)
     {
-        auto empty = std::find_if(m_all.begin(), m_all.end(), [&](auto const& each) { return each->Empty() && each->Terminal == terminal; });
+        auto empty = std::find_if(m_all.begin(), m_all.end(), [&](auto const& each) { return each->Terminal == terminal && (each->Empty() || !terminal.empty()); });
+        // A terminal has one, also when the window that asks is a new one.
+        if (empty != m_all.end() && !(*empty)->Empty()) return Tell(**empty, true);
         if (empty == m_all.end())
         {
             m_all.push_back(std::make_unique<Conversation>());
             empty = m_all.end() - 1;
             (*empty)->Is.Id = NewId();
             (*empty)->Terminal = terminal;
+            (*empty)->Is.Hidden = !terminal.empty();
         }
         // Its agent is told which terminal it is about.
         if (!terminal.empty()) m_terminals->Tie(terminal, (*empty)->Is.Id);
@@ -448,6 +451,27 @@ namespace Agentur
         // Now, not at the first message: starting takes seconds.
         EnsureProcess(conversation);
         Tell(conversation, show);
+    }
+
+    void Conversations::LeaveClosedTerminals()
+    {
+        std::vector<std::wstring> unused;
+        for (auto const& each : m_all)
+        {
+            if (each->Terminal.empty() || m_terminals->Has(each->Terminal)) continue;
+            each->Terminal.clear();
+            if (each->Empty())
+            {
+                unused.push_back(each->Is.Id);
+                continue;
+            }
+            // Still at work, it must be seen somewhere.
+            if (each->Busy()) each->Is.Hidden = false;
+            Keep(*each);
+            Tell(*each);
+        }
+        for (auto const& id : unused)
+            if (auto conversation = Find(id)) Delete(*conversation);
     }
 
     void Conversations::Begin(Conversation& conversation)
@@ -712,7 +736,13 @@ namespace Agentur
     {
         using namespace Link::Type;
         auto id = TextOf(message, L"id");
-        if (m_terminals->Take(type, message)) return true;
+        // Before it too: a shell may have ended by itself, and a new one gets its id.
+        LeaveClosedTerminals();
+        if (m_terminals->Take(type, message))
+        {
+            LeaveClosedTerminals();
+            return true;
+        }
         if (type == Link::Type::Show)
         {
             Show(id, TextOf(message, L"at"));
@@ -1056,7 +1086,8 @@ namespace Agentur
         if (is.Title.empty()) is.Title = message.Files.empty() ? Strings::Get(L"Untitled") : message.Files[0].Name;
         is.Used = Core::Time::Now();
         is.Failed = is.Unread = false;
-        is.Hidden = false;
+        // A terminal's is under the terminal, and not on the left as well.
+        is.Hidden = !conversation.Terminal.empty();
         // What the user has begun is to be found on the left.
         if (IsHidden(is.Project)) ShowProject(is.Project);
         if (ToolOf(conversation).Path.empty()) FindTool(is.Agent);
@@ -1596,7 +1627,7 @@ namespace Agentur
         auto results = Value::MakeArray();
         auto fits = [&](Conversation const& each)
         {
-            if (each.Empty() || each.Is.Hidden || each.Lost() || IsHidden(each.Is.Project)) return false;
+            if (each.Empty() || (each.Is.Hidden && each.Terminal.empty()) || each.Lost() || IsHidden(each.Is.Project)) return false;
             if (query.Waiting && !(each.With && each.With->Waiting())) return false;
             if (query.Working && !(each.With && each.With->Working())) return false;
             if (!query.Agent.empty() && !Holds(each.Who().Names.Agent, query.Agent)) return false;
@@ -2057,7 +2088,7 @@ namespace Agentur
             auto session = each->With.get();
             bool unread = is.Unread || each->Missed;
             bool goes = session && (session->Working() || session->Waiting() || session->HasWork());
-            if (each->Empty() || each->OnlyLooking || (!goes && (!unread || is.Hidden))) continue;
+            if (each->Empty() || each->OnlyLooking || (!goes && (!unread || (is.Hidden && each->Terminal.empty())))) continue;
             Entry entry;
             entry.Id = is.Id;
             entry.Title = is.Title;

@@ -151,7 +151,8 @@ namespace Agentur
             /// Those beside it in its folder that its agent knows of, since
             /// its process started.
             std::set<std::wstring> Introduced;
-            /// The terminal it belongs to (New), as long as Agentur runs.
+            /// The terminal it belongs to (New), until that is closed. It is
+            /// under the terminal and hidden everywhere else.
             std::wstring Terminal;
 
             /// Nothing has been said in it, and it is nowhere but here.
@@ -366,6 +367,8 @@ namespace Agentur
         std::unique_ptr<Resources> m_resources;
         /// After the resources, whose jobs they are in.
         std::unique_ptr<Terminals> m_terminals;
+        /// Those whose terminal is closed belong to none: another may get its id.
+        void LeaveClosedTerminals();
         std::function<void(Core::Json::Value const&)> m_send;
         std::unique_ptr<Core::Store::Store> m_store;
         std::vector<std::unique_ptr<Conversation>> m_all;

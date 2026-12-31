@@ -40,7 +40,9 @@ namespace winrt::Agentur::implementation
         /// Keys pressed in the page that are the window's.
         std::function<void(std::wstring const&)> Key;
         /// From the terminal in it: "terminalInput" with data, or
-        /// "terminalSize" with columns and rows.
+        /// "terminalSize" with columns and rows; while its prompt is hidden
+        /// "terminalTyped" with data, and "terminalIdle" once it waits again
+        /// with the focus in it.
         std::function<void(std::wstring const& type, Value const& message)> Terminal;
         /// The page can be told things now; what was told before is lost, but
         /// for the view.

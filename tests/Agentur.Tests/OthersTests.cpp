@@ -168,6 +168,53 @@ TEST(Others_RulesAreWrittenForAnAgentThatReadsAFolder)
     CHECK(Others::WriteRules(place.Data()));
 }
 
+TEST(Others_ATerminalsOwnAgentRunsInIt)
+{
+    Place place;
+    auto state = Terminal::StatePath(place.Data());
+    std::vector<Terminal::Told> terminals{ { L"C:\\Dev\\A", L"Terminal 1", false, L"", L"", L"#1 exit 0 in C:\\Dev\\A: dir\n", L"c2" } };
+    Terminal::PutFile(state, Terminal::Write(terminals));
+    Others::Server server(place.Data(), L"c2", L"C:\\Dev\\A"), other(place.Data(), L"c3", L"C:\\Dev\\A");
+    auto told = [](Others::Server& one) { return TextOf(*Ask(one, "initialize", R"({"protocolVersion":"2025-03-26","capabilities":{}})").Find(L"result"), L"instructions"); };
+    CHECK(told(server).starts_with(L"This conversation is the prompt of the terminal \"Terminal 1\""));
+    CHECK(!Has(told(other), L"is the prompt of"));
+
+    // In its own without a name, and back as soon as the command is over.
+    std::thread host([&]
+    {
+        for (int i = 0; i < 40; ++i)
+        {
+            Sleep(50);
+            auto asked = Terminal::Take(Terminal::RequestPath(place.Data()));
+            if (asked.empty()) continue;
+            CHECK_EQ(asked[0].Name, std::wstring(L"Terminal 1"));
+            auto now = terminals;
+            now[0].Took = asked[0].Token;
+            now[0].Commands += L"#2 exit 0 in C:\\Dev\\A: dir src\n";
+            Terminal::PutFile(state, Terminal::Write(now));
+            return;
+        }
+    });
+    auto began = GetTickCount64();
+    CHECK(Has(Call(server, "run_in_terminal", R"({"command":"dir src"})"), L"It runs in \"Terminal 1\""));
+    CHECK(GetTickCount64() - began < 3000);
+    host.join();
+
+    // Not in another one unasked while something runs there.
+    terminals[0].Busy = true;
+    Terminal::PutFile(state, Terminal::Write(terminals));
+    CHECK(Has(Call(server, "run_in_terminal", R"({"command":"dir"})"), L"! Nothing was run"));
+    CHECK(Terminal::Take(Terminal::RequestPath(place.Data())).empty());
+}
+
+TEST(Terminal_SaysTheAgentsWordsPlainly)
+{
+    CHECK_EQ(Terminal::Said(L"**Restarted** on `port 3000`.\n\n"), std::wstring(L"Restarted on port 3000."));
+    CHECK_EQ(Terminal::Said(L"## Done\nSee [the log](C:\\a.txt) for 2 * 3."), std::wstring(L"Done See the log for 2 * 3."));
+    CHECK_EQ(Terminal::Said(std::wstring(900, L'a')).size(), size_t{ 400 });
+    CHECK(Terminal::Said(L"\n").empty());
+}
+
 TEST(Others_AgentsRunCommandsInTheProjectsTerminals)
 {
     Place place;

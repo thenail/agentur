@@ -269,12 +269,14 @@ namespace Agentur::Core::Tasks
 
         auto groups = Value::MakeArray();
         std::wstring day;
+        double time = 0;
         auto features = Value::MakeArray(), rows = Value::MakeArray();
         auto close = [&]
         {
             if (rows.Items().empty() && features.Items().empty()) return;
             auto group = Value::MakeObject();
             group.Set(L"name", day);
+            group.Set(L"time", time);
             group.Set(L"features", features);
             group.Set(L"rows", rows);
             groups.Append(group);
@@ -284,7 +286,11 @@ namespace Agentur::Core::Tasks
         for (auto const& each : entries)
         {
             auto its = each.Time > 0 ? Time::Day(each.Time, now, say, language) : say(L"PageOther", {});
-            if (its != day) close();
+            if (its != day)
+            {
+                close();
+                time = each.Time;
+            }
             day = its;
             if (!each.Whole)
             {

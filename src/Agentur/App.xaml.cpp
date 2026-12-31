@@ -254,6 +254,7 @@ namespace winrt::Agentur::implementation
             m_services.TerminalsChanged(::Agentur::Core::Json::TextOf(message, L"opened"));
         }
         else if (type == Link::Type::TerminalOutput) m_services.TerminalOutputArrived(message);
+        else if (type == Link::Type::TerminalAnswer) m_services.TerminalAnswered(message);
         else if (type == Link::Type::HandOver) m_services.HandedOver(message);
         else if (type == Link::Type::Worktree) m_services.WorktreeAnswered(message);
         else if (type == Link::Type::Items) m_services.ItemsArrived(message);

@@ -57,6 +57,17 @@ function featureOf(feature) {
   return isOpen ? [line, make('div', { class: 'parts' }, ...feature.rows.flatMap(lineOf))] : [line]
 }
 
+/** All that is done: one line, and when it is open a group for each day. */
+function doneOf(done) {
+  const isOpen = wide.has(done.key)
+  const line = rowOf(done, isOpen, () => {
+    if (!wide.delete(done.key)) wide.add(done.key)
+    draw()
+  })
+  line.classList.add('past')
+  return isOpen ? [line, make('div', { class: 'parts' }, ...done.groups.flatMap(linesOf))] : [line]
+}
+
 function linesOf(group) {
   // Of what only leads on, the latest are enough to begin with.
   const some = !all && group.rows[0]?.goes && group.rows.length > 25
@@ -262,7 +273,28 @@ function makeTerminal(terminal) {
   })
   const fit = new FitAddon.FitAddon()
   term.loadAddon(fit)
-  term.onData((data) => post('terminalInput', { data }))
+  term.onData((data) => {
+    // The prompt is the box under the terminal: what is typed goes there, but
+    // not what xterm.js answers a program that asks.
+    if (!promptHidden() || /^\x1b\[[?>\d;]*[cRnIO]$/.test(data)) return post('terminalInput', { data })
+    post('terminalTyped', { data: data === '\r' || data.startsWith('\x1b') ? '' : data.replace(/\r/g, '\n').replace(/[\x00-\x09\x0b-\x1f\x7f]/g, '') })
+  })
+  // Where the prompt begins and ends, as the shell tells (Core::Terminal::Integration).
+  shell.prompt = null
+  term.parser.registerOscHandler(133, (data) => {
+    const { baseY, cursorY, cursorX } = term.buffer.active
+    // One that ends no command, such as after Ctrl+L, is drawn again from the
+    // left, and the cursor may not have been moved there yet.
+    if (data[0] === 'D') shell.again = data === 'D' ? shell.prompt ?? {} : null
+    else if (data[0] === 'A') shell.prompt = { from: baseY + cursorY, column: shell.again ? 0 : cursorX }
+    else if (data[0] === 'B' && shell.prompt) {
+      Object.assign(shell.prompt, { height: shell.again?.height ?? Math.max(0, baseY + cursorY - shell.prompt.from), line: baseY + cursorY, end: cursorX, ready: true })
+      if (!shell.replays && view.terminal?.box && document.hasFocus()) post('terminalIdle')
+    } else if (data[0] === 'C') shell.prompt = null
+    return true
+  })
+  term.onRender(hidePrompt)
+  term.onScroll(hidePrompt)
   term.onResize(({ cols, rows }) => sendSize(cols, rows))
   // onScroll tells of new lines, onRender of all else that moves the text.
   term.onScroll(syncPage)
@@ -332,6 +364,43 @@ addEventListener('scroll', () => {
   if (shell.term.buffer.active.viewportY !== line) shell.term.scrollToLine(line)
 })
 
+/** The shell waits, and the box under the terminal stands for its prompt. */
+const promptHidden = () => !!(view.terminal?.box && shell.prompt?.ready && !shell.prompt.shown && shell.term.buffer.active.type === 'normal')
+
+/** Takes the prompt out of sight while it waits: it is the last there is, so
+ * all from it on. It shows again when something else stands in it, such as a
+ * command that is not whole, which the shell asks to go on. */
+function hidePrompt() {
+  const { term, prompt } = shell
+  const rows = [...term?.element?.querySelector('.xterm-rows')?.children ?? []]
+  if (!promptHidden()) {
+    for (const row of rows) row.style.visibility = row.style.clipPath = ''
+    return
+  }
+  const { baseY, cursorY, cursorX, viewportY } = term.buffer.active
+  if (cursorX === prompt.end) {
+    prompt.line = baseY + cursorY
+    clearTimeout(prompt.waits)
+    prompt.waits = 0
+  } else if (!prompt.waits) {
+    prompt.waits = setTimeout(() => {
+      prompt.waits = 0
+      if (shell.prompt !== prompt || shell.term.buffer.active.cursorX === prompt.end) return
+      prompt.shown = true
+      hidePrompt()
+    }, 600)
+  }
+  const first = prompt.line - prompt.height - viewportY
+  rows.forEach((row, i) => {
+    // After output that did not end its line, it is on the same row.
+    const shares = i === first && prompt.column > 0
+    row.style.visibility = i < first || shares ? '' : 'hidden'
+    row.style.clipPath = shares ? `inset(0 ${100 - 100 * prompt.column / term.cols}% 0 0)` : ''
+  })
+}
+// What runs gets the keys when the window gives the page the focus.
+addEventListener('focus', () => { if (view.terminal && shell.opened && !promptHidden()) shell.term.focus() })
+
 /** As high as the window leaves it, above the space at the page's end. */
 function fitTerminal() {
   const screen = shell.screen
@@ -361,6 +430,7 @@ function placeTerminal() {
     shell.opened = true
   }
   fitTerminal()
+  hidePrompt()
   if (first) shell.term.focus()
 }
 
@@ -368,8 +438,12 @@ function placeTerminal() {
  * kept, for a terminal drawn anew. */
 function takeOutput(data) {
   if (data.id !== shell.id || !shell.term) return
-  if (data.whole) shell.term.reset()
-  if (data.data) shell.term.write(data.data)
+  if (data.whole) {
+    shell.term.reset()
+    shell.prompt = null
+    shell.replays = true
+  }
+  shell.term.write(data.data ?? '', data.whole ? () => { shell.replays = false; hidePrompt() } : undefined)
 }
 
 /** The theme or the text size has changed. */
@@ -424,7 +498,7 @@ function draw() {
   const focused = document.activeElement?.dataset?.key
   const typed = shell.box?.contains(document.activeElement)
   const lines = view.terminal ? terminalOf(view.terminal) : (view.tabs ? [tabsOf(view.tabs)] : []).concat(tokenLines(),
-    view.nothing ? [make('div', { class: 'nothing' }, view.nothing)] : [], (view.groups ?? []).flatMap(linesOf))
+    view.nothing ? [make('div', { class: 'nothing' }, view.nothing)] : [], (view.groups ?? []).flatMap(linesOf), view.done ? doneOf(view.done) : [])
   if (view.note) lines.push(make('div', { class: 'remark' }, view.note))
   main.replaceChildren(...lines)
   main.classList.toggle('terminal', !!view.terminal)
@@ -458,7 +532,7 @@ app.addEventListener('message', ({ data }) => {
     const tab = (v) => v.tabs?.find((t) => t.on)?.key
     if (tab(view) !== tab(data)) { all = false; scrollTo(0, 0) }
     view = data
-    const there = new Set((view.groups ?? []).flatMap(rowsOf).map((r) => r.key))
+    const there = new Set([...(view.groups ?? []), ...(view.done?.groups ?? [])].flatMap(rowsOf).map((r) => r.key))
     for (const key of [...open]) {
       if (there.has(key)) post('open', { key })
       else { open.delete(key); parts.delete(key) }

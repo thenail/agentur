@@ -66,6 +66,9 @@ namespace Agentur::Native
             auto command = Core::Process::Quote(m_options.Program) + (m_options.Arguments.empty() ? L"" : L" " + m_options.Arguments);
             auto start = [&]
             {
+                // Ctrl+C is to stop what runs in it. Whether it is ignored is inherited, also
+                // from what started Agentur, and what runs there would never end by it.
+                SetConsoleCtrlHandler(nullptr, FALSE);
                 return CreateProcessW(m_options.Program.c_str(), command.data(), nullptr, nullptr, FALSE,
                                       EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, environment.data(),
                                       m_options.Folder.empty() ? nullptr : m_options.Folder.c_str(), &startup.StartupInfo, &process) != 0;

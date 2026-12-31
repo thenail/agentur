@@ -15,7 +15,7 @@
 #include <shobjidl.h>
 
 // The pages that are lists of lines which open (DESIGN.md section 8): a
-// project's tasks and history, what the user has allowed and denied, and the tokens.
+// project's tasks, what the user has allowed and denied, and the tokens.
 
 using namespace winrt;
 using namespace Microsoft::UI::Xaml;
@@ -37,6 +37,9 @@ namespace winrt::Agentur::implementation
         {
             return [](wchar_t const* key, std::initializer_list<std::wstring_view> values) { return Strings::Format(key, values); };
         }
+
+        /// Of the to-do list, and not a task's file: no path has a | in it.
+        bool IsTodo(std::wstring const& key) { return key.find(L'|') != std::wstring::npos; }
     }
 
     void MainWindow::HearLists()
@@ -132,7 +135,7 @@ namespace winrt::Agentur::implementation
                 later([this, folder = board.Folder, text = Tasks::MessageFor(task, Say())] { BeginInAsync(folder, false, text); });
             });
         };
-        // The lines of the Todo page, which a project's page has on a tab.
+        // The lines of the page of all projects' tasks, which a project's page has among its tasks.
         auto openTodo = [this](std::wstring const& key)
         {
             auto [number, project] = Todo::WhichOf(key);
@@ -147,16 +150,15 @@ namespace winrt::Agentur::implementation
             // A project's page has its tasks too, on a tab of their own.
             m_list->Open = [this, openTask, openTodo, later](std::wstring const& key)
             {
-                if (m_projectTab == ProjectTab::Todo) return openTodo(key);
-                if (m_projectTab != ProjectTab::Conversations) return openTask(key);
+                if (m_projectTab == ProjectTab::Tasks) return IsTodo(key) ? openTodo(key) : openTask(key);
+                if (m_projectTab != ProjectTab::Conversations) return;
                 // What is opened is on the left again.
-                if (auto status = Status(key); status && IsSet(*status, L"hidden")) Hide(key, false);
+                if (auto status = Status(key); status && IsSet(*status, L"hidden") && TerminalUnder(key).empty()) Hide(key, false);
                 later([this, key] { Open(key); });
             };
             m_list->Button = [this, beginTask, later](std::wstring const& key)
             {
                 if (key.starts_with(L"tab ")) return ShowProjectTab(static_cast<ProjectTab>(_wtoi(key.substr(4).c_str())));
-                if (m_projectTab == ProjectTab::Todo) return later([this, key] { DoTodo(key); });
                 if (m_projectTab == ProjectTab::Conversations)
                 {
                     auto id = key.substr(key.find(L' ') + 1);
@@ -164,21 +166,25 @@ namespace winrt::Agentur::implementation
                     else Hide(id, key.starts_with(L"hide "));
                     return;
                 }
-                if (key == L"update tasks")
+                if (m_projectTab == ProjectTab::Tasks)
                 {
-                    if (auto folder = ProjectOfTasks(); !folder.empty()) later([this, folder] { BeginInAsync(folder, false, Strings::Get(L"TasksMessageUpdate")); });
+                    if (IsTodo(key)) return later([this, key] { DoTodo(key); });
+                    if (key != L"update tasks") return beginTask(key);
+                    // In its own files, if it keeps them, and otherwise in the list.
+                    if (auto folder = ProjectOfTasks(); !folder.empty())
+                        later([this, folder, text = Strings::Get(m_board && m_board->Folder == folder ? L"TasksMessageUpdate" : L"TodoMessageFill")] { BeginInAsync(folder, false, text); });
                     return;
                 }
                 if (key.starts_with(L"limit ")) return SetLimit(key.substr(6));
                 if (key.starts_with(L"server ")) return SwitchServer(key.substr(7));
                 if (key.starts_with(L"instructions ") || key.starts_with(L"folders ") || key.starts_with(L"file ")) return SetReads(key);
-                if (m_projectTab != ProjectTab::Tokens) return beginTask(key);
+                if (m_projectTab != ProjectTab::Tokens) return;
                 m_tokens.Days = _wtoi(key.c_str());
                 DrawTokens();
             };
             m_list->Link = [this, later, editTask](std::wstring const& key)
             {
-                if (m_projectTab != ProjectTab::Tokens) return editTask(key);
+                if (m_projectTab == ProjectTab::Tasks) return editTask(key);
                 auto id = key.substr(key.find(L':') + 1);
                 bool project = key.starts_with(L"project:");
                 later([this, id, project] { project ? ShowTokens({}, _wtoi64(id.c_str())) : ShowTokens(id); });
@@ -193,6 +199,9 @@ namespace winrt::Agentur::implementation
             {
                 auto number = [&](wchar_t const* name) { auto found = message.Find(name); return found ? found->AsNumber().value_or(0) : 0.0; };
                 if (type == L"terminalInput") Ask(Link::Type::TerminalInput, { { L"id", m_terminal }, { L"data", TextOf(message, L"data") } });
+                // Its prompt is the box under it.
+                else if (type == L"terminalTyped" || type == L"terminalIdle")
+                    DispatcherQueue().TryEnqueue([this, data = TextOf(message, L"data")] { if (m_terminalPanel && m_page == Shown::Terminal) m_terminalPanel->TypeHere(data); });
                 else Ask(Link::Type::TerminalSize, { { L"id", m_terminal }, { L"columns", number(L"columns") }, { L"rows", number(L"rows") } });
             };
             // "Fix with AI" under a command that failed.
@@ -408,7 +417,7 @@ namespace winrt::Agentur::implementation
         NavTodoCount().HorizontalAlignment(compact ? HorizontalAlignment::Right : HorizontalAlignment::Center);
         NavTodoCount().VerticalAlignment(compact ? VerticalAlignment::Top : VerticalAlignment::Center);
         NavTodoCount().Margin(compact ? Thickness{ 0, 2, 2, 0 } : Thickness{ 0, 0, 14, 0 });
-        Controls::ToolTipService::SetToolTip(NavTodo(), compact ? box_value(Strings::Get(L"TodoPage")) : nullptr);
+        Controls::ToolTipService::SetToolTip(NavTodo(), compact ? box_value(Strings::Get(L"Tasks")) : nullptr);
     }
 
     fire_and_forget MainWindow::ReadTodoAsync()
@@ -453,26 +462,10 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::DrawTodo()
     {
-        if (!m_list || !m_todoKnown) return;
-        if (m_page == Shown::Tokens && m_projectTab == ProjectTab::Todo)
-        {
-            for (auto const& each : m_services->Projects)
-            {
-                if (each.Id != m_tokensProject) continue;
-                Todo::List its;
-                std::vector<std::wstring> unread, bare;
-                auto same = [&](std::wstring const& folder) { return Todo::SameFolder(folder, each.Folder); };
-                std::copy_if(m_todo.Items.begin(), m_todo.Items.end(), std::back_inserter(its.Items), [&](auto const& item) { return same(item.Project); });
-                std::copy_if(m_todoUnread.begin(), m_todoUnread.end(), std::back_inserter(unread), same);
-                std::copy_if(m_todoBare.begin(), m_todoBare.end(), std::back_inserter(bare), same);
-                auto view = Todo::Page(its, Todo::Today(), ::Agentur::Core::Time::Now(), Say(), Strings::Language(), unread, bare, true);
-                view.Set(L"tabs", ProjectTabs());
-                m_list->Show(Chat::Visible(Strings::Project(each.Folder)), view);
-            }
-            return;
-        }
-        if (m_page != Shown::Todo) return;
-        m_list->Show(Strings::Get(L"TodoPage"), Todo::Page(m_todo, Todo::Today(), ::Agentur::Core::Time::Now(), Say(), Strings::Language(), m_todoUnread, m_todoBare));
+        // A project's page has its part of it.
+        DrawTasks();
+        if (!m_list || !m_todoKnown || m_page != Shown::Todo) return;
+        m_list->Show(Strings::Get(L"Tasks"), Todo::Page(m_todo, Todo::Today(), ::Agentur::Core::Time::Now(), Say(), Strings::Language(), m_todoUnread, m_todoBare));
     }
 
     void MainWindow::CountTodo()
@@ -480,7 +473,7 @@ namespace winrt::Agentur::implementation
         auto count = Todo::Pressing(m_todo, Todo::Today());
         if (count) NavTodoCount().Value(count);
         NavTodoCount().Visibility(count ? Visibility::Visible : Visibility::Collapsed);
-        auto name = Strings::Get(L"TodoPage");
+        auto name = Strings::Get(L"Tasks");
         Automation::AutomationProperties::SetName(NavTodo(), count ? name + L", " + Strings::Format(L"TodoPressing", { std::to_wstring(count) }) : name);
     }
 
@@ -510,7 +503,7 @@ namespace winrt::Agentur::implementation
 
     std::wstring MainWindow::ProjectOfTasks() const
     {
-        if (m_page == Shown::Tokens && (m_projectTab == ProjectTab::Tasks || m_projectTab == ProjectTab::History))
+        if (m_page == Shown::Tokens && m_projectTab == ProjectTab::Tasks)
             for (auto const& each : m_services->Projects)
                 if (each.Id == m_tokensProject) return each.Folder;
         return {};
@@ -530,15 +523,11 @@ namespace winrt::Agentur::implementation
             DrawProjectSettings();
             Ask(Link::Type::LookAtServers, { { L"project", static_cast<double>(m_tokensProject) } });
         }
-        else if (tab == ProjectTab::Todo)
-        {
-            DrawTodo();
-            ReadTodoAsync();
-        }
         else
         {
             DrawTasks();
             ReadTasksAsync();
+            ReadTodoAsync();
         }
     }
 
@@ -553,16 +542,10 @@ namespace winrt::Agentur::implementation
             one.Set(L"on", tab == m_projectTab);
             tabs.Append(one);
         };
-        bool central = IsCentral(m_tokensProject);
-        if (!central)
-        {
-            add(L"Tasks", ProjectTab::Tasks);
-            add(L"TodoPage", ProjectTab::Todo);
-            add(L"TokenUse", ProjectTab::Tokens);
-            add(L"History", ProjectTab::History);
-        }
         add(L"TokensChats", ProjectTab::Conversations);
-        if (central) add(L"TokenUse", ProjectTab::Tokens);
+        // "All projects" has no tasks: those are in each project's folder.
+        if (!IsCentral(m_tokensProject)) add(L"Tasks", ProjectTab::Tasks);
+        add(L"TokenUse", ProjectTab::Tokens);
         add(L"TraySettings", ProjectTab::Settings);
         return tabs;
     }
@@ -572,23 +555,21 @@ namespace winrt::Agentur::implementation
         auto folder = ProjectOfTasks();
         if (!m_list || folder.empty()) return;
         auto view = Value::MakeObject();
+        // Both at once, or what is read last would push the other down.
+        if (m_boardKnown && m_todoKnown)
+        {
+            auto same = [&](std::wstring const& other) { return Todo::SameFolder(other, folder); };
+            Todo::List its;
+            std::vector<std::wstring> unread;
+            std::copy_if(m_todo.Items.begin(), m_todo.Items.end(), std::back_inserter(its.Items), [&](auto const& item) { return same(item.Project); });
+            std::copy_if(m_todoUnread.begin(), m_todoUnread.end(), std::back_inserter(unread), same);
+            view = Todo::ProjectPage(its, m_board ? &m_board->Is : nullptr, Todo::Today(), ::Agentur::Core::Time::Now(), Say(), Strings::Language(), unread);
+        }
         view.Set(L"tabs", ProjectTabs());
-        if (m_projectTab == ProjectTab::Tasks)
-        {
-            auto update = Value::MakeObject();
-            update.Set(L"key", L"update tasks");
-            update.Set(L"text", Strings::Get(L"TasksUpdate"));
-            view.Set(L"action", update);
-        }
-        if (m_boardKnown)
-        {
-            auto groups = Value::MakeArray();
-            if (m_board && m_projectTab == ProjectTab::History) groups = Tasks::History(m_board->Is, Say(), ::Agentur::Core::Time::Now(), Strings::Language());
-            else if (m_board)
-                if (auto left = Tasks::Group(m_board->Is, Say()); left.Find(L"features") || !left.Find(L"rows")->Items().empty()) groups.Append(left);
-            if (groups.Items().empty()) view.Set(L"nothing", Strings::Get(m_projectTab == ProjectTab::History ? L"HistoryNothing" : L"TasksNothing"));
-            view.Set(L"groups", groups);
-        }
+        auto update = Value::MakeObject();
+        update.Set(L"key", L"update tasks");
+        update.Set(L"text", Strings::Get(L"TasksUpdate"));
+        view.Set(L"action", update);
         m_list->Show(Chat::Visible(Strings::Project(folder)), view);
     }
 
@@ -624,10 +605,9 @@ namespace winrt::Agentur::implementation
         return std::any_of(m_services->Projects.begin(), m_services->Projects.end(), [&](auto const& each) { return each.Id == project && ::Agentur::Core::Central::Is(each.Folder); });
     }
 
-    void MainWindow::ShowTokens(std::wstring const& id, long long project, bool tasks)
+    void MainWindow::ShowTokens(std::wstring const& id, long long project, bool conversations)
     {
-        // "All projects" has no tasks: those are in each project's folder.
-        m_projectTab = !tasks || !project ? ProjectTab::Tokens : IsCentral(project) ? ProjectTab::Conversations : ProjectTab::Tasks;
+        m_projectTab = conversations && project ? ProjectTab::Conversations : ProjectTab::Tokens;
         m_tokensOf = id;
         m_tokensProject = project;
         m_syncing = true;

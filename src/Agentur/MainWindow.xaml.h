@@ -68,11 +68,10 @@ namespace winrt::Agentur::implementation
         // Tasks and the permission history (MainWindow.Lists.cpp)
         void ShowPermissions();
         /// Of a conversation, of a project, or of all.
-        /// With `tasks` the project's page opens on its tasks.
-        void ShowTokens(std::wstring const& id = {}, long long project = 0, bool tasks = false);
-        /// The tabs of a project's page: what is left to do, its tokens and
-        /// limits, and what is done.
-        enum class ProjectTab { Tasks, Todo, Tokens, History, Conversations, Settings };
+        /// With `conversations` the project's page opens on those.
+        void ShowTokens(std::wstring const& id = {}, long long project = 0, bool conversations = false);
+        /// The tabs of a project's page. Their order there is in ProjectTabs.
+        enum class ProjectTab { Tasks, Tokens, Conversations, Settings };
         void ShowProjectTab(ProjectTab tab);
         /// A press on a project on the left, that is open or not.
         void PressProject(long long id, bool open);
@@ -98,6 +97,8 @@ namespace winrt::Agentur::implementation
         fire_and_forget RemoveCopyAsync(std::wstring id);
 
         /// For the probe (ChatProbe).
+        com_ptr<ChatPanel> TerminalPanel() const { return m_terminalPanel; }
+        void ProbeTerminal(std::wstring const& id) { ShowTerminal(id); }
         void OpenTitled(std::wstring const& title);
         fire_and_forget SearchFor(std::wstring text);
 
@@ -443,6 +444,12 @@ namespace winrt::Agentur::implementation
         void ShowTerminal(std::wstring const& id);
         void DrawTerminal();
         ::Agentur::Core::Json::Value const* TerminalStatus(std::wstring const& id) const;
+        /// While something runs in one: another of its project that waits in the
+        /// same folder, or empty; and whether one more may be opened.
+        std::wstring TerminalBeside(::Agentur::Core::Json::Value const& status) const;
+        bool TerminalFits(::Agentur::Core::Json::Value const& status) const;
+        /// The open terminal that a conversation is under; empty for others.
+        std::wstring TerminalUnder(std::wstring const& conversation) const;
         /// A shell in the project's folder, shown once the host has it.
         void NewTerminal(long long project);
         void CloseTerminal(std::wstring const& id);
@@ -467,6 +474,20 @@ namespace winrt::Agentur::implementation
         /// Each terminal's conversation, as the host made it for the terminal.
         std::map<std::wstring, std::wstring> m_terminalChats;
         std::set<std::wstring> m_terminalChatAsked;
+        /// The box under the terminal stands for its shell's prompt: tells
+        /// it how the shell is, and moves the focus to where one types.
+        void TellShell();
+        void OnTerminalAnswer(::Agentur::Core::Json::Value const& answer);
+        bool ForShell(std::wstring const& text);
+        /// The shell's own aliases and functions, in lower case, and which
+        /// programs there are, as looked for.
+        std::set<std::wstring> m_shellNames;
+        std::map<std::wstring, bool> m_programs;
+        /// The terminal and state the box was last told, and whether the
+        /// focus is to go to the box, or a command came from it.
+        std::pair<std::wstring, bool> m_shellTold;
+        bool m_focusShell{ false }, m_ranHere{ false };
+        Microsoft::UI::Dispatching::DispatcherQueueTimer m_toProgram{ nullptr };
         /// What is to be said in a terminal's conversation once there is one.
         std::map<std::wstring, std::wstring> m_terminalSayLater;
 

@@ -89,6 +89,14 @@
             <TextBlock x:Name="WaitsText" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" Margin="4,0,4,0" />
         </StackPanel>
 
+        <!-- Under a terminal, while the conversation is folded away: what the user asked last, and what its agent does or said to it -->
+        <Border x:Name="Says" Grid.Row="3" Margin="32,0,32,8" MaxWidth="812" Padding="12,0,12,0" VerticalAlignment="Bottom" Visibility="Collapsed" SizeChanged="OnSaysSized">
+            <StackPanel Spacing="2">
+                <TextBlock x:Name="AskedText" MaxLines="1" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="SaysText" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Border>
+
         <Border x:Name="Box" Grid.Row="4" Margin="32,0,32,12" MaxWidth="812" CornerRadius="8" BorderThickness="1"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Style="{StaticResource BoxEdge}">
             <Grid>
@@ -97,9 +105,30 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <ScrollViewer x:Name="AttachedArea" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled" Visibility="Collapsed">
-                    <StackPanel x:Name="Attached" Orientation="Horizontal" Spacing="8" Padding="12,12,12,2" />
-                </ScrollViewer>
+                <StackPanel>
+                    <!-- Under a terminal: what its prompt says, and whom the words go to (DESIGN.md, "AI under the terminal") -->
+                    <Grid x:Name="ShellLine" Padding="12,8,12,0" ColumnSpacing="12" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ShellFolder" Style="{StaticResource SecondaryCaption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <TextBlock x:Name="ShellGoes" Grid.Column="1" Style="{StaticResource SecondaryCaption}" AutomationProperties.LiveSetting="Polite" />
+                        <!-- The conversation, which is folded away -->
+                        <Button x:Name="TalkButton" Grid.Column="2" Style="{StaticResource SubtleButton}" Width="24" Height="24" Margin="0,-4,-6,-4" Visibility="Collapsed" Click="OnTalk">
+                            <FontIcon x:Name="TalkIcon" Glyph="&#xE70E;" FontSize="10" Style="{StaticResource SecondaryIcon}" />
+                        </Button>
+                    </Grid>
+                    <ScrollViewer x:Name="AttachedArea" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled" Visibility="Collapsed">
+                        <StackPanel x:Name="Attached" Orientation="Horizontal" Spacing="8" Padding="12,12,12,2" />
+                    </ScrollViewer>
+                </StackPanel>
+                <!-- The rest of a command from the shell's history, after what is written -->
+                <Canvas Grid.Row="1" IsHitTestVisible="False">
+                    <TextBlock x:Name="Ghost" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                               AutomationProperties.AccessibilityView="Raw" Visibility="Collapsed" />
+                </Canvas>
                 <TextBox x:Name="Composer" Grid.Row="1" x:Uid="ComposerBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="220" MinHeight="0"
                          BorderThickness="0" Padding="12,8,12,8" ScrollViewer.VerticalScrollBarVisibility="Auto"
                          TextChanged="OnTextChanged" SelectionChanged="OnCaretMoved" LostFocus="OnComposerLeft" PreviewKeyDown="OnComposerKey">

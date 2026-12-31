@@ -322,6 +322,32 @@ TEST(Main_AllOfAProjectWithTheHiddenOnesLast)
     CHECK_EQ(list(3), std::wstring(L""));
 }
 
+TEST(Main_ATerminalSpeaksForItsConversation)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"t", 1, 0, L"waiting") };
+    given.Conversations[1].Set(L"hidden", true);
+    given.Conversations[1].Set(L"terminal", L"1-1");
+    auto terminal = Json::Value::MakeObject();
+    terminal.Set(L"id", L"1-1");
+    terminal.Set(L"project", 1);
+    terminal.Set(L"name", L"Terminal 1");
+    std::vector<Json::Value> terminals{ terminal };
+    given.Model.SetTerminals(terminals);
+    // No row of its own, on the left or among what is unread.
+    CHECK_EQ(given.Order(given.Whole()), std::wstring(L"#1 1-1 a "));
+    auto rows = given.Rows();
+    CHECK(rows[1].Is == Kind::Terminal);
+    CHECK(rows[1].Shows == Sign::Waiting);
+    CHECK_EQ(rows[1].Second, std::wstring(L"Needs you"));
+    // Among the hidden of its project, where it can only be deleted.
+    CHECK_EQ(given.Model.List(1, Now, Recording::English().Say).Items()[1].Find(L"rows")->Items()[0].Find(L"tools")->Items().size(), size_t{ 1 });
+    given.Projects[0].Closed = true;
+    rows = given.Rows();
+    CHECK_EQ(rows[0].Waiting, 1);
+    CHECK(rows[0].Shows == Sign::Waiting);
+}
+
 TEST(Main_AClosedProjectSaysWhoWaits)
 {
     Given given;

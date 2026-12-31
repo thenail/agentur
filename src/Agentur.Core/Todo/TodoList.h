@@ -8,7 +8,7 @@
 #include "Json.h"
 
 /// What is to be done in the user's projects, kept by the agents (DESIGN.md
-/// section 8, "Todo"). Each project has a file of its own in its folder, which
+/// section 8, "The to-do list"). Each project has a file of its own in its folder, which
 /// several processes read and write: the window, and a helper for each agent
 /// at work.
 namespace Agentur::Core::Todo

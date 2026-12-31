@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>Arbeite an {0}: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>Keine Aufgaben</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>Aufgaben von einem Agenten aktualisieren lassen</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>Berechtigungen umgehen</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>Führt auch gefährliche Befehle ohne Nachfrage aus</value>
+    <value>Führt auch gefährliche Befehle aus, fragt fast nie</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>{0} Token</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>Verlauf</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>Noch nichts erledigt</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>Textgröße</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Tageslicht</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>To-do</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>Überfällig</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>In diesem Ordner begonnen</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>Befehl eingeben oder den Agenten fragen</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>Den Agenten fragen, oder ins Terminal klicken, um dort zu tippen</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>Läuft im Terminal</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>Geht an {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>Unterhaltung anzeigen</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>Unterhaltung ausblenden</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>Vervollständigungen</value>
   </data>
 </root>

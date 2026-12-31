@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>{0} に取り組んでください: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>タスクはありません</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>エージェントにタスクを更新させる</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>許可を省略</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>危険なコマンドも確認なしで実行します</value>
+    <value>危険なコマンドも実行します。確認はほとんどありません</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>{0} トークン</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>履歴</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>完了したものはまだありません</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>文字サイズ</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>デイライト</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>やること</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>期限切れ</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>このフォルダーで開始</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>コマンドを入力するか、エージェントに質問</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>エージェントに質問するか、ターミナルをクリックして入力</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>ターミナルで実行</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>{0} に送信</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>会話を表示</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>会話を非表示</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>補完候補</value>
   </data>
 </root>

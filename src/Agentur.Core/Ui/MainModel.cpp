@@ -316,6 +316,17 @@ namespace Agentur::Core::Ui
                 row.Open = !project.Project->Closed;
                 row.Gone = project.Project->Gone;
                 for (auto each : project.Conversations) row.Waiting += StateOf(*each) == Showing::Waiting;
+                // What is said under a terminal has no row: the terminal's tells of it.
+                auto under = [&](Value const& terminal) -> Value const*
+                {
+                    if (m_conversations)
+                        for (auto const& each : *m_conversations)
+                            if (TextOf(each, L"terminal") == TextOf(terminal, L"id") && !TextOf(each, L"title").empty()) return &each;
+                    return nullptr;
+                };
+                auto terminals = TerminalsOf(project.Project->Id);
+                for (auto each : terminals)
+                    if (auto chat = under(*each)) row.Waiting += StateOf(*chat) == Showing::Waiting;
                 if (row.Open) row.Waiting = 0;
                 row.Spoken = row.Title;
                 if (row.Gone) row.Spoken += L", " + say(L"ProjectGone", {});
@@ -333,6 +344,8 @@ namespace Agentur::Core::Ui
                 {
                     for (auto each : project.Conversations)
                         if (!TextOf(*each, L"title").empty()) row.Shows = (std::min)(row.Shows, SignOf(*each));
+                    for (auto each : terminals)
+                        if (auto chat = under(*each)) row.Shows = (std::min)(row.Shows, SignOf(*chat));
                     // How many need the user is said below.
                     if (auto word = row.Shows == Sign::Waiting ? nullptr : WordFor(row.Shows)) row.Spoken += L", " + say(word, {});
                 }
@@ -347,7 +360,7 @@ namespace Agentur::Core::Ui
                 }
 
                 // Its terminals first, all of them: they are few, and the user opened them.
-                for (auto each : TerminalsOf(project.Project->Id))
+                for (auto each : terminals)
                 {
                     Row terminal;
                     terminal.Is = Row::Kind::Terminal;
@@ -366,6 +379,12 @@ namespace Agentur::Core::Ui
                         terminal.State = Showing::Background;
                         terminal.Shows = Sign::Background;
                         terminal.Second = terminal.When = say(L"TerminalBusy", {});
+                    }
+                    if (auto chat = under(*each); chat && SignOf(*chat) < terminal.Shows)
+                    {
+                        terminal.State = StateOf(*chat);
+                        terminal.Shows = SignOf(*chat);
+                        terminal.Second = say(terminal.Shows == Sign::Unread ? L"UnreadAnswer" : WordFor(terminal.Shows), {});
                     }
                     terminal.Tip = terminal.Title + (terminal.Second.empty() ? L"" : L"\n" + terminal.Second);
                     terminal.Spoken = terminal.Title + (terminal.Second.empty() ? L"" : L", " + terminal.Second);
@@ -466,8 +485,9 @@ namespace Agentur::Core::Ui
                     one.Set(L"text", say(text, {}));
                     tools.Append(one);
                 };
-                if (hidden) tool(L"show", L"ShowOnLeft");
-                else tool(L"hide", L"MenuHide");
+                bool under = m_terminals && std::any_of(m_terminals->begin(), m_terminals->end(), [&](auto const& t) { return TextOf(t, L"id") == TextOf(*each, L"terminal"); });
+                if (hidden && !under) tool(L"show", L"ShowOnLeft");
+                else if (!hidden) tool(L"hide", L"MenuHide");
                 tool(L"delete", L"DeleteYes");
                 auto row = Json::Value::MakeObject();
                 row.Set(L"key", id);

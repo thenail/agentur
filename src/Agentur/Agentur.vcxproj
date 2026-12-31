@@ -236,6 +236,7 @@
     <ClCompile Include="MainWindow.Git.cpp" />
     <ClCompile Include="MainWindow.Lists.cpp" />
     <ClCompile Include="MainWindow.Terminals.cpp" />
+    <ClCompile Include="ChatPanel.Shell.cpp" />
     <ClCompile Include="ListPage.xaml.cpp">
       <DependentUpon>ListPage.xaml</DependentUpon>
     </ClCompile>

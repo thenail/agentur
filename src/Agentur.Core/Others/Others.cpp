@@ -114,15 +114,33 @@ namespace Agentur::Core::Others
             auto own = std::find_if(terminals.begin(), terminals.end(), [&](auto const& each) { return !self.empty() && each.Conversation == self; });
             if (own == terminals.end()) return {};
             auto name = L"\"" + own->Name + L"\"";
-            return L"\nThis conversation belongs to the terminal " + name + L" of this project: the user writes to you in a box under it, on its page in Agentur, "
-                   L"sees it while you work, and means it when they say \"the terminal\", \"this\" or \"the error\". Read what it shows with terminal_output (name " +
-                   name + L") before you answer about it. When a command is to run, run it there with run_in_terminal and the name " + name +
-                   L", so that the user sees it; it waits until the shell is free. Below, its latest commands are listed with their exit codes as the shell told them.\n";
+            return L"This conversation is the prompt of the terminal " + name + L" of this project. What the user writes here is what they want done in that terminal, in their own words, because they do not know or do not want to type the commands. "
+                   L"They look at the terminal, not at your answer: this conversation is folded away, and only your last words stand on a line over the box they write in.\n"
+                   L"1. Turn what they ask into commands and run them with run_in_terminal, which runs in " + name + L" unless you give another name. Never run them with your own shell tool instead: the user would not see them. "
+                   L"\"List all files\" is dir. Run it at once, without looking around first when the command is plain.\n"
+                   L"2. What the command writes there is the answer. Do not repeat it, list it or put it in a table.\n"
+                   L"3. To restart what runs there, stop it with stop_terminal and run the same command again: its latest commands are below, and terminals gives them as they are now. "
+                   L"To start a server you do not know, look in the project for how it is started. While something runs there no other command can: when the user wants something else meanwhile, leave it running and give the name \"new\", which opens another terminal.\n"
+                   L"4. End with one short plain sentence, such as \"Restarted on port 3000.\" Say more only when they ask for an explanation, or when something failed and they have to decide.\n"
+                   L"5. \"This\", \"it\" and \"the error\" are what the terminal shows: read it with terminal_output first. "
+                   L"Before a command that deletes or overwrites something the user did not name, ask.\n\n";
         }
 
         std::wstring Instructions(std::vector<Working> const& others, std::vector<Terminal::Told> const& terminals, std::wstring const& self)
         {
-            return Rules() + L"\n\nWhen you started: " + Listed(others) + L"\n" + TerminalRules() + L"\n" + TerminalOwn(terminals, self) + TerminalsListed(terminals);
+            // First what it is there for, when it is a terminal's.
+            return TerminalOwn(terminals, self) + Rules() + L"\n\nWhen you started: " + Listed(others) + L"\n" + TerminalRules() + L"\n" + TerminalsListed(terminals);
+        }
+
+        /// The number of the latest command that has ended, as Terminal::Summary has it; 0 when it still runs, or none is known.
+        unsigned long long Ended(Terminal::Told const& terminal)
+        {
+            auto const& all = terminal.Commands;
+            if (all.size() < 2) return 0;
+            auto start = all.rfind(L'\n', all.size() - 2);
+            auto line = all.substr(start == std::wstring::npos ? 0 : start + 1);
+            auto space = line.find(L' ');
+            return line.starts_with(L"#") && space != std::wstring::npos && line.compare(space + 1, 5, L"exit ") == 0 ? _wcstoui64(line.c_str() + 1, nullptr, 10) : 0;
         }
 
         /// The last so many lines of what a terminal shows.
@@ -171,10 +189,10 @@ namespace Agentur::Core::Others
             auto run = Object({ { L"name", AskedTool },
                                 { L"description", L"Runs a command in a terminal of this folder in Agentur, which the user sees on its left side: for what keeps running, such as a dev server "
                                                   L"(npm run dev, node server.js), an API (dotnet watch) or a watcher, and goes on after your turn. A new terminal is opened unless one is named "
-                                                  L"in which nothing runs. The user is asked first. It says which terminal, and what it shows after a few seconds; read more later with terminal_output." },
+                                                  L"in which nothing runs; a conversation that belongs to a terminal runs it in that one. The user is asked first. It says which terminal, and what it shows after a few seconds; read more later with terminal_output." },
                                 { L"inputSchema", Object({ { L"type", L"object" },
                                       { L"properties", Object({ { L"command", Field(L"string", L"The command line, as typed in PowerShell in this folder.") },
-                                                                { L"name", Field(L"string", L"A terminal to run it in, as terminals gives it; a new one when not given.") } }) },
+                                                                { L"name", Field(L"string", L"A terminal to run it in, as terminals gives it. When not given, the one this conversation belongs to, or else a new one; \"new\" is always a new one.") } }) },
                                       { L"required", Array({ L"command" }) } }) },
                                 { L"annotations", annotate(false) } });
             return Array({ list, send, terminals, output, run, stop });
@@ -324,6 +342,22 @@ namespace Agentur::Core::Others
         }
 
         Terminal::Request request{ m_folder, tool == AskedTool ? L"run" : L"stop", name, TextOf(given, L"command") };
+        auto own = std::find_if(all.cbegin(), all.cend(), [&](auto const& each) { return !m_self.empty() && each.Conversation == m_self; });
+        if (request.What == L"run" && own != all.end() && name.empty()) request.Name = name = own->Name;
+        if (request.What == L"run" && _wcsicmp(name.c_str(), L"new") == 0) request.Name.clear();
+        // Never in another one unasked: the user looks at this one. It may
+        // just have been stopped, which is known a moment later.
+        if (request.What == L"run" && own != all.end() && _wcsicmp(name.c_str(), own->Name.c_str()) == 0)
+            for (int waited = 0; own != all.end() && own->Busy; ++waited)
+            {
+                if (waited == 30)
+                    return { L"Nothing was run: something still runs in \"" + own->Name + L"\". If the user wants that to end, call stop_terminal first. Otherwise give the name \"new\" for another terminal.\n" + Described(*own), true };
+                Sleep(100);
+                all = Terminals();
+                own = named(all);
+            }
+        auto before = named(all);
+        auto ended = before == all.end() ? 0 : Ended(*before);
         if (request.What == L"run" && request.Command.find_first_not_of(L" \t\r\n") == std::wstring::npos) return { L"There is no command to run.", true };
         if (request.What == L"stop" && named(all) == all.end()) return { L"There is no terminal named \"" + name + L"\" here.\n" + TerminalsListed(all), true };
         static std::atomic<int> counted{ 0 };
@@ -338,12 +372,18 @@ namespace Agentur::Core::Others
             if (mine == now.end()) continue;
             // What it says first, which is when an address or an error comes.
             auto taken = mine->Name;
-            Sleep(request.What == L"run" ? 4000 : 1500);
-            now = Terminals();
-            mine = std::find_if(now.begin(), now.end(), [&](auto const& each) { return each.Name == taken; });
+            // One that is soon over is not waited for longer than it takes.
+            for (int each = 0; each < (request.What == L"run" ? 40 : 50); ++each)
+            {
+                Sleep(100);
+                now = Terminals();
+                mine = std::find_if(now.begin(), now.end(), [&](auto const& one) { return one.Name == taken; });
+                if (mine == now.end()) break;
+                if (request.What == L"run" ? Ended(*mine) > ended : each >= 14 && !mine->Busy) break;
+            }
             if (mine == now.end()) return { L"The terminal is no longer there: its shell has ended.", true };
             auto text = Tail(*mine, 30);
-            return { (request.What == L"run" ? L"It runs in " : L"Stopped in ") + std::wstring(L"\"") + mine->Name + L"\".\n" + Described(*mine) +
+            return { (request.What == L"run" ? L"It runs in " : mine->Busy ? L"Ctrl+C was sent, but something still runs in " : L"Stopped in ") + std::wstring(L"\"") + mine->Name + L"\".\n" + Described(*mine) +
                      (text.empty() ? L"It shows nothing yet." : L"It shows:\n" + text) + L"\nCall terminal_output later for more.", false };
         }
         return { L"Agentur has not done it. This folder may not be one of its projects (a worktree is not), or the project has as many terminals open as it may have (" +

@@ -9,7 +9,7 @@
 #include "Others/Others.h"
 #include "Todo/TodoServer.h"
 
-// The to-do list for an agent (DESIGN.md section 8, "Todo"), or with --others
+// The to-do list for an agent (DESIGN.md section 8, "The to-do list"), or with --others
 // what it is told of the conversations beside it (section 5, "Several in one
 // folder"). Agentur has each agent start one of each, and they end when the
 // agent closes their input.

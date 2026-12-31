@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>Työstä tehtävää {0}: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>Ei tehtäviä</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>Anna agentin päivittää tehtävät</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>Ohita käyttöoikeudet</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>Suorittaa vaarallisetkin komennot kysymättä</value>
+    <value>Suorittaa vaarallisetkin komennot eikä kysy juuri koskaan</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>{0} tokeni</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>Historia</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>Mitään ei ole vielä valmiina</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>Tekstin koko</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Päivänvalo</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>Tehtävälista</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>Myöhässä</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>Aloitettu tässä kansiossa</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>Kirjoita komento tai kysy agentilta</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>Kysy agentilta tai kirjoita päätteeseen napsauttamalla sitä</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>Suoritetaan päätteessä</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>Vastaanottaja: {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>Näytä keskustelu</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>Piilota keskustelu</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>Täydennykset</value>
   </data>
 </root>

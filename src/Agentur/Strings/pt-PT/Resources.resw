@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>Trabalha em {0}: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>Nenhuma tarefa</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>Pedir a um agente que atualize as tarefas</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>Ignorar permissões</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>Executa até comandos perigosos sem perguntar</value>
+    <value>Executa até comandos perigosos e quase nunca pergunta</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>{0} token</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>Histórico</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>Ainda nada concluído</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>Tamanho do texto</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Luz do dia</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>A fazer</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>Atrasado</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>Iniciada nesta pasta</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>Escreva um comando ou pergunte ao agente</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>Pergunte ao agente ou clique no terminal para escrever nele</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>Executa no terminal</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>Vai para {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>Mostrar a conversa</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>Ocultar a conversa</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>Conclusões</value>
   </data>
 </root>

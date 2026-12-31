@@ -65,10 +65,34 @@ namespace winrt::Agentur::implementation
         /// It is under this terminal, on its page, with the conversation that
         /// belongs to it: no greeting, and its message box at the bottom.
         std::wstring Terminal;
-        /// Under a terminal: what is written goes to its shell instead when
-        /// this says it is a command (and takes it); the rest to the agent.
-        std::function<bool(std::wstring const&)> ToTerminal;
-        double BoxHeight() { return Box().ActualHeight() + (Waits().Visibility() == Microsoft::UI::Xaml::Visibility::Visible ? Waits().ActualHeight() + 8 : 0); }
+        /// Under a terminal: whether what is written is for its shell; the
+        /// rest is for the agent. ToShell runs it, KeysToShell only types.
+        std::function<bool(std::wstring const&)> ForShell;
+        std::function<void(std::wstring const&)> ToShell, KeysToShell;
+        /// Tab: what the shell would make of this text with the caret there;
+        /// answered with Completed, which has the token.
+        std::function<void(std::wstring const& text, int caret, std::wstring const& token)> Complete;
+        /// tells: its shell says where commands begin and end, so the box
+        /// stands for its prompt while it waits; folder: where it is.
+        void SetShell(bool tells, bool waits, std::wstring const& folder);
+        /// The shell's history, oldest first.
+        void SetHistory(std::vector<std::wstring> history);
+        /// It is under another terminal now.
+        void ForgetPast() { m_said.clear(); m_talk = false; SetHistory({}); }
+        void Completed(::Agentur::Core::Json::Value const& answer);
+        /// What was typed in the terminal while its prompt is here.
+        void TypeHere(std::wstring const& text);
+        /// The focus is in the box, and nothing is written in it.
+        bool IdleHere() { return Composer().FocusState() != Microsoft::UI::Xaml::FocusState::Unfocused && Composer().Text().empty(); }
+        double BoxHeight() { return Box().ActualHeight() + (Waits().Visibility() == Microsoft::UI::Xaml::Visibility::Visible ? Waits().ActualHeight() + 8 : 0) +
+                                             (Says().Visibility() == Microsoft::UI::Xaml::Visibility::Visible ? Says().ActualHeight() + 8 : 0) +
+                                             (Problem().IsOpen() ? Problem().ActualHeight() + 16 : 0); }
+        /// Under a terminal its conversation is folded away, and what the agent
+        /// does is seen in the terminal, until the user opens it or the agent
+        /// asks something (DESIGN.md, "AI under the terminal").
+        bool Folded() const { return !Terminal.empty() && !m_talk && m_state != L"waiting"; }
+        void OnTalk(IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnSaysSized(IInspectable const&, Microsoft::UI::Xaml::SizeChangedEventArgs const&) { if (Grew) Grew(); }
         /// Nothing has been said in it yet.
         bool Empty() const;
         void KeepDraft();
@@ -99,6 +123,9 @@ namespace winrt::Agentur::implementation
         Microsoft::UI::Xaml::Controls::WebView2 View() { return Page(); }
         void Write(std::wstring const& text) { Composer().Text(text); Submit(); }
         void WriteDraft(std::wstring const& text) { Composer().Text(text); Composer().SelectionStart(static_cast<int>(text.size())); ShowSuggestions(); }
+        /// "tab", "up", "down", "right", "clear" or "enter" in the box under a terminal.
+        void ProbeKey(std::wstring const& name);
+        std::wstring ProbeShell() { return L"[" + std::wstring(Composer().Text()) + L"] ghost [" + m_ghost + L"] goes [" + std::wstring(ShellGoes().Text()) + L"] folder [" + std::wstring(ShellFolder().Text()) + L"] list " + (Suggest().IsOpen() ? std::to_wstring(m_suggested.size()) : L"closed") + L", history " + std::to_wstring(m_history.size()) + L", asked [" + std::wstring(AskedText().Text()) + L"] says [" + std::wstring(SaysText().Text()) + L"]" + (Says().Visibility() == Microsoft::UI::Xaml::Visibility::Visible ? L"" : L" hidden"); }
         void Pick() { ChooseSuggestion(SuggestList().SelectedIndex()); }
         /// "Send now" on the first message that waits; false when it has none.
         bool PressSendNow();
@@ -168,7 +195,7 @@ namespace winrt::Agentur::implementation
         void ShowTokens(::Agentur::Core::Json::Value const* status);
         /// "" while nothing has been said in it: an empty chat's draft is the
         /// same wherever it is.
-        std::wstring DraftKey() const { return Empty() ? std::wstring() : m_id; }
+        std::wstring DraftKey() const { return Empty() && Terminal.empty() ? std::wstring() : m_id; }
         ::Agentur::Core::Agents::Message Written();
         void SetWritten(::Agentur::Core::Agents::Message const& draft);
         bool HasText();
@@ -181,6 +208,37 @@ namespace winrt::Agentur::implementation
 
         void ShowSuggestions();
         void HideSuggestions();
+        struct Offered { std::wstring Name, About; wchar_t const* Glyph; };
+        void OpenSuggestions(std::vector<Offered> const& rows, std::vector<std::wstring> suggested, std::wstring const& name, double wide);
+
+        /// The box's part of a shell (ChatPanel.Shell.cpp).
+        bool IsForShell(std::wstring const& text) const;
+        /// A key that a prompt has an answer to; true when it was one.
+        bool ShellKey(Windows::System::VirtualKey key, bool shift, bool control);
+        bool RecallPast(int by);
+        void ShowShell();
+        void ShowGhost();
+        void ShowSays();
+        /// The conversation is open.
+        bool m_talk{ false };
+        /// The terminals in which a command was run from the box since their
+        /// agent was asked something: its words are of what came before.
+        /// Kept for each, so that they are there again when it is shown again.
+        std::set<std::wstring> m_quiet;
+        int m_folded{ -1 };
+        void Remember(std::wstring const& text);
+        void Put(std::wstring const& text, size_t caret);
+        bool m_shellTells{ false }, m_shellWaits{ false };
+        std::wstring m_shellFolder;
+        /// Its history, and what was said here since, to it or to the agent.
+        std::vector<std::wstring> m_history, m_said, m_past;
+        /// What was written when Up began to look, and what the history adds to it.
+        std::wstring m_prefix, m_ghost;
+        /// What Tab asked: the text then, and where in it the answer goes.
+        std::wstring m_asked, m_askToken;
+        int m_asks{ 0 };
+        bool m_completing{ false };
+        size_t m_completeFrom{ 0 }, m_completeLength{ 0 };
         void MoveSuggestion(int by);
         void ChooseSuggestion(int index);
         fire_and_forget FindFilesAsync(std::wstring folder);

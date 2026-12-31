@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>{0} üzerinde çalış: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>Görev yok</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>Görevleri bir ajana güncellet</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>İzinleri atla</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>Tehlikeli komutları bile sormadan çalıştırır</value>
+    <value>Tehlikeli komutları bile çalıştırır, neredeyse hiç sormaz</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>{0} belirteç</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>Geçmiş</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>Henüz biten bir şey yok</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>Metin boyutu</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Gün ışığı</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>Yapılacaklar</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>Gecikmiş</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>Bu klasörde başladı</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>Komut yazın veya ajana sorun</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>Ajana sorun veya yazmak için terminale tıklayın</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>Terminalde çalışır</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>Alıcı: {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>Konuşmayı göster</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>Konuşmayı gizle</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>Tamamlamalar</value>
   </data>
 </root>

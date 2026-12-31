@@ -554,6 +554,8 @@ namespace Agentur
                     auto message = Link::Make(Link::Type::NewTerminal);
                     for (auto const& each : m_services.Conversations)
                         if (auto project = each.Find(L"project"); project && Core::Json::TextOf(each, L"id") == m_panel->Id()) message.Set(L"project", *project);
+                    // An empty chat has none yet.
+                    if (auto of = message.Find(L"project"); (!of || !of->AsNumber().value_or(0)) && !m_services.Projects.empty()) message.Set(L"project", static_cast<double>(m_services.Projects.front().Id));
                     m_services.Send(message);
                     m_wait = 8;
                 }
@@ -565,6 +567,29 @@ namespace Agentur
                     if (auto list = m_window.List())
                         co_await list->View().CoreWebView2().ExecuteScriptAsync(L"shell.term?.input(" + Core::Json::WriteCompact(Core::Json::Value(keys)) + L", true)");
                     m_wait = 6;
+                }
+                else if (bool writes = is(L"tbox:"); writes || is(L"tkey:"))
+                {
+                    if (auto panel = m_window.TerminalPanel()) writes ? panel->WriteDraft(step) : panel->ProbeKey(step);
+                    m_wait = 2;
+                }
+                else if (is(L"key:"))
+                {
+                    // key:up in the box of the chat on show, as tkey: under a terminal.
+                    m_panel->ProbeKey(step);
+                    m_wait = 2;
+                }
+                else if (is(L"tshow:"))
+                {
+                    // tshow:<number> goes to that terminal of those open, from 0.
+                    if (auto at = static_cast<size_t>(_wtoi(step.c_str())); at < m_services.Terminals.size()) m_window.ProbeTerminal(Core::Json::TextOf(m_services.Terminals[at], L"id"));
+                    m_wait = 6;
+                }
+                else if (is(L"tlook:"))
+                {
+                    if (auto panel = m_window.TerminalPanel()) Trace::Log(L"probe: " + step + L": " + panel->ProbeShell());
+                    WriteText(m_out + L"\\" + step + L".shoot", "");
+                    m_wait = 3;
                 }
                 else if (is(L"termtext:"))
                 {

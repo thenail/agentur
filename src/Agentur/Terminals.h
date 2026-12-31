@@ -45,6 +45,7 @@ namespace Agentur
         void Poll();
         /// That conversation belongs to that terminal from now on (Conversations::New).
         void Tie(std::wstring const& terminal, std::wstring const& conversation);
+        bool Has(std::wstring const& terminal) { return Find(terminal) != nullptr; }
 
     private:
         struct Terminal
@@ -72,6 +73,8 @@ namespace Agentur
             /// The conversation that belongs to it, if one does.
             std::wstring Conversation;
             short Columns{ 120 }, Rows{ 30 };
+            /// What Tab asked last.
+            std::wstring Token;
         };
 
         Terminal* Find(std::wstring const& id);
@@ -85,6 +88,13 @@ namespace Agentur
         void Close(std::wstring const& id);
         Core::Json::Value Status(Terminal const& terminal) const;
         void SendOutput(Terminal& terminal, bool whole);
+        /// For the box under it (Core::Terminal::Integration): runs a command
+        /// at its prompt, or types it when the shell has not those keys; asks
+        /// what Tab would give; and sends what the shell has said, or its past.
+        void Run(Terminal& terminal, std::wstring const& text);
+        void Complete(Terminal& terminal, Core::Json::Value const& message);
+        void SendCompleted(Terminal const& terminal);
+        void SendPast(Terminal const& terminal);
         void Soon();
         /// Which ones run something, once a second.
         void LookAtBusy();

@@ -62,11 +62,14 @@ namespace Agentur::Link
         inline constexpr wchar_t EndAgent[] = L"endAgent";               // { id }: with all it runs
         inline constexpr wchar_t LimitProject[] = L"limitProject";       // { project, cpuLimit, memoryLimit, fullSpeed }
         inline constexpr wchar_t ShapeProject[] = L"shapeProject";       // { project, folders?, instructions? }: what its agents read
-        inline constexpr wchar_t NewTerminal[] = L"newTerminal";         // { project }: a shell in its folder; answered with terminalList, with opened
+        inline constexpr wchar_t NewTerminal[] = L"newTerminal";         // { project, text? }: a shell in its folder, and a command to run there; answered with terminalList, with opened
         inline constexpr wchar_t CloseTerminal[] = L"closeTerminal";     // { id }: with all that runs in it
         inline constexpr wchar_t WatchTerminal[] = L"watchTerminal";     // { id }: what it writes, now and as it comes; empty for none
         inline constexpr wchar_t TerminalInput[] = L"terminalInput";     // { id, data }: keys, as xterm.js sends them
         inline constexpr wchar_t TerminalSize[] = L"terminalSize";       // { id, columns, rows }
+        inline constexpr wchar_t TerminalRun[] = L"terminalRun";         // { id, text }: a command from the box under it
+        inline constexpr wchar_t TerminalComplete[] = L"terminalComplete"; // { id, token, text, caret }: Tab in that box; answered with terminalAnswer
+        inline constexpr wchar_t TerminalPast[] = L"terminalPast";       // { id }: its shell's history and own names; answered with terminalAnswer
         inline constexpr wchar_t SetPhone[] = L"setPhone";               // { id, on }: the agent's own app can follow and steer it
         inline constexpr wchar_t Seen[] = L"seen";                       // { ids }: those in the window that is in front
         // { id, path? }: which files it has changed, or how one of them; answered with { id, files: [{ path, new, added, removed }] } or { id, path, blocks }
@@ -97,9 +100,11 @@ namespace Agentur::Link
         // { folder, what } and one of: begun; part: { text } or { step, command }; over, with failed and problem: noAgent, busy
         inline constexpr wchar_t Chore[] = L"chore";
         inline constexpr wchar_t Deleted[] = L"deleted";                 // { id }
-        inline constexpr wchar_t TerminalList[] = L"terminalList";       // { terminals: [{ id, project, name, failed, busy }], opened? }: all of them
+        inline constexpr wchar_t TerminalList[] = L"terminalList";       // { terminals: [{ id, project, name, failed, busy, waits, folder, last? }], opened? }: all of them
         // { id, data, whole }: what it has written since the last, escapes and all; with whole, all that is kept, for a terminal drawn anew
         inline constexpr wchar_t TerminalOutput[] = L"terminalOutput";
+        // { id, what } and: completed: { token, from, length, all: [{ text, name, kind, about }] }; past: { history, names }
+        inline constexpr wchar_t TerminalAnswer[] = L"terminalAnswer";
         inline constexpr wchar_t Conversation[] = L"conversation";       // { conversation, show? } - new, or changed
         inline constexpr wchar_t Conversations[] = L"conversations";     // { conversations, drafts? } - all of them
         inline constexpr wchar_t Commands[] = L"commands";               // { id, commands: [{ name, about, hint }] }

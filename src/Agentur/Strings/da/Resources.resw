@@ -1578,9 +1578,6 @@
   <data name="TaskMessage" xml:space="preserve">
     <value>Arbejd på {0}: {1}</value>
   </data>
-  <data name="TasksNothing" xml:space="preserve">
-    <value>Ingen opgaver</value>
-  </data>
   <data name="TasksUpdate" xml:space="preserve">
     <value>Lad en agent opdatere opgaverne</value>
   </data>
@@ -1693,7 +1690,7 @@
     <value>Spring tilladelser over</value>
   </data>
   <data name="ModeBypassText" xml:space="preserve">
-    <value>Kører selv farlige kommandoer uden at spørge</value>
+    <value>Kører selv farlige kommandoer og spørger næsten aldrig</value>
   </data>
   <data name="TokensOne" xml:space="preserve">
     <value>{0} token</value>
@@ -1788,9 +1785,6 @@
   <data name="History" xml:space="preserve">
     <value>Historik</value>
   </data>
-  <data name="HistoryNothing" xml:space="preserve">
-    <value>Intet færdigt endnu</value>
-  </data>
   <data name="TextSizeBox.Header" xml:space="preserve">
     <value>Tekststørrelse</value>
   </data>
@@ -1826,9 +1820,6 @@
   </data>
   <data name="ThemeDaylight" xml:space="preserve">
     <value>Dagslys</value>
-  </data>
-  <data name="TodoPage" xml:space="preserve">
-    <value>At gøre</value>
   </data>
   <data name="TodoLate" xml:space="preserve">
     <value>Forsinket</value>
@@ -2060,5 +2051,26 @@
   </data>
   <data name="PageNoteAgentur" xml:space="preserve">
     <value>Startet i denne mappe</value>
+  </data>
+  <data name="TerminalBox" xml:space="preserve">
+    <value>Skriv en kommando, eller spørg agenten</value>
+  </data>
+  <data name="TerminalBoxRuns" xml:space="preserve">
+    <value>Spørg agenten, eller klik i terminalen for at skrive der</value>
+  </data>
+  <data name="TerminalToShell" xml:space="preserve">
+    <value>Køres i terminalen</value>
+  </data>
+  <data name="TerminalToAgent" xml:space="preserve">
+    <value>Går til {0}</value>
+  </data>
+  <data name="TerminalTalkShow" xml:space="preserve">
+    <value>Vis samtalen</value>
+  </data>
+  <data name="TerminalTalkHide" xml:space="preserve">
+    <value>Skjul samtalen</value>
+  </data>
+  <data name="SuggestCompletions" xml:space="preserve">
+    <value>Fuldførelser</value>
   </data>
 </root>

@@ -123,7 +123,7 @@ namespace winrt::Agentur::implementation
         // In a description that somebody wrote: only to the web.
         else if (type == L"link") ::Agentur::Native::Editor::OpenLink(TextOf(*message, L"url"));
         else if (type == L"key" && Key) Key(key);
-        else if ((type == L"terminalInput" || type == L"terminalSize") && Terminal) Terminal(type, *message);
+        else if ((type == L"terminalInput" || type == L"terminalSize" || type == L"terminalTyped" || type == L"terminalIdle") && Terminal) Terminal(type, *message);
         else if (type == L"edit") ::Agentur::FileView::Edit(TextOf(*message, L"path"));
     }
 }

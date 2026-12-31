@@ -140,7 +140,8 @@ namespace Agentur::Core::Ui
 
         /// All of a project's, for the page Chat\list.js: those on the left
         /// side, the latest first, and then those that are hidden. Each can
-        /// be hidden or shown, and deleted.
+        /// be hidden or shown, and deleted; one under an open terminal is
+        /// among the hidden, and only deleted.
         Json::Value List(long long project, double now, Chat::Say const& say) const;
 
         /// Whether a name comes before another: as in the user's language, so
