@@ -118,21 +118,21 @@ namespace Agentur
     {
         auto sent = Others::Take(Others::InboxPath(Data()));
         if (sent.empty()) return;
-        auto now = Workers(false);
+        auto told = [](Conversation const& one) { return Others::Working{ one.Is.Id, one.Is.Title, one.Who().Short, one.Is.Folder }; };
         for (auto const& each : sent)
         {
-            auto from = std::find_if(now.begin(), now.end(), [&](auto const& one) { return one.Id == each.From; });
-            auto to = from == now.end() ? nullptr : Find(each.To);
-            auto beside = from == now.end() ? std::vector<Others::Working>{} : Others::In(now, from->Folder, from->Id);
-            // Only between those at work in the same folder, as the server says.
-            if (!to || std::none_of(beside.begin(), beside.end(), [&](auto const& one) { return one.Id == each.To; }))
+            auto sender = Find(each.From);
+            auto to = Find(each.To);
+            // Only between those in the same folder. Both were at work when it was
+            // left, as the server saw to; the turn of either may have ended since.
+            if (!sender || !to || Others::In({ told(*to) }, sender->Is.Folder, each.From).empty())
             {
                 Trace::Log(L"others: a message from " + each.From + L" to " + each.To + L" was not passed on");
                 continue;
             }
             Trace::Log(L"others: a message from " + each.From + L" to " + each.To);
             to->Introduced.insert(each.From);
-            Give(*to, Others::Delivered(each, *from));
+            Give(*to, Others::Delivered(each, told(*sender)));
         }
     }
 

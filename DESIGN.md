@@ -288,7 +288,7 @@ work that should be apart.
   `others.instructions.md` in `agent-rules`.
 - **When another begins.** An agent at work is told once, while it runs, of each conversation that begins a turn in its
   folder, as a message given to the running turn (*Send now*). One that starts later reads who is there in the instructions.
-- **A message** is passed on only between two that are at work in the same folder. It goes into the running turn, or waits for
+- **A message** is passed on only between two that were at work in the same folder when it was sent; if the turn of the other has ended since, it begins a new one. It goes into the running turn, or waits for
   the next one, and says whom it is from and that it is from another agent, not the user. It shows in the chat as what was sent.
 - There is no bar that suggests a worktree: agents that know of each other could share the folder without one.
 
