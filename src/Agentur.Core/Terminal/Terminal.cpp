@@ -49,6 +49,34 @@ namespace Agentur::Core::Terminal
             while (cut < m_bytes.size() && (static_cast<unsigned char>(m_bytes[cut]) & 0xC0) == 0x80) ++cut;
         m_bytes.erase(0, cut);
         m_first += cut;
+        while (m_sizes.size() > 1 && m_sizes[1].Place <= m_first) m_sizes.erase(m_sizes.begin());
+    }
+
+    void Kept::Size(int columns, int rows)
+    {
+        // Nothing was written at the one before.
+        if (!m_sizes.empty() && m_sizes.back().Place == Whole()) m_sizes.pop_back();
+        m_sizes.push_back({ Whole(), columns, rows });
+    }
+
+    std::vector<Kept::Piece> Kept::Pieces(unsigned long long place) const
+    {
+        std::vector<Piece> all;
+        place = (std::max)(place, m_first);
+        auto add = [&](unsigned long long from, unsigned long long to, int columns, int rows)
+        {
+            from = (std::max)(from, place);
+            all.push_back({ columns, rows, to > from ? Json::FromUtf8(std::string_view(m_bytes).substr(static_cast<size_t>(from - m_first), static_cast<size_t>(to - from))) : std::wstring() });
+        };
+        auto begins = m_sizes.empty() ? Whole() : m_sizes.front().Place;
+        if (begins > place) add(place, begins, 0, 0);
+        for (size_t i = 0; i < m_sizes.size(); ++i)
+        {
+            auto last = i + 1 == m_sizes.size();
+            auto to = last ? Whole() : m_sizes[i + 1].Place;
+            if (last || to > place) add(m_sizes[i].Place, to, m_sizes[i].Columns, m_sizes[i].Rows);
+        }
+        return all;
     }
 
     std::wstring Kept::From(unsigned long long place) const
@@ -393,10 +421,10 @@ namespace Agentur::Core::Terminal
         return LR"ps(try {
 $past = "$env:AGENTUR_TERMINAL.past"
 if ($env:AGENTUR_TERMINAL -and [IO.File]::Exists($past)) {
-try { $Host.UI.Write([IO.File]::ReadAllText($past)) } catch { }
+# Gone before it is written: Agentur then shows its own no longer.
+try { $was = [IO.File]::ReadAllText($past); [IO.File]::Delete($past); $Host.UI.Write($was) } catch { }
 # Drawn before the marks of the prompt are told.
 [Threading.Thread]::Sleep(60)
-[IO.File]::Delete($past)
 }
 if (-not $Global:__AgenturMarks) {
 $Global:__AgenturMarks = @{ Last = -1; Prompt = $function:prompt; Esc = [string][char]27; Bel = [string][char]7 }
@@ -578,14 +606,16 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
         m_columns = static_cast<size_t>(columns);
         while (static_cast<int>(m_grid.size()) > rows)
         {
-            // Above the cursor, lines go up out of the screen; below it, the empty ones go.
-            if (m_row > 0)
+            // Those below the cursor go first, as in xterm.js. Only then do lines go up
+            // out of the screen: the console draws again what still fits, and it would
+            // be there twice.
+            if (static_cast<int>(m_grid.size()) > m_row + 1) m_grid.pop_back();
+            else
             {
                 GoUp(std::move(m_grid.front()));
                 m_grid.erase(m_grid.begin());
                 --m_row;
             }
-            else m_grid.pop_back();
         }
         while (static_cast<int>(m_grid.size()) < rows) m_grid.emplace_back();
         ++m_changes;
@@ -625,6 +655,15 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
 
     std::wstring KeysPath(std::wstring const& data) { return data + L"\\terminal-keys"; }
 
+    bool IsAnswer(std::string_view typed)
+    {
+        // ESC [ numbers c, R, n, I or O; or a string, such as a colour.
+        if (typed.size() < 3 || typed[0] != '\x1b') return false;
+        if (typed[1] == ']' || typed[1] == 'P') return true;
+        return typed[1] == '[' && std::string_view("cRnIO").find(typed.back()) != std::string_view::npos &&
+               typed.substr(2, typed.size() - 3).find_first_not_of("?>;0123456789") == std::string_view::npos;
+    }
+
     bool LooksLikeCommand(std::wstring const& text, std::function<bool(std::wstring const&)> const& known)
     {
         auto start = text.find_first_not_of(L" \t\r\n");
@@ -645,6 +684,9 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
         }
         auto lower = [](std::wstring word) { for (auto& c : word) c = towlower(c); return word; };
         auto first = lower(words.front());
+        // A range of PowerShell's, alone or with what is done with each: 1..10 | % { $_ * 2 }.
+        if (auto dots = first.find(L".."); dots != std::wstring::npos && dots > 0 && dots + 2 < first.size() && first.find_first_not_of(L"0123456789") == dots &&
+            first.find_first_not_of(L"0123456789", dots + 2) == std::wstring::npos && (words.size() == 1 || words[1].front() == L'|')) return true;
         // What only commands begin with: a path, a variable, a call, a script.
         if (std::wstring_view(L".\\/$&~[").find(first.front()) != std::wstring_view::npos) return true;
         if (first.find_first_of(L"\\/") != std::wstring::npos) return true;

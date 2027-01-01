@@ -1421,7 +1421,7 @@ The project's agents can use its terminals too (below).
   conversation does. What it wrote is saved every 30 seconds while it writes and when the shell ends: the latest 2000 lines, as the
   text and colours of the screen (`Screen::Painted`) and not as the bytes that came, which would draw wrongly at another size; without the prompt that waits.
   The new shell writes it in its console before its first prompt (`.past` in `terminal-keys\`), so that it stands over the prompt
-  and the console knows of it. Until then, for four seconds at most, the page shows it alone.
+  and the console knows of it. Until then, for four seconds at most, the page shows it alone; if the shell takes longer, what it writes is held back from when it takes the text until its prompt, so that the text is not seen twice. While a console runs, the page's terminal takes its size from the host, in its place in what the console writes, and what is kept has the sizes too, so that each piece is shown at the size it was written for: the console draws its whole screen again at every new size, and at a lower one those lines would go up and stand there twice.
 - **A real console.** The shell runs in Windows' pseudo console (ConPTY, Windows 10 1809 and later, which is Agentur's minimum),
   so programs see a terminal: colours, progress bars, full-screen programs, Ctrl+C, and keys like Vite's `r` work as in Windows
   Terminal. `TERM_PROGRAM=Agentur` and `COLORTERM=truecolor` are set for it.

@@ -259,7 +259,10 @@ function makeTerminal(terminal) {
   shell.term?.dispose()
   shell.id = terminal.id
   shell.opened = false
+  clearTimeout(shell.sizing)
   shell.size = ''
+  shell.replays = 0
+  shell.runs = false
   // xterm.js draws in the screen, out of the page's zoom (list.css).
   shell.screen = make('div', { class: 'screen' })
   shell.box = make('div', { class: 'term' }, shell.screen)
@@ -295,7 +298,6 @@ function makeTerminal(terminal) {
   })
   term.onRender(hidePrompt)
   term.onScroll(hidePrompt)
-  term.onResize(({ cols, rows }) => sendSize(cols, rows))
   // onScroll tells of new lines, onRender of all else that moves the text.
   term.onScroll(syncPage)
   term.onRender(syncPage)
@@ -330,10 +332,16 @@ function makeTerminal(terminal) {
 }
 
 function sendSize(cols, rows) {
+  clearTimeout(shell.sizing)
   const size = `${cols}x${rows}`
   if (size === shell.size) return
-  shell.size = size
-  post('terminalSize', { columns: cols, rows })
+  const send = () => {
+    shell.size = size
+    post('terminalSize', { columns: cols, rows })
+  }
+  // The console draws all anew for each size: only for the one it stays at.
+  if (shell.size) shell.sizing = setTimeout(send, 80)
+  else send()
 }
 
 /** A row's height, in which the page's scrolling counts the lines. */
@@ -406,8 +414,13 @@ function fitTerminal() {
   const screen = shell.screen
   if (!screen?.isConnected || !shell.opened) return
   screen.style.height = `${Math.max(120, innerHeight - screen.getBoundingClientRect().top - Math.round(24 * zoomOf()))}px`
-  try { shell.fit.fit() } catch { }
-  sendSize(shell.term.cols, shell.term.rows)
+  const size = shell.fit.proposeDimensions()
+  if (size?.cols && size.rows) {
+    // A console that runs is told, and the size comes back in its place in what
+    // it writes (takeOutput): what it drew for another size may be on its way.
+    if (!shell.runs) shell.term.resize(size.cols, size.rows)
+    sendSize(size.cols, size.rows)
+  }
   syncPage()
 }
 addEventListener('resize', () => requestAnimationFrame(fitTerminal))
@@ -435,18 +448,38 @@ function placeTerminal() {
 }
 
 /** What the host sends of what it has written: with whole, all that it has
- * kept, for a terminal drawn anew. past is what was written before its shell,
+ * kept, for a terminal drawn anew, in pieces, each at the size that it was
+ * written for (Core::Terminal::Kept). xterm.js writes later, so all of it goes
+ * in its queue, also what is done between the pieces. past is what was written before its shell,
  * until the shell has written it itself (Terminals::Start): above the screen,
  * as the new console begins with an empty one. */
 function takeOutput(data) {
   if (data.id !== shell.id || !shell.term) return
-  if (data.whole) {
-    shell.term.reset()
-    shell.prompt = null
-    shell.replays = true
-    if (data.past) shell.term.write(data.past + (data.open ? '\r\n'.repeat(shell.term.rows - 1) : ''))
+  const { term } = shell
+  const then = (act) => term.write('', () => { if (shell.term === term) act() })
+  const sized = ({ columns, rows }) => { if (columns && rows) term.resize(columns, rows) }
+  const pieces = data.pieces ?? []
+  const play = () => {
+    for (const piece of pieces) {
+      then(() => sized(piece))
+      term.write(piece.text)
+    }
   }
-  shell.term.write(data.data ?? '', data.whole ? () => { shell.replays = false; hidePrompt() } : undefined)
+  if (!data.whole) return play()
+  shell.replays++
+  then(() => {
+    term.reset()
+    shell.prompt = null
+    shell.runs = data.open
+    if (pieces[0]) sized(pieces[0])
+  })
+  if (data.past) term.write(data.past + (data.open ? '\r\n'.repeat((pieces[0]?.rows || term.rows) - 1) : ''))
+  play()
+  then(() => {
+    shell.replays--
+    fitTerminal()
+    hidePrompt()
+  })
 }
 
 /** The theme or the text size has changed. */

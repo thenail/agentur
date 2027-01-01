@@ -309,9 +309,10 @@ namespace Agentur
         {
             if (type == TerminalInput)
             {
-                terminal->Console->Write(Core::Json::ToUtf8(TextOf(message, L"data")));
+                auto typed = Core::Json::ToUtf8(TextOf(message, L"data"));
+                terminal->Console->Write(typed);
                 // A shell that does not tell of its commands.
-                if (!terminal->Screen.Integrated()) Touch(*terminal);
+                if (!terminal->Screen.Integrated() && !Core::Terminal::IsAnswer(typed)) Touch(*terminal);
             }
             else if (type == TerminalRun)
             {
@@ -333,7 +334,13 @@ namespace Agentur
                 {
                     terminal->Columns = columns;
                     terminal->Rows = rows;
-                    if (terminal->Console) terminal->Console->Resize(columns, rows);
+                    if (terminal->Console)
+                    {
+                        terminal->Console->Resize(columns, rows);
+                        terminal->Kept.Size(columns, rows);
+                        // The window takes the size from here, in its place in what is written.
+                        if (m_watched.contains(id)) SendOutput(*terminal, false);
+                    }
                     terminal->Screen.Resize(rows, columns);
                 }
                 if (!terminal->Console && !terminal->Failed && m_watched.contains(id)) Start(*terminal);
@@ -380,6 +387,7 @@ namespace Agentur
         terminal->Folder = project->Folder;
         terminal->Failed = false;
         terminal->Kept = {};
+        terminal->Kept.Size(terminal->Columns, terminal->Rows);
         terminal->Sent = 0;
         terminal->Screen = Core::Terminal::Screen(terminal->Rows, terminal->Columns);
 
@@ -397,9 +405,10 @@ namespace Agentur
         // The console begins empty. The shell writes in it what was there before,
         // so that the console knows of it and it stands over the prompt.
         terminal->Above = !terminal->Past.empty();
-        terminal->Held = terminal->Above && _wcsicmp(std::filesystem::path(program).filename().c_str(), L"cmd.exe") != 0 &&
-                                 Core::Terminal::PutFile(KeysOf(terminal->Id) + L".past", Core::Json::ToUtf8(terminal->Past))
-                             ? GetTickCount64() : 0;
+        terminal->Handed = terminal->Above && _wcsicmp(std::filesystem::path(program).filename().c_str(), L"cmd.exe") != 0 &&
+                           Core::Terminal::PutFile(KeysOf(terminal->Id) + L".past", Core::Json::ToUtf8(terminal->Past));
+        terminal->Taken = false;
+        terminal->Held = terminal->Handed ? GetTickCount64() : 0;
         options.Environment = { { L"TERM_PROGRAM", L"Agentur" }, { L"COLORTERM", L"truecolor" }, { L"AGENTUR_TERMINAL", KeysOf(terminal->Id) } };
         options.Within = m_jobs(*project);
         options.Columns = terminal->Columns;
@@ -432,9 +441,17 @@ namespace Agentur
                 // The shell is there: what an agent asked for is typed now.
                 if (!terminal->Command.empty() && terminal->Console) terminal->Console->Write(std::exchange(terminal->Command, {}) + "\r");
                 if (!terminal->Said.empty()) PutSaid(*terminal);
+                // The shell writes it now: not seen twice, if the window has it already,
+                // but all at once when the prompt is there.
+                if (terminal->Handed && !IsFile(KeysOf(key) + L".past"))
+                {
+                    terminal->Handed = false;
+                    terminal->Taken = true;
+                    terminal->Held = GetTickCount64();
+                }
                 if (terminal->Above && !IsFile(KeysOf(key) + L".past") && terminal->Screen.Integrated())
                 {
-                    terminal->Above = false;
+                    terminal->Above = terminal->Taken = false;
                     terminal->Held = 0;
                     if (m_watched.contains(key)) SendOutput(*terminal, true);
                 }
@@ -493,7 +510,7 @@ namespace Agentur
         if (!ran) return true;
         terminal.Before = true;
         terminal.Past = Painted(terminal);
-        terminal.Above = false;
+        terminal.Above = terminal.Handed = terminal.Taken = false;
         terminal.Held = 0;
         Keep(terminal);
         m_stored([&](Core::Store::Store& store) { store.PutOutput(terminal.Id, terminal.Past); });
@@ -507,7 +524,7 @@ namespace Agentur
 
     std::wstring Terminals::Painted(Terminal const& terminal) const
     {
-        auto text = (terminal.Above ? terminal.Past : std::wstring()) + terminal.Screen.Painted();
+        auto text = terminal.Taken ? terminal.Past : (terminal.Above ? terminal.Past : std::wstring()) + terminal.Screen.Painted();
         // The latest of it, from the start of a line.
         constexpr size_t most = 512 * 1024;
         if (text.size() > most) text.erase(0, (std::min)(text.find(L'\n', text.size() - most), text.size() - 1) + 1);
@@ -632,13 +649,23 @@ namespace Agentur
         if (terminal.Sent < terminal.Kept.First()) whole = true;
         auto message = Link::Make(Link::Type::TerminalOutput);
         message.Set(L"id", terminal.Id);
-        message.Set(L"data", held ? std::wstring() : terminal.Kept.From(whole ? terminal.Kept.First() : terminal.Sent));
         message.Set(L"whole", whole);
         if (whole)
         {
-            message.Set(L"past", terminal.Above || !terminal.Console ? terminal.Past : std::wstring());
+            message.Set(L"past", (terminal.Above && (held || !terminal.Taken)) || !terminal.Console ? terminal.Past : std::wstring());
             message.Set(L"open", terminal.Console != nullptr && !held);
         }
+        auto pieces = Value::MakeArray();
+        if (!held)
+            for (auto const& each : terminal.Kept.Pieces(whole ? 0 : terminal.Sent))
+            {
+                auto piece = Value::MakeObject();
+                piece.Set(L"columns", static_cast<double>(each.Columns));
+                piece.Set(L"rows", static_cast<double>(each.Rows));
+                piece.Set(L"text", each.Text);
+                pieces.Append(piece);
+            }
+        message.Set(L"pieces", pieces);
         m_send(message);
         terminal.Sent = terminal.Kept.Whole();
     }
@@ -708,8 +735,9 @@ namespace Agentur
             changed = changed || named || busy != each->Busy;
             each->Busy = busy;
             if (named) Keep(*each);
-            // One's profile takes long, and may ask something.
-            if (each->Held && GetTickCount64() - each->Held > 4000)
+            // One's profile takes long, and may ask something. Once it has taken
+            // Past there is only the prompt to come, however busy the computer is.
+            if (each->Held && GetTickCount64() - each->Held > (each->Taken ? 30000u : 4000u))
             {
                 each->Held = 0;
                 if (m_watched.contains(each->Id)) SendOutput(*each, true);

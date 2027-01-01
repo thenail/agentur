@@ -39,7 +39,29 @@ namespace Agentur::Core::Terminal
         /// What it wrote from there to Whole, as text. From before First is from First.
         std::wstring From(unsigned long long place) const;
 
+        /// What comes after this is for a console of this size. One that gets
+        /// another size draws its screen again, as many lines as it then has:
+        /// played again at a lower size, they would go up and stand there twice.
+        void Size(int columns, int rows);
+        /// What was written while it had one size; 0 is not known.
+        struct Piece
+        {
+            int Columns{ 0 }, Rows{ 0 };
+            std::wstring Text;
+            bool operator==(Piece const&) const = default;
+        };
+        /// What it wrote from there to Whole, by the sizes it was written for;
+        /// the last has the size it has now, also when nothing was written at it.
+        std::vector<Piece> Pieces(unsigned long long place = 0) const;
+
     private:
+        struct Sized
+        {
+            unsigned long long Place;
+            int Columns, Rows;
+        };
+        /// From where on each size was; only the first may be from before m_first.
+        std::vector<Sized> m_sizes;
         std::string m_bytes;
         unsigned long long m_first{ 0 };
         /// Bytes at the end of a character that has not all come.
@@ -209,6 +231,10 @@ namespace Agentur::Core::Terminal
 
     inline constexpr char KeyComplete[] = "\x1b[24~e", KeyRun[] = "\x1b[24~f", KeySay[] = "\x1b[24~g";
     std::wstring KeysPath(std::wstring const& data);
+
+    /// What the page's terminal itself answers a program that asks, such as
+    /// where the cursor is: nobody has typed it.
+    bool IsAnswer(std::string_view typed);
 
     /// What is written in the box under a terminal is a command for its shell,
     /// not words for the agent: "!" before it says so, "?" at its end says

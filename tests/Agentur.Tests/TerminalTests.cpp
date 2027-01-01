@@ -216,11 +216,61 @@ TEST(Terminal_BoxTellsCommandsFromWords)
 {
     using Terminal::LooksLikeCommand;
     for (auto command : { L"git status", L"npm run dev", L"Get-ChildItem -Recurse", L"./build.ps1", L".\\build.ps1", L"$env:PATH",
-                          L"node server.js", L"cd src", L"ls", L"!start the server", L"dotnet test --no-build", L"C:\\Tools\\x.exe" })
+                          L"node server.js", L"cd src", L"ls", L"!start the server", L"dotnet test --no-build", L"C:\\Tools\\x.exe",
+                          L"1..300", L"1..10 | % { $_ * 2 }" })
         CHECK(LooksLikeCommand(command));
     for (auto words : { L"why did the build fail?", L"start the server", L"git is broken", L"make it faster", L"fix the tests please",
-                        L"what does this error mean", L"run the tests", L"", L"!", L"npm run dev\nand then open it" })
+                        L"what does this error mean", L"run the tests", L"", L"!", L"1..3 of these are wrong", L"300", L"npm run dev\nand then open it" })
         CHECK(!LooksLikeCommand(words));
+}
+
+TEST(Terminal_WhatIsKeptHasTheSizesItWasWrittenAt)
+{
+    Terminal::Kept kept;
+    kept.Feed("before");
+    kept.Size(100, 50);
+    kept.Size(90, 40);
+    kept.Feed("one\xC3");
+    kept.Size(80, 24);
+    kept.Feed("\xA5two");
+    std::vector<Terminal::Kept::Piece> expected{ { 0, 0, L"before" }, { 90, 40, L"one" }, { 80, 24, L"\u00E5two" } };
+    CHECK(kept.Pieces() == expected);
+    // What came since a place, and the size it has now though nothing came.
+    expected = { { 90, 40, L"ne" }, { 80, 24, L"\u00E5two" } };
+    CHECK(kept.Pieces(7) == expected);
+    expected = { { 80, 24, L"" } };
+    CHECK(kept.Pieces(kept.Whole()) == expected);
+    // What was written first is gone, and the size of what is left is known.
+    for (int i = 0; i < 40; ++i) kept.Feed(std::string(64 * 1024, 'x') + "\n");
+    auto left = kept.Pieces();
+    CHECK_EQ(size_t{ 1 }, left.size());
+    CHECK_EQ(24, left[0].Rows);
+    CHECK(left[0].Text == kept.From(kept.First()));
+}
+
+TEST(Terminal_LowerWithRoomLeftKeepsItsLinesOnce)
+{
+    Terminal::Screen screen(6, 40);
+    screen.Feed("one\r\ntwo\r\nthree");
+    for (int i = 0; i < 3; ++i)
+    {
+        // As the console draws its screen again at every size.
+        screen.Resize(4, 40);
+        screen.Feed("\x1b[Hone\x1b[K\r\ntwo\x1b[K\r\nthree\x1b[K\r\n\x1b[K\x1b[3;6H");
+        screen.Resize(6, 40);
+        screen.Feed("\x1b[Hone\x1b[K\r\ntwo\x1b[K\r\nthree\x1b[K\r\n\x1b[K\r\n\x1b[K\r\n\x1b[K\x1b[3;6H");
+    }
+    CHECK_EQ(std::wstring(L"one\ntwo\nthree\n"), screen.Text(100));
+    // With no room left the first goes up, and is kept.
+    screen.Resize(2, 40);
+    screen.Feed("\x1b[Htwo\x1b[K\r\nthree\x1b[K");
+    CHECK_EQ(std::wstring(L"one\ntwo\nthree\n"), screen.Text(100));
+}
+
+TEST(Terminal_ItsOwnAnswersAreNotTyped)
+{
+    for (auto answer : { "\x1b[?1;2c", "\x1b[>0;276;0c", "\x1b[12;40R", "\x1b[0n", "\x1b[I", "\x1b[O", "\x1b]11;rgb:1e1e/1e1e/1e1e\x1b\\" }) CHECK(Terminal::IsAnswer(answer));
+    for (auto typed : { "", "a", "dir\r", "\x1b", "\x1b[A", "\x1b[3~", "\x1bOA", "\x03" }) CHECK(!Terminal::IsAnswer(typed));
 }
 
 TEST(Terminal_BoxKnowsTheShellsOwnNames)

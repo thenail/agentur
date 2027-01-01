@@ -95,6 +95,11 @@ namespace Agentur
             /// stands above what the console has. Always so with a shell that
             /// cannot.
             bool Above{ false };
+            /// The shell has been given Past to write, and has not taken it yet.
+            bool Handed{ false };
+            /// It has taken it, and its prompt is not there yet: the console may have
+            /// written Past, all of it or a part.
+            bool Taken{ false };
             /// Until it has, the window sees Past and nothing else, since when.
             ULONGLONG Held{ 0 };
             /// What this shell has written.
