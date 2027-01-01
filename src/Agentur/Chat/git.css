@@ -21,14 +21,15 @@ body.resizing.stacked { cursor: row-resize; }
 #pastHead > span { flex: none; }
 #pastHead .branch { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 24px; padding: 1px 6px; font-size: 12px; line-height: 18px; font-weight: 400; text-overflow: ellipsis; }
 #pastHead .branch:focus { padding-bottom: 0; }
-.top { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 4px 16px 0; }
+/* Its buttons always have their place; the rest scrolls if there is too little. */
+.top { flex: 0 1 auto; min-height: 40px; overflow-y: auto; display: flex; flex-direction: column; padding: 4px 16px 0; }
 .top > * { flex: none; }
 .list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4px 16px 24px; }
 main:not(.split) .list { padding-top: 8px; }
 /* What the agent says may be long: it scrolls, and the files stay in view.
    With little room it is what gives way, down to a few lines. */
 .top .log { flex: 0 1 auto; min-height: 56px; max-height: 40vh; overflow-y: auto; }
-.top:not([hidden]) + .list { min-height: 64px; }
+.top:not([hidden]) + .list { min-height: 40px; }
 @media (max-width: 520px) {
   main.split { flex-direction: column; }
   main.split #divider { width: auto; height: 1px; margin: 0 16px; cursor: row-resize; }

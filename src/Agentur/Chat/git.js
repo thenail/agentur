@@ -22,7 +22,7 @@ const stacked = () => getComputedStyle(main).flexDirection === 'column'
 function setShare(value, keep) {
   const room = main.getBoundingClientRect()
   const size = stacked() ? room.height : room.width
-  const least = size > 0 ? Math.min(0.45, 80 / size) : 0.1 // each list keeps a little
+  const least = size > 0 ? Math.min(0.45, (stacked() ? 112 : 80) / size) : 0.1 // each list keeps a little, and the buttons
   share = Math.min(1 - least, Math.max(least, value))
   now.style.flexGrow = String(share)
   past.style.flexGrow = String(1 - share)
