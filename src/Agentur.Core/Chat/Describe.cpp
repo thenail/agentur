@@ -285,6 +285,10 @@ namespace Agentur::Core::Chat
             };
 
             auto content = TextOf(item.Output, L"content");
+            // A sub-agent's has only the text that the model read.
+            auto files = item.Output.Find(L"filenames");
+            bool onlyText = content.empty() && !files && !item.Text.empty();
+            if (onlyText && TextOf(item.Input, L"output_mode") == L"content" && !item.Text.starts_with(L"No ")) content = item.Text;
             if (!content.empty())
             {
                 // file:line:text, or file:line-text around a match.
@@ -309,16 +313,20 @@ namespace Agentur::Core::Chat
             }
             else
             {
-                if (auto files = item.Output.Find(L"filenames"))
-                    for (auto const& file : files->Items())
-                    {
-                        auto path = file.AsString().value_or(L"");
-                        auto row = Value::MakeObject();
-                        row.Set(L"text", ShortPath(path, setting.Folder));
-                        row.Set(L"file", full(path));
-                        rows.Append(row);
-                    }
-                told.Right = Counted(say, L"Files", static_cast<int>(rows.Items().size()));
+                auto add = [&](std::wstring const& path)
+                {
+                    auto row = Value::MakeObject();
+                    row.Set(L"text", ShortPath(path, setting.Folder));
+                    row.Set(L"file", full(path));
+                    rows.Append(row);
+                };
+                if (files)
+                    for (auto const& file : files->Items()) add(file.AsString().value_or(L""));
+                else if (onlyText && TextOf(item.Input, L"output_mode") != L"count")
+                    // A path on each line, under "Found 2 files"; "No files found", and what was left out in brackets.
+                    for (auto const& line : Render::SplitLines(item.Text))
+                        if (!line.empty() && !line.starts_with(L"Found ") && !line.starts_with(L"No ") && line.front() != L'(' && line.front() != L'[') add(line);
+                if (!onlyText || TextOf(item.Input, L"output_mode") != L"count") told.Right = Counted(say, L"Files", static_cast<int>(rows.Items().size()));
             }
             if (!rows.Items().empty()) told.Body.Append(Links(rows));
             else if (!item.Text.empty()) AppendAll(told.Body, WriteOut(Value(item.Text), say));

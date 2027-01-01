@@ -586,3 +586,21 @@ TEST(Transcript_StepsOfASubAgent)
     CHECK(Transcript::Steps(main.wstring(), L"none").empty());
     CHECK(Transcript::Steps((folder / L"agent-b.jsonl").wstring(), L"call").empty());
 }
+
+TEST(Describe_SearchOfASubAgentCountsItsText)
+{
+    // Inside a sub-agent there is only what the model read, and no list of files.
+    auto right = [](wchar_t const* name, std::wstring text, wchar_t const* mode = nullptr)
+    {
+        auto item = Tool(name);
+        item.Input.Set(L"pattern", L"answer");
+        if (mode) item.Input.Set(L"output_mode", mode);
+        item.Text = std::move(text);
+        return Json::TextOf(Chat::Describe(item, Recording::English()), L"right");
+    };
+    CHECK_EQ(std::wstring(L"1 file"), right(L"Grep", L"Found 1 file\nsrc\\main.js"));
+    CHECK_EQ(std::wstring(L"2 files"), right(L"Glob", L"C:\\a\\main.js\nC:\\a\\other.js\n(Results are truncated.)"));
+    CHECK_EQ(std::wstring(L"0 files"), right(L"Grep", L"No files found"));
+    CHECK_EQ(std::wstring(L"2 lines"), right(L"Grep", L"src\\main.js:1:answer\nsrc\\main.js:4:the answer", L"content"));
+    CHECK_EQ(std::wstring(), right(L"Grep", L"src\\main.js:2\n\nFound 2 total occurrences across 1 file.", L"count"));
+}
