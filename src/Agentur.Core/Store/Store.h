@@ -102,6 +102,28 @@ namespace Agentur::Core::Store
         bool operator==(ConversationRecord const&) const = default;
     };
 
+    /// A project's terminal (DESIGN.md section 8, "Terminals"), which is kept
+    /// as a conversation is: its shell ends with Agentur, and it does not.
+    struct TerminalRecord
+    {
+        /// Terminal::IdOf.
+        std::wstring Id;
+        long long Project{ 0 };
+        int Number{ 0 };
+        std::wstring Title;
+        /// The user has named it, so its title stays.
+        bool Renamed{ false };
+        /// What the user asked its agent last.
+        std::wstring Asked;
+        /// Where its shell was.
+        std::wstring Folder;
+        double Created{ 0 }, Used{ 0 };
+        bool Pinned{ false }, Hidden{ false };
+        /// The one under it, if something was said there.
+        std::wstring Conversation;
+        bool operator==(TerminalRecord const&) const = default;
+    };
+
     /// Words that can be searched for.
     struct Words
     {
@@ -159,6 +181,17 @@ namespace Agentur::Core::Store
         void Put(WorktreeRecord const& worktree);
         void RemoveWorktree(std::wstring const& folder);
         std::vector<WorktreeRecord> Worktrees();
+
+        // ------------------------------------------------------ terminals
+
+        std::vector<TerminalRecord> Terminals();
+        /// What it is; what it has written stays as it was.
+        void Put(TerminalRecord const& terminal);
+        /// What it has written (Terminal::Screen::Painted), for one that is kept.
+        void PutOutput(std::wstring const& terminal, std::wstring const& output);
+        std::wstring Output(std::wstring const& terminal);
+        /// For good, and nothing of it is left in the file.
+        void DeleteTerminal(std::wstring const& terminal);
 
         // -------------------------------------------------- conversations
 

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <fstream>
 #include "Conversations.h"
 #include "Link.h"
 #include "Times.h"
@@ -30,6 +31,17 @@ namespace Agentur
         {
             auto const& who = Agents::Of(agent);
             auto found = Native::Tools::Find(who.Program, who.Folders, chosen);
+#ifdef _DEBUG
+            // Only those named in this file count as installed, to see how it
+            // is without any (ChatProbe.h).
+            wchar_t pretended[MAX_PATH];
+            if (auto length = GetEnvironmentVariableW(L"AGENTUR_AGENTS", pretended, MAX_PATH); length > 0 && length < MAX_PATH)
+            {
+                std::wifstream file(pretended);
+                std::wstring all((std::istreambuf_iterator<wchar_t>(file)), std::istreambuf_iterator<wchar_t>());
+                if (all.find(agent) == std::wstring::npos) found.reset();
+            }
+#endif
             Tool tool;
             tool.Known = true;
             if (found)
@@ -50,7 +62,9 @@ namespace Agentur
         // Known from its plan (OnLimits), which looking for it again does not tell.
         if (!fresh && !tool.SignedIn) m_tools[agent].SignedIn = before;
         if (fresh) Trace::Log(agent + (tool.Path.empty() ? L": not found" : L": found"));
+        if (!tool.Path.empty() && m_installing.erase(agent) && !Agents::Of(agent).Free) m_new.insert(agent);
         TellAgents();
+        if (fresh) LeaveMissing();
         for (auto& conversation : m_all)
             if (conversation->Is.Agent == agent && conversation->With && !conversation->Process && conversation->Generation == 0 && (fresh || !conversation->Waits.empty()))
             {
@@ -66,6 +80,8 @@ namespace Agentur
                     conversation->Problem = L"noAgent";
                     Tell(*conversation);
                 }
+                // It is not starting any more, as it was said to be meanwhile.
+                else if (conversation->Is.Agent == agent && conversation->Empty()) Tell(*conversation);
             return;
         }
         UpdateTools();
@@ -75,6 +91,26 @@ namespace Agentur
         for (auto& conversation : m_all)
             if (conversation->Shown && conversation->Is.Agent == agent) LookInto(*conversation);
         Later();
+    }
+
+    std::wstring Conversations::Preferred(std::wstring const& agent) const
+    {
+        return Agents::Preferred(agent, [this](std::wstring const& id) -> std::optional<bool>
+        {
+            auto tool = m_tools.find(id);
+            if (tool == m_tools.end() || (!tool->second.Known && tool->second.Path.empty())) return std::nullopt;
+            return !tool->second.Path.empty();
+        });
+    }
+
+    void Conversations::LeaveMissing()
+    {
+        struct Move { std::wstring Folder, Agent, Terminal; };
+        std::vector<Move> moves;
+        for (auto const& each : m_all)
+            if (each->Empty() && !each->Is.Folder.empty())
+                if (auto other = Preferred(each->Is.Agent); other != each->Who().Id) moves.push_back({ each->Is.Folder, other, each->Terminal });
+        for (auto const& each : moves) New(each.Folder, each.Agent, false, each.Terminal);
     }
 
     namespace
@@ -155,6 +191,7 @@ namespace Agentur
             each.Set(L"version", tool.Version);
             if (tool.SignedIn) each.Set(L"signedIn", *tool.SignedIn);
             each.Set(L"key", KeyOf(agent));
+            if (m_new.contains(agent.Id)) each.Set(L"new", true);
             if (auto models = m_models.find(agent.Id); models != m_models.end()) each.Set(L"models", models->second);
             if (auto modes = m_modes.find(agent.Id); modes != m_modes.end()) each.Set(L"modes", modes->second);
             if (auto plan = m_plans.find(agent.Id); plan != m_plans.end()) each.Set(L"plan", plan->second.ToJson());
@@ -567,6 +604,25 @@ namespace Agentur
         wchar_t place[MAX_PATH]{};
         if (what == L"install")
         {
+            // Agentur goes on by itself when it is there. The user may have
+            // closed the terminal, so not for ever.
+            m_installing[id] = GetTickCount64() + 15ull * 60 * 1000;
+            if (!m_looks)
+            {
+                m_looks = m_dispatcher.CreateTimer();
+                m_looks.Interval(std::chrono::seconds(3));
+                m_looks.Tick([this, alive = std::weak_ptr(m_alive)](auto&&, auto&&)
+                {
+                    if (!alive.lock()) return;
+                    std::erase_if(m_installing, [](auto const& each) { return GetTickCount64() > each.second; });
+                    if (m_installing.empty()) return m_looks.Stop();
+                    for (auto const& [agent, until] : m_installing) FindTool(agent);
+                });
+            }
+            m_looks.Start();
+#ifdef _DEBUG
+            if (GetEnvironmentVariableW(L"AGENTUR_AGENTS", nullptr, 0)) return;
+#endif
             ExpandEnvironmentStringsW(LR"(%SystemRoot%\System32\cmd.exe)", place, MAX_PATH);
             wchar_t home[MAX_PATH]{};
             ExpandEnvironmentStringsW(L"%USERPROFILE%", home, MAX_PATH);
@@ -576,6 +632,7 @@ namespace Agentur
         else if (what == L"signIn")
         {
             auto const& tool = m_tools[id];
+            if (m_new.erase(id)) TellAgents();
             ExpandEnvironmentStringsW(L"%USERPROFILE%", place, MAX_PATH);
             if (!tool.Path.empty()) Native::Editor::InTerminal(tool.Path, agent->SignIn, place);
         }

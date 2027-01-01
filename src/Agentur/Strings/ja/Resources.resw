@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>Agentur が保存したこの会話の内容が削除され、一覧に再び表示されることはなく、作業中のエージェントは停止します。この PC にあるエージェント自体のコピーは変更されません。</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>出力した内容とその下での会話が削除され、実行中のものは停止されます。</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>削除した会話</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>このプロジェクトの文書とメモに目を通し、残っている作業と日付のあるものをすべて私の To Do リストに追加してください。完了済みのものと、プロジェクトが独自のタスクとして管理しているものは除いてください。それ以外は何も変更しないでください。</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>このプロジェクトのやることリストを最新の状態にしてください。すべての項目に、プロジェクトのどの部分に関するものかを示す機能を付け、機能は少数の大まかなものにしてください。項目をコード、ドキュメント、最近の変更と照らし合わせ、終わったものや不要になったものは完了にし、正しくなくなったものは直し、残っている作業を追加してください。最後に、変更した内容を短くまとめてください。</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>アカウント</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>補完候補</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>始めるにはエージェントを選択してください</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur は選択したエージェントと連携して動作します。1 つあれば十分で、ほかのエージェントは後から設定で追加できます。</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>インストールは別のウィンドウで実行されます。完了すると Agentur は自動的に続行します。</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>仕事用の PC では、組織が一部のエージェントしか許可していない場合があります。インストールがブロックされた場合は、どれを使用できるか IT 部門に確認してください。</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>Anthropic 製。Claude のサブスクリプションまたは API キーが必要です。</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>GitHub 製。Copilot を利用できる GitHub アカウントが必要です。</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>オープンソース。アカウント不要の無料モデルがあります。</value>
   </data>
 </root>

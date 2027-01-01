@@ -76,7 +76,7 @@ namespace Agentur
                 // The user trusts what it is a copy of.
                 if (Trust) Trust(Worktrees::Root());
                 TellCopy(L"made", {}, {});
-                New(made.Folder, m_settings.LastAgent);
+                New(made.Folder, Preferred(m_settings.LastAgent));
             });
         });
     }

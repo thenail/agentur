@@ -34,6 +34,10 @@ namespace Agentur
     /// theme there, or midnight or daylight, and Windows' own without a name; wait: as the first step leaves what the
     /// window opened with;
     /// agent:<id> has another agent in the empty one;
+    /// install:<id> as the first step presses Install on the page to choose an agent: with
+    /// AGENTUR_AGENTS set to a file, only the agents named in it count as
+    /// installed, it is read again each time they are looked for, and nothing
+    /// is really installed;
     /// new:<seconds> New conversation; folder:<path> moves the empty one; mode:<mode>; nextmode: Shift+Tab; modes:<seconds> opens that menu; model:<model>; effort:<level>; and wait:<seconds>. --probe-words=text answers the first
     /// card with those words, as if written in the message box.
     ///
@@ -47,7 +51,7 @@ namespace Agentur
     /// server:<0 or 1>,<name> turns one off or on, and look:<name> photographs
     /// the page of lists. terminal: opens a terminal in the project on show,
     /// keys:<text> types in it (~ for Enter), and termtext:<name> writes its
-    /// lines; tshow:<number> goes to an open one, from 0. In the box under it tbox:<text> writes, tkey:<name> presses a key
+    /// lines; tshow:<number> goes to an open one, from 0; tpin:<number>,<spot> pins it to the board. todo: shows the Tasks page. In the box under it tbox:<text> writes, tkey:<name> presses a key
     /// (ChatPanel::ProbeKey), and tlook:<name> logs what the box shows and
     /// leaves <name>.shoot, for a script that photographs the window. tick:<name> ticks or unticks that file in Changes, tick:* all of them; branch:<name> shows that
     /// branch's commits there, branch: those of the one checked out;

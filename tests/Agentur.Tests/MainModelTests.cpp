@@ -334,14 +334,20 @@ TEST(Main_ATerminalSpeaksForItsConversation)
     terminal.Set(L"name", L"Terminal 1");
     std::vector<Json::Value> terminals{ terminal };
     given.Model.SetTerminals(terminals);
-    // No row of its own, on the left or among what is unread.
-    CHECK_EQ(given.Order(given.Whole()), std::wstring(L"#1 1-1 a "));
+    // No row of its own: the terminal's is on the left, and among what is unread.
+    auto whole = given.Whole();
+    CHECK(std::none_of(whole.begin(), whole.end(), [](auto const& row) { return row.Id == L"t"; }));
+    CHECK_EQ(std::count_if(whole.begin(), whole.end(), [](auto const& row) { return row.Id == L"1-1"; }), ptrdiff_t{ 2 });
     auto rows = given.Rows();
     CHECK(rows[1].Is == Kind::Terminal);
     CHECK(rows[1].Shows == Sign::Waiting);
     CHECK_EQ(rows[1].Second, std::wstring(L"Needs you"));
-    // Among the hidden of its project, where it can only be deleted.
-    CHECK_EQ(given.Model.List(1, Now, Recording::English().Say).Items()[1].Find(L"rows")->Items()[0].Find(L"tools")->Items().size(), size_t{ 1 });
+    // Nor on its project's page, where the terminal can be hidden and deleted.
+    auto groups = given.Model.List(1, Now, Recording::English().Say);
+    CHECK_EQ(groups.Items().size(), size_t{ 1 });
+    CHECK_EQ(groups.Items()[0].Find(L"rows")->Items().size(), size_t{ 2 });
+    CHECK_EQ(Json::TextOf(groups.Items()[0].Find(L"rows")->Items()[0], L"key"), std::wstring(L"1-1"));
+    CHECK_EQ(groups.Items()[0].Find(L"rows")->Items()[0].Find(L"tools")->Items().size(), size_t{ 2 });
     given.Projects[0].Closed = true;
     rows = given.Rows();
     CHECK_EQ(rows[0].Waiting, 1);

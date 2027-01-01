@@ -9,6 +9,7 @@
 #include "Programs.h"
 #include "Settings.h"
 #include "Strings.h"
+#include "Times.h"
 #include "Trace.h"
 
 namespace Agentur
@@ -24,6 +25,9 @@ namespace Agentur
         /// The files for the agents' tools are written less often, and hold so much.
         constexpr ULONGLONG LogEvery = 2000;
         constexpr size_t LoggedLines = 400;
+        /// What they have written is saved so often while they write, in case
+        /// Agentur is cut off, and always when their shells end.
+        constexpr ULONGLONG SaveEvery = 30'000;
 
         std::wstring Data() { return Core::AppSettings::DefaultDirectory(); }
 
@@ -105,15 +109,40 @@ namespace Agentur
         }
     }
 
-    Terminals::Terminals(winrt::Windows::System::DispatcherQueue const& dispatcher, Jobs jobs, std::function<void(Value const&)> send)
-        : m_dispatcher(dispatcher), m_jobs(std::move(jobs)), m_send(std::move(send))
+    Terminals::Terminals(winrt::Windows::System::DispatcherQueue const& dispatcher, Jobs jobs, Stored stored, std::function<void(Value const&)> send)
+        : m_dispatcher(dispatcher), m_jobs(std::move(jobs)), m_stored(std::move(stored)), m_send(std::move(send))
     {
+        m_stored([this](Core::Store::Store& store)
+        {
+            for (auto const& record : store.Terminals())
+            {
+                auto terminal = std::make_unique<Terminal>();
+                terminal->Id = record.Id;
+                terminal->Project = record.Project;
+                terminal->Number = record.Number;
+                terminal->Title = record.Title;
+                terminal->Renamed = record.Renamed;
+                terminal->Asked = record.Asked;
+                terminal->At = record.Folder;
+                terminal->Created = record.Created;
+                terminal->Used = record.Used;
+                terminal->Pinned = record.Pinned;
+                terminal->Hidden = record.Hidden;
+                terminal->Conversation = record.Conversation;
+                terminal->Before = terminal->Worked = true;
+                terminal->Past = store.Output(record.Id);
+                terminal->Screen.Feed(Core::Json::ToUtf8(terminal->Past));
+                terminal->Saved = terminal->Logged = terminal->Screen.Changes();
+                m_all.push_back(std::move(terminal));
+            }
+        });
         m_timer = m_dispatcher.CreateTimer();
         m_timer.Interval(Every);
         m_timer.IsRepeating(false);
         m_timer.Tick([this](auto&&, auto&&)
         {
-            if (auto watched = Find(m_watched); watched && watched->Kept.Whole() != watched->Sent) SendOutput(*watched, false);
+            for (auto const& id : m_watched)
+                if (auto watched = Find(id); watched && watched->Kept.Whole() != watched->Sent) SendOutput(*watched, false);
         });
         m_busyTimer = m_dispatcher.CreateTimer();
         m_busyTimer.Interval(std::chrono::seconds(1));
@@ -135,7 +164,7 @@ namespace Agentur
         m_alive.reset();
         m_timer.Stop();
         m_busyTimer.Stop();
-        for (auto& each : m_all) each->Console.reset();
+        for (auto& each : m_all) End(*each);
         std::error_code none;
         std::filesystem::remove(Core::Terminal::StatePath(Data()), none);
         std::filesystem::remove_all(Core::Terminal::LogFolder(Data()), none);
@@ -152,15 +181,17 @@ namespace Agentur
     void Terminals::Projects(std::vector<Core::Store::ProjectRecord> const& projects, std::set<std::wstring> const& gone)
     {
         m_projects = projects;
-        auto before = m_all.size();
+        bool changed = false;
         std::erase_if(m_all, [&](auto const& each)
         {
             auto project = std::find_if(projects.begin(), projects.end(), [&](auto const& one) { return one.Id == each->Project; });
-            bool ends = project == projects.end() || project->Hidden || gone.contains(project->Folder);
-            if (ends) Trace::Log(L"terminals: " + each->Id + L" ended, its project is gone");
-            return ends;
+            if (project != projects.end()) each->Folder = project->Folder;
+            if (!each->Console || (project != projects.end() && !project->Hidden && !gone.contains(project->Folder))) return false;
+            Trace::Log(L"terminals: " + each->Id + L" ended, its project is gone");
+            changed = true;
+            return !End(*each);
         });
-        if (m_all.size() != before) TellAll();
+        if (changed) TellAll();
     }
 
     Value Terminals::Status(Terminal const& terminal) const
@@ -168,11 +199,17 @@ namespace Agentur
         auto status = Value::MakeObject();
         status.Set(L"id", terminal.Id);
         status.Set(L"project", static_cast<double>(terminal.Project));
-        status.Set(L"name", NameOf(terminal));
+        status.Set(L"name", ShownAs(terminal));
+        status.Set(L"title", ShownAs(terminal));
+        status.Set(L"called", NameOf(terminal));
         status.Set(L"failed", terminal.Failed);
         status.Set(L"busy", terminal.Busy);
-        status.Set(L"waits", terminal.Screen.Waits());
-        status.Set(L"folder", terminal.Screen.Folder());
+        status.Set(L"open", terminal.Console != nullptr);
+        status.Set(L"used", terminal.Used);
+        status.Set(L"pinned", terminal.Pinned);
+        status.Set(L"hidden", terminal.Hidden);
+        status.Set(L"waits", terminal.Console && terminal.Screen.Waits());
+        status.Set(L"folder", terminal.Console ? terminal.Screen.Folder() : std::wstring());
         // The last command, once it has ended, as its shell told (Integration).
         auto const& runs = terminal.Screen.Runs();
         if (!runs.empty() && runs.back().Exit)
@@ -202,6 +239,33 @@ namespace Agentur
 
     std::wstring Terminals::NameOf(Terminal const& terminal) const { return Strings::Format(L"TerminalName", { std::to_wstring(terminal.Number) }); }
 
+    std::wstring Terminals::ShownAs(Terminal const& terminal) const
+    {
+        if (terminal.Title.empty()) return NameOf(terminal);
+        if (terminal.Renamed) return terminal.Title;
+        // Of two that are called the same, the later has its number.
+        bool again = std::any_of(m_all.begin(), m_all.end(), [&](auto const& each) { return each->Project == terminal.Project && each->Number < terminal.Number && each->Title == terminal.Title; });
+        return again ? terminal.Title + L" (" + std::to_wstring(terminal.Number) + L")" : terminal.Title;
+    }
+
+    bool Terminals::Entitle(Terminal& terminal, bool ended)
+    {
+        auto const& runs = terminal.Screen.Runs();
+        // Looked for in what it writes until it has told one.
+        if (auto number = runs.empty() || runs.back().Exit ? 0 : runs.back().Number; number != terminal.AddressOf || terminal.Address.empty())
+        {
+            terminal.AddressOf = number;
+            terminal.Address = number ? Core::Terminal::Address(terminal.Screen.Writes()) : std::wstring();
+        }
+        if (ended) terminal.Address.clear();
+        if (terminal.Renamed) return false;
+        auto title = Core::Terminal::TitleOf(runs, terminal.Address, terminal.Before ? std::wstring() : terminal.Asked);
+        // What was done in it before still names it.
+        if (terminal.Before && title.empty()) return false;
+        terminal.Before = false;
+        return std::exchange(terminal.Title, title) != title;
+    }
+
     void Terminals::NobodyLooks() { m_watched.clear(); }
 
     bool Terminals::Take(std::wstring const& type, Value const& message)
@@ -213,6 +277,7 @@ namespace Agentur
             auto opened = Open(project ? static_cast<long long>(project->AsNumber().value_or(0)) : 0);
             // Typed once its shell is there.
             if (opened) opened->Command = Core::Json::ToUtf8(TextOf(message, L"text"));
+            if (opened && !opened->Command.empty()) Touch(*opened);
             return true;
         }
         if (type != CloseTerminal && type != WatchTerminal && type != TerminalInput && type != TerminalSize && type != TerminalRun && type != TerminalComplete && type != TerminalPast) return false;
@@ -220,13 +285,39 @@ namespace Agentur
         if (type == CloseTerminal) Close(id);
         else if (type == WatchTerminal)
         {
-            m_watched = id;
-            if (auto terminal = Find(id)) SendOutput(*terminal, true);
+            if (!Core::Json::IsSet(message, L"on"))
+            {
+                m_watched.erase(id);
+                return true;
+            }
+            auto terminal = Find(id);
+            if (!terminal) return true;
+            m_watched.insert(id);
+            // One from before gets a shell when it is looked at, once its size
+            // is known: at another, the console would draw over what it wrote.
+            if (!terminal->Console && terminal->Sized) Start(*terminal);
+            else SendOutput(*terminal, true);
         }
-        else if (auto terminal = Find(id); terminal && terminal->Console)
+        else if (auto terminal = Find(id); terminal && !terminal->Console && type == TerminalRun)
         {
-            if (type == TerminalInput) terminal->Console->Write(Core::Json::ToUtf8(TextOf(message, L"data")));
-            else if (type == TerminalRun) Run(*terminal, TextOf(message, L"text"));
+            // Typed once its shell is there.
+            Start(*terminal);
+            if (terminal->Console) terminal->Command = Core::Json::ToUtf8(TextOf(message, L"text"));
+            Touch(*terminal);
+        }
+        else if (terminal && (terminal->Console || type == TerminalSize))
+        {
+            if (type == TerminalInput)
+            {
+                terminal->Console->Write(Core::Json::ToUtf8(TextOf(message, L"data")));
+                // A shell that does not tell of its commands.
+                if (!terminal->Screen.Integrated()) Touch(*terminal);
+            }
+            else if (type == TerminalRun)
+            {
+                Run(*terminal, TextOf(message, L"text"));
+                Touch(*terminal);
+            }
             else if (type == TerminalComplete) Complete(*terminal, message);
             else if (type == TerminalPast) SendPast(*terminal);
             else
@@ -237,13 +328,15 @@ namespace Agentur
                     return static_cast<short>(std::clamp(found ? found->AsNumber().value_or(0) : 0.0, static_cast<double>(least), 1000.0));
                 };
                 auto columns = number(L"columns", 10), rows = number(L"rows", 3);
+                terminal->Sized = true;
                 if (columns != terminal->Columns || rows != terminal->Rows)
                 {
                     terminal->Columns = columns;
                     terminal->Rows = rows;
-                    terminal->Console->Resize(columns, rows);
+                    if (terminal->Console) terminal->Console->Resize(columns, rows);
                     terminal->Screen.Resize(rows, columns);
                 }
+                if (!terminal->Console && !terminal->Failed && m_watched.contains(id)) Start(*terminal);
             }
         }
         return true;
@@ -256,7 +349,7 @@ namespace Agentur
         int number = 1;
         int there = 0;
         for (auto const& each : m_all)
-            if (each->Project == id) ++there;
+            if (each->Project == id && each->Console) ++there;
         if (there >= Core::Terminal::Most) return nullptr;
         // The lowest number not taken in the project.
         while (std::any_of(m_all.begin(), m_all.end(), [&](auto const& each) { return each->Project == id && each->Number == number; })) ++number;
@@ -265,20 +358,48 @@ namespace Agentur
         terminal->Id = Core::Terminal::IdOf(id, number);
         terminal->Project = id;
         terminal->Number = number;
+        terminal->Folder = terminal->At = project->Folder;
+        terminal->Created = terminal->Used = Core::Time::Now();
+        auto opened = terminal->Id;
+        auto made = terminal.get();
+        m_all.push_back(std::move(terminal));
+        Start(*made);
+        TellAll(show ? opened : std::wstring());
+        return made;
+    }
+
+    void Terminals::Start(Terminal& started)
+    {
+        auto terminal = &started;
+        auto project = std::find_if(m_projects.begin(), m_projects.end(), [&](auto const& each) { return each.Id == terminal->Project && !each.Hidden; });
+        if (project == m_projects.end() || terminal->Console) return;
+        // The project's folder is gone: what was written can be read all the same.
+        if (terminal->Before && !IsFolder(project->Folder)) return SendOutput(*terminal, true);
+        auto open = std::count_if(m_all.begin(), m_all.end(), [&](auto const& each) { return each->Project == terminal->Project && each->Console; });
+        if (open >= Core::Terminal::Most) return SendOutput(*terminal, true);
         terminal->Folder = project->Folder;
+        terminal->Failed = false;
+        terminal->Kept = {};
+        terminal->Sent = 0;
         terminal->Screen = Core::Terminal::Screen(terminal->Rows, terminal->Columns);
 
         auto [program, arguments] = Shell();
         Native::PseudoConsole::Options options;
         options.Program = program;
         options.Arguments = WithIntegration(program, arguments);
-        options.Folder = IsFolder(project->Folder) ? project->Folder : std::wstring();
+        options.Folder = IsFolder(terminal->At) ? terminal->At : IsFolder(project->Folder) ? project->Folder : std::wstring();
         {
             std::error_code none;
             std::filesystem::create_directories(Core::Terminal::KeysPath(Data()), none);
             // One with this number may have been here before.
-            for (auto ending : { L".ask", L".done", L".line", L".shell", L".say", L".said" }) std::filesystem::remove(KeysOf(terminal->Id) + ending, none);
+            for (auto ending : { L".ask", L".done", L".line", L".shell", L".say", L".said", L".past" }) std::filesystem::remove(KeysOf(terminal->Id) + ending, none);
         }
+        // The console begins empty. The shell writes in it what was there before,
+        // so that the console knows of it and it stands over the prompt.
+        terminal->Above = !terminal->Past.empty();
+        terminal->Held = terminal->Above && _wcsicmp(std::filesystem::path(program).filename().c_str(), L"cmd.exe") != 0 &&
+                                 Core::Terminal::PutFile(KeysOf(terminal->Id) + L".past", Core::Json::ToUtf8(terminal->Past))
+                             ? GetTickCount64() : 0;
         options.Environment = { { L"TERM_PROGRAM", L"Agentur" }, { L"COLORTERM", L"truecolor" }, { L"AGENTUR_TERMINAL", KeysOf(terminal->Id) } };
         options.Within = m_jobs(*project);
         options.Columns = terminal->Columns;
@@ -286,33 +407,47 @@ namespace Agentur
         auto alive = std::weak_ptr(m_alive);
         auto dispatcher = m_dispatcher;
         auto key = terminal->Id;
-        options.Output = [this, alive, dispatcher, key](std::string_view bytes)
+        auto shell = terminal->Shell = ++m_shells;
+        options.Output = [this, alive, dispatcher, key, shell](std::string_view bytes)
         {
-            dispatcher.TryEnqueue([this, alive, key, bytes = std::string(bytes)]
+            dispatcher.TryEnqueue([this, alive, key, shell, bytes = std::string(bytes)]
             {
                 if (!alive.lock()) return;
                 auto terminal = Find(key);
-                if (!terminal) return;
+                if (!terminal || terminal->Shell != shell || !terminal->Console) return;
                 terminal->Kept.Feed(bytes);
                 auto before = RunsOf(terminal->Screen);
                 auto answers = terminal->Screen.Answers();
                 terminal->Screen.Feed(bytes);
                 if (terminal->Screen.Answers() != answers) SendCompleted(*terminal);
                 // A command has begun or ended: the window shows the one that failed.
-                if (RunsOf(terminal->Screen) != before) TellAll();
+                if (RunsOf(terminal->Screen) != before)
+                {
+                    if (!terminal->Screen.Folder().empty()) terminal->At = terminal->Screen.Folder();
+                    Entitle(*terminal);
+                    // A command, and not only that the shell is there.
+                    if (!terminal->Screen.Runs().empty()) Touch(*terminal);
+                    TellAll();
+                }
                 // The shell is there: what an agent asked for is typed now.
                 if (!terminal->Command.empty() && terminal->Console) terminal->Console->Write(std::exchange(terminal->Command, {}) + "\r");
                 if (!terminal->Said.empty()) PutSaid(*terminal);
-                if (key == m_watched) Soon();
+                if (terminal->Above && !IsFile(KeysOf(key) + L".past") && terminal->Screen.Integrated())
+                {
+                    terminal->Above = false;
+                    terminal->Held = 0;
+                    if (m_watched.contains(key)) SendOutput(*terminal, true);
+                }
+                if (m_watched.contains(key)) Soon();
             });
         };
-        options.Closed = [this, alive, dispatcher, key]
+        options.Closed = [this, alive, dispatcher, key, shell]
         {
-            dispatcher.TryEnqueue([this, alive, key]
+            dispatcher.TryEnqueue([this, alive, key, shell]
             {
                 if (!alive.lock()) return;
-                // Its shell has ended, so it closes, as a terminal does.
-                if (auto terminal = Find(key); terminal && terminal->Console)
+                // Its shell has ended, as with exit.
+                if (auto terminal = Find(key); terminal && terminal->Console && terminal->Shell == shell)
                 {
                     Trace::Log(L"terminals: " + key + L" ended by itself");
                     Close(key);
@@ -324,16 +459,14 @@ namespace Agentur
         {
             Trace::Log(L"terminals: " + terminal->Id + L" could not start, " + std::to_wstring(terminal->Console->Error()));
             terminal->Console.reset();
+            terminal->Held = 0;
             terminal->Failed = true;
             terminal->Kept.Feed("\x1b[31m" + Core::Json::ToUtf8(Strings::Format(L"TerminalNoStart", { std::filesystem::path(program).filename().wstring() })) + "\x1b[0m\r\n");
         }
         else Trace::Log(L"terminals: " + terminal->Id + L" started");
-        auto opened = terminal->Id;
-        auto made = terminal.get();
-        m_all.push_back(std::move(terminal));
         if (!m_busyTimer.IsRunning()) m_busyTimer.Start();
-        TellAll(show ? opened : std::wstring());
-        return made;
+        if (m_watched.contains(terminal->Id)) SendOutput(*terminal, true);
+        TellAll();
     }
 
     void Terminals::Close(std::wstring const& id)
@@ -341,22 +474,171 @@ namespace Agentur
         auto found = std::find_if(m_all.begin(), m_all.end(), [&](auto const& each) { return each->Id == id; });
         if (found == m_all.end()) return;
         Trace::Log(L"terminals: " + id + L" closed");
-        // With all that it started.
+        if (!End(**found)) m_all.erase(found);
+        m_watched.erase(id);
+        TellAll();
+    }
+
+    bool Terminals::End(Terminal& terminal)
+    {
+        // With all that it started. Not in Find's way: what it still writes is dropped.
+        bool ran = terminal.Console != nullptr;
+        Entitle(terminal, true);
+        terminal.Console.reset();
+        terminal.Busy = terminal.Failed = false;
+        terminal.Said.clear();
+        terminal.Command.clear();
+        // Nothing was done in it: as a conversation in which nothing was said.
+        if (!terminal.Worked && !terminal.Renamed && !terminal.Pinned) return false;
+        if (!ran) return true;
+        terminal.Before = true;
+        terminal.Past = Painted(terminal);
+        terminal.Above = false;
+        terminal.Held = 0;
+        Keep(terminal);
+        m_stored([&](Core::Store::Store& store) { store.PutOutput(terminal.Id, terminal.Past); });
+        terminal.Kept = {};
+        terminal.Sent = 0;
+        terminal.Screen = Core::Terminal::Screen(terminal.Rows, terminal.Columns);
+        terminal.Screen.Feed(Core::Json::ToUtf8(terminal.Past));
+        terminal.Saved = terminal.Logged = terminal.Screen.Changes();
+        return true;
+    }
+
+    std::wstring Terminals::Painted(Terminal const& terminal) const
+    {
+        auto text = (terminal.Above ? terminal.Past : std::wstring()) + terminal.Screen.Painted();
+        // The latest of it, from the start of a line.
+        constexpr size_t most = 512 * 1024;
+        if (text.size() > most) text.erase(0, (std::min)(text.find(L'\n', text.size() - most), text.size() - 1) + 1);
+        return text;
+    }
+
+    void Terminals::Touch(Terminal& terminal)
+    {
+        terminal.Used = Core::Time::Now();
+        terminal.Worked = true;
+        terminal.Hidden = false;
+        Keep(terminal);
+    }
+
+    Core::Store::TerminalRecord Terminals::RecordOf(Terminal const& t) const
+    {
+        return { t.Id, t.Project, t.Number, t.Title, t.Renamed, t.Asked, t.At, t.Created, t.Used, t.Pinned, t.Hidden, t.Conversation };
+    }
+
+    void Terminals::Keep(Terminal& terminal, bool output)
+    {
+        if (!terminal.Worked && !terminal.Renamed && !terminal.Pinned) return;
+        m_stored([&](Core::Store::Store& store)
+        {
+            store.Put(RecordOf(terminal));
+            if (output) store.PutOutput(terminal.Id, Painted(terminal));
+        });
+        if (output) terminal.Saved = terminal.Screen.Changes();
+    }
+
+    std::vector<std::pair<std::wstring, std::wstring>> Terminals::Tied() const
+    {
+        std::vector<std::pair<std::wstring, std::wstring>> all;
+        for (auto const& each : m_all)
+            if (!each->Conversation.empty()) all.emplace_back(each->Id, each->Conversation);
+        return all;
+    }
+
+    void Terminals::Rename(std::wstring const& id, std::wstring const& title)
+    {
+        auto terminal = Find(id);
+        if (!terminal || title.empty()) return;
+        terminal->Title = title;
+        terminal->Renamed = true;
+        Keep(*terminal);
+        TellAll();
+    }
+
+    void Terminals::Pin(std::wstring const& id, bool on)
+    {
+        auto terminal = Find(id);
+        if (!terminal) return;
+        terminal->Pinned = on;
+        Keep(*terminal);
+        TellAll();
+    }
+
+    void Terminals::Hide(std::wstring const& id, bool on)
+    {
+        auto terminal = Find(id);
+        if (!terminal) return;
+        terminal->Hidden = on;
+        Keep(*terminal);
+        if (on && !terminal->Busy) return Close(id);
+        TellAll();
+    }
+
+    void Terminals::Delete(std::wstring const& id)
+    {
+        auto found = std::find_if(m_all.begin(), m_all.end(), [&](auto const& each) { return each->Id == id; });
+        if (found == m_all.end()) return;
         auto gone = std::move(*found);
         m_all.erase(found);
-        gone.reset();
-        if (m_all.empty()) m_busyTimer.Stop();
+        gone->Console.reset();
+        m_stored([&](Core::Store::Store& store) { store.DeleteTerminal(id); });
+        std::error_code none;
+        std::filesystem::remove(FileOf(id), none);
+        m_watched.erase(id);
+        Trace::Log(L"terminals: " + id + L" deleted");
         TellAll();
+    }
+
+    std::vector<Terminals::Hit> Terminals::Search(std::vector<std::wstring> const& words) const
+    {
+        auto find = [](std::wstring const& text, std::wstring const& word) -> std::pair<size_t, size_t>
+        {
+            int length = 0;
+            auto at = FindNLSStringEx(LOCALE_NAME_USER_DEFAULT, FIND_FROMSTART | LINGUISTIC_IGNORECASE | LINGUISTIC_IGNOREDIACRITIC, text.c_str(), static_cast<int>(text.size()),
+                                      word.c_str(), static_cast<int>(word.size()), &length, nullptr, nullptr, 0);
+            return at < 0 ? std::pair(std::wstring::npos, size_t{ 0 }) : std::pair(static_cast<size_t>(at), static_cast<size_t>(length));
+        };
+        std::vector<Hit> hits;
+        for (auto const& each : m_all)
+        {
+            if (each->Hidden || (!each->Worked && !each->Renamed && !each->Pinned)) continue;
+            Hit hit{ each->Id, each->Project, each->Used, each->Busy, {} };
+            auto name = ShownAs(*each);
+            if (!std::all_of(words.begin(), words.end(), [&](auto const& word) { return find(name, word).first != std::wstring::npos; }))
+            {
+                auto text = each->Screen.Text(Core::Terminal::Screen::MostLines);
+                if (!std::all_of(words.begin(), words.end(), [&](auto const& word) { return find(text, word).first != std::wstring::npos; })) continue;
+                auto [at, length] = find(text, words.front());
+                auto from = text.rfind(L'\n', at);
+                from = from == std::wstring::npos ? 0 : from + 1;
+                // A long line from a little before it.
+                if (at - from > 40) from = at - 40;
+                auto to = (std::min)((std::min)(text.find(L'\n', at + length), text.size()), at + length + 160);
+                hit.Line = text.substr(from, at - from) + L"\x2" + text.substr(at, length) + L"\x3" + text.substr(at + length, to - at - length);
+            }
+            hits.push_back(std::move(hit));
+        }
+        std::stable_sort(hits.begin(), hits.end(), [](auto const& a, auto const& b) { return a.Used > b.Used; });
+        return hits;
     }
 
     void Terminals::SendOutput(Terminal& terminal, bool whole)
     {
+        // Its shell is starting: what was there before stands meanwhile.
+        bool held = terminal.Held != 0;
+        if (held && !whole) return;
         // The window has missed some, and begins again from what is kept.
         if (terminal.Sent < terminal.Kept.First()) whole = true;
         auto message = Link::Make(Link::Type::TerminalOutput);
         message.Set(L"id", terminal.Id);
-        message.Set(L"data", terminal.Kept.From(whole ? terminal.Kept.First() : terminal.Sent));
+        message.Set(L"data", held ? std::wstring() : terminal.Kept.From(whole ? terminal.Kept.First() : terminal.Sent));
         message.Set(L"whole", whole);
+        if (whole)
+        {
+            message.Set(L"past", terminal.Above || !terminal.Console ? terminal.Past : std::wstring());
+            message.Set(L"open", terminal.Console != nullptr && !held);
+        }
         m_send(message);
         terminal.Sent = terminal.Kept.Whole();
     }
@@ -422,18 +704,33 @@ namespace Agentur
         for (auto& each : m_all)
         {
             bool busy = each->Console && each->Console->Processes() > 1;
-            changed = changed || busy != each->Busy;
+            bool named = Entitle(*each);
+            changed = changed || named || busy != each->Busy;
             each->Busy = busy;
+            if (named) Keep(*each);
+            // One's profile takes long, and may ask something.
+            if (each->Held && GetTickCount64() - each->Held > 4000)
+            {
+                each->Held = 0;
+                if (m_watched.contains(each->Id)) SendOutput(*each, true);
+            }
             PutSaid(*each);
         }
+        if (GetTickCount64() - m_savedAt >= SaveEvery)
+        {
+            m_savedAt = GetTickCount64();
+            for (auto& each : m_all)
+                if (each->Console && each->Screen.Changes() != each->Saved) Keep(*each, true);
+        }
         if (changed) TellAll();
+        if (std::none_of(m_all.begin(), m_all.end(), [](auto const& each) { return each->Console != nullptr; })) m_busyTimer.Stop();
     }
 
     void Terminals::WriteState()
     {
         std::vector<Core::Terminal::Told> all;
         for (auto const& each : m_all)
-            if (each->Console) all.push_back({ each->Folder, NameOf(*each), each->Busy, each->Took, FileOf(each->Id), Core::Terminal::Summary(each->Screen.Runs()), each->Conversation });
+            if (each->Console) all.push_back({ each->Folder, NameOf(*each), each->Busy, each->Took, FileOf(each->Id), Core::Terminal::Summary(each->Screen.Runs()), each->Conversation, each->Title.empty() ? std::wstring() : ShownAs(*each) });
         auto text = all.empty() ? std::string() : Core::Terminal::Write(all);
         if (text == m_stateText) return;
         auto path = Core::Terminal::StatePath(Data());
@@ -450,7 +747,7 @@ namespace Agentur
         bool made = false;
         for (auto& each : m_all)
         {
-            if (each->Screen.Changes() == each->Logged) continue;
+            if (!each->Console || each->Screen.Changes() == each->Logged) continue;
             if (!std::exchange(made, true))
             {
                 std::error_code none;
@@ -472,7 +769,7 @@ namespace Agentur
             }
             Terminal* terminal = nullptr;
             for (auto& each : m_all)
-                if (each->Project == project->Id && each->Console && _wcsicmp(NameOf(*each).c_str(), request.Name.c_str()) == 0) terminal = each.get();
+                if (each->Project == project->Id && each->Console && (_wcsicmp(NameOf(*each).c_str(), request.Name.c_str()) == 0 || _wcsicmp(ShownAs(*each).c_str(), request.Name.c_str()) == 0)) terminal = each.get();
             if (request.What == L"stop")
             {
                 // As Ctrl+C in it.
@@ -487,6 +784,7 @@ namespace Agentur
                 {
                     terminal = Open(project->Id, false);
                     if (terminal && terminal->Console) terminal->Command = Core::Json::ToUtf8(request.Command);
+                    if (terminal) Touch(*terminal);
                 }
                 Trace::Log(L"terminals: an agent ran a command in " + (terminal ? terminal->Id : std::wstring(L"none")));
                 if (terminal) terminal->Took = request.Token;
@@ -500,16 +798,26 @@ namespace Agentur
         auto found = Find(terminal);
         if (!found || found->Conversation == conversation) return;
         found->Conversation = conversation;
+        Keep(*found);
         WriteState();
     }
 
-    void Terminals::Say(std::wstring const& terminal, std::wstring const& text, bool user)
+    void Terminals::Say(std::wstring const& terminal, std::wstring const& text, std::wstring const& agent)
     {
         auto found = Find(terminal);
-        auto shown = Core::Terminal::Spoken(text, user);
-        if (!found || !found->Console || shown.empty()) return;
+        auto shown = Core::Terminal::Spoken(text, agent);
+        if (!found || shown.empty()) return;
+        if (!found->Console) Start(*found);
+        if (!found->Console) return;
         if (found->Said.empty()) found->SaidAt = GetTickCount64();
         found->Said += shown;
+        if (agent.empty())
+        {
+            found->Asked = text;
+            Entitle(*found);
+            Touch(*found);
+            TellAll();
+        }
         PutSaid(*found);
     }
 
@@ -548,7 +856,7 @@ namespace Agentur
         std::vector<std::wstring> all;
         for (auto const& each : m_all)
             if (each->Console && each->Console->Processes() > 1)
-                all.push_back(Strings::Format(L"TerminalQuit", { Strings::Format(L"TerminalName", { std::to_wstring(each->Number) }),
+                all.push_back(Strings::Format(L"TerminalQuit", { ShownAs(*each),
                                                                  std::filesystem::path(each->Folder).filename().wstring() }));
         return all;
     }

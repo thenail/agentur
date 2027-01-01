@@ -16,7 +16,8 @@ namespace Agentur::Core::Todo
     /// The list has the items of every project, so a number is not enough. A
     /// line's key is "todo 12|C:\Dev\Park", and its buttons' "start 12|...",
     /// "done 12|...", "delete 12|..." and "undo 12|...". That for all of several
-    /// steps is "start group 12|...", with the first of them. unread are the
+    /// steps is "start group 12|...", with the first of them, and for all
+    /// that is left of a feature "start feature 12|...". unread are the
     /// projects whose list could not be read, and bare those that have none:
     /// they are last, each a line "fill 0|..." that is pressed as a button.
     Json::Value Page(List const& list, std::wstring const& today, double now, Chat::Say const& say, std::wstring const& language, std::vector<std::wstring> const& unread = {}, std::vector<std::wstring> const& bare = {});
@@ -46,4 +47,8 @@ namespace Agentur::Core::Todo
     /// one is a part of.
     std::wstring MessageFor(Item const& item, Chat::Say const& say);
     std::wstring MessageForGroup(List const& list, Item const& one, Chat::Say const& say);
+    std::wstring MessageForFeature(List const& list, Item const& one, Chat::Say const& say);
+
+    /// Whether two features are the same one: agents write them in their own way.
+    bool SameFeature(std::wstring const& a, std::wstring const& b);
 }

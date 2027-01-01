@@ -3,6 +3,7 @@
 #include "Times.h"
 #include <filesystem>
 #include <fstream>
+#include <map>
 
 namespace Agentur::Core::Todo
 {
@@ -12,6 +13,9 @@ namespace Agentur::Core::Todo
     namespace
     {
         constexpr size_t MostText = 20'000;
+        /// Of all texts in one answer. Agents are not given an answer that is too
+        /// long, and then know nothing of the list.
+        constexpr size_t MostTexts = 12'000;
 
         Value Object(std::initializer_list<std::pair<wchar_t const*, Value>> members)
         {
@@ -54,20 +58,24 @@ namespace Agentur::Core::Todo
                         L"Use it too when only the user can do something, and when something is to be done or checked on a later day. Look at the list first, and do not add what is there.";
             auto due = Field(L"string", L"The day on which it is to be done or checked, YYYY-MM-DD. Leave it out when there is none; never invent one.");
             auto group = Field(L"string", L"A short name that the steps to one end have in common, in the order they are to be done, such as \"Version 1.0.2 to the iPads\". Leave it out for a single item.");
+            auto feature = Field(L"string", L"The part of the project it is about, in one to three words, as the user would name it: \"Terminals\", \"Sign-in\", \"Store release\". The user sees the list by these, so keep them few and broad: "
+                                            L"take one that list shows when it fits, and make a new one only when none does. Not the change itself; that is group.");
             auto title = Field(L"string", L"What to do, short and in the language the user writes in.");
             auto text = Field(L"string", L"Markdown. All that whoever does it later has to know, without this conversation: why, how, commands, paths and links. No passwords or keys.");
             auto who = Object({ { L"type", L"string" }, { L"enum", Array({ L"user", L"agent" }) }, { L"description", L"\"user\" when only the user can do it, with their hands, devices, accounts or judgement. Otherwise \"agent\"." } });
             auto number = Field(L"integer", L"The item's number.");
             return Array({
-                Tool(L"list", L"The user's to-do list for this project: what is left to do.",
-                     Object({ { L"done", Field(L"boolean", L"Also what was done lately.") } }), Array({}), true),
+                Tool(L"list", L"The user's to-do list for this project: what is left to do. A long list comes without the items' texts: ask for those you need with numbers.",
+                     Object({ { L"numbers", Object({ { L"type", L"array" }, { L"items", Object({ { L"type", L"integer" } }) }, { L"description", L"Only these items, with their texts." } }) },
+                              { L"done", Field(L"boolean", L"Also what was done lately.") } }), Array({}), true),
                 Tool(L"add", adds.c_str(),
                      Object({ { L"items", Object({ { L"type", L"array" }, { L"items", Object({ { L"type", L"object" },
-                                  { L"properties", Object({ { L"title", title }, { L"text", text }, { L"due", due }, { L"who", who }, { L"group", group } }) },
-                                  { L"required", Array({ L"title", L"who" }) } }) } }) } }), Array({ L"items" }), false),
-                Tool(L"change", L"Changes an item. Only what is given is changed; an empty due, group or text takes it away.",
-                     Object({ { L"number", number }, { L"title", title }, { L"text", text }, { L"due", due }, { L"who", who }, { L"group", group },
-                              { L"done", Field(L"boolean", L"false when it turned out not to be done after all.") } }), Array({ L"number" }), false),
+                                  { L"properties", Object({ { L"title", title }, { L"text", text }, { L"due", due }, { L"who", who }, { L"feature", feature }, { L"group", group } }) },
+                                  { L"required", Array({ L"title", L"who", L"feature" }) } }) } }) } }), Array({ L"items" }), false),
+                Tool(L"change", L"Changes an item, or several in the same way. Only what is given is changed; an empty due, feature, group or text takes it away.",
+                     Object({ { L"number", number }, { L"numbers", Object({ { L"type", L"array" }, { L"items", Object({ { L"type", L"integer" } }) }, { L"description", L"Instead of number: several items, such as to give all of them one feature." } }) },
+                              { L"title", title }, { L"text", text }, { L"due", due }, { L"who", who }, { L"feature", feature }, { L"group", group },
+                              { L"done", Field(L"boolean", L"false when it turned out not to be done after all.") } }), Array({}), false),
                 Tool(L"finish", L"Marks items as done, as soon as they are, or when they are no longer needed.",
                      Object({ { L"numbers", Object({ { L"type", L"array" }, { L"items", Object({ { L"type", L"integer" } }) } }) } }), Array({ L"numbers" }), false),
             });
@@ -88,6 +96,7 @@ namespace Agentur::Core::Todo
                    L"When you have changed what the project delivers, however little, look for how it is released (files such as RELEASE, README, CLAUDE.md or AGENTS.md, a docs folder, build scripts) and add each step that is left, as one group. " + release + L"\n"
                    L"- What only the user can do.\n"
                    L"- What is to be done, checked or taken away on a later day. Give the day.\n\n"
+                   L"Give each item a feature: the part of the project it is about. The user reads the list by them, so a project has only a few, broad ones. When list says that items have none, sort those too, several at once with change.\n\n"
                    L"Before you end a turn in which you changed something or settled something, bring the list up to date: finish what is done or no longer needed, change what is different, add what is new. "
                    L"Call list first, so that nothing is there twice. Do not add what you are about to do now, loose ideas, or tasks the project keeps in files of its own. "
                    L"You need not ask before you change the list; say in a few words what you changed.\n\n"
@@ -95,14 +104,16 @@ namespace Agentur::Core::Todo
                    + (project.empty() ? std::wstring() : L"This project is " + project + L".");
         }
 
-        std::wstring Told(Item const& item)
+        std::wstring Told(Item const& item, bool withText = true)
         {
             auto text = L"#" + std::to_wstring(item.Number) + (item.Done > 0 ? L" [done] " : L" ") + item.Title;
             auto add = [&, first = true](std::wstring const& more) mutable { text += (first ? L" (" : L"; ") + more; first = false; };
             add(item.ForUser ? L"for the user" : L"for an agent");
             if (!item.Due.empty()) add(L"due " + item.Due);
+            if (!item.Feature.empty()) add(L"feature: " + item.Feature);
             if (!item.Group.empty()) add(L"part of: " + item.Group);
             text += L")\n";
+            if (!withText) return text;
             for (size_t at = 0; at < item.Text.size();)
             {
                 auto end = (std::min)(item.Text.size(), item.Text.find(L'\n', at));
@@ -127,6 +138,7 @@ namespace Agentur::Core::Todo
             if (given.Find(L"title")) item.Title = OneLine(TextOf(given, L"title"));
             if (given.Find(L"text")) item.Text = TextOf(given, L"text").substr(0, MostText);
             if (given.Find(L"group")) item.Group = OneLine(TextOf(given, L"group"));
+            if (given.Find(L"feature")) item.Feature = OneLine(TextOf(given, L"feature"));
             if (given.Find(L"who")) item.ForUser = TextOf(given, L"who") == L"user";
             if (given.Find(L"due"))
             {
@@ -135,6 +147,24 @@ namespace Agentur::Core::Todo
             }
             if (item.Title.empty()) return L"An item needs a title.";
             return {};
+        }
+
+        /// The features there are, and which items have none.
+        std::wstring AboutFeatures(List const& list)
+        {
+            std::map<std::wstring, int> features;
+            std::wstring without;
+            for (auto const& item : list.Items)
+            {
+                if (item.Done > 0) continue;
+                if (!item.Feature.empty()) ++features[item.Feature];
+                else without += (without.empty() ? L"#" : L", #") + std::to_wstring(item.Number);
+            }
+            std::wstring text;
+            for (auto const& [name, count] : features) text += (text.empty() ? L"\nFeatures on the list: " : L", ") + name + L" (" + std::to_wstring(count) + L")";
+            if (!text.empty()) text += L".\n";
+            if (!without.empty()) text += L"\nWithout a feature: " + without + L". The user sees the list by feature, so sort them now, also when you were asked for something else about the list: call change once for each feature, with the numbers of all its items. Their titles are enough to go by.\n";
+            return text;
         }
 
         constexpr wchar_t NotWritten[] = L"The list could not be read or written. Nothing was changed.";
@@ -205,9 +235,25 @@ namespace Agentur::Core::Todo
             if (!list) return { NotWritten, true };
             bool done = Json::IsSet(given, L"done");
             std::wstring text;
+            if (auto numbers = given.Find(L"numbers"); numbers && !numbers->Items().empty())
+            {
+                for (auto const& each : numbers->Items())
+                {
+                    auto number = each.AsInt().value_or(0);
+                    auto item = list->Find(number);
+                    text += item ? Told(*item) : L"There is no item " + std::to_wstring(number) + L".\n";
+                }
+                return { text, false };
+            }
+            size_t texts = 0;
             for (auto const& item : list->Items)
-                if (done || item.Done <= 0) text += Told(item);
-            return { L"Today is " + Today() + L".\n" + (text.empty() ? L"There is nothing on the list.\n" : text) +
+                if (done || item.Done <= 0) texts += item.Text.size();
+            bool whole = texts <= MostTexts;
+            for (auto const& item : list->Items)
+                if (done || item.Done <= 0) text += Told(item, whole);
+            if (!whole) text = L"\nThe list is long, so these are without their texts. Call list with numbers to read those of some.\n" + text;
+            // What is to be done about the list comes first: the end may be cut off.
+            return { L"Today is " + Today() + L".\n" + AboutFeatures(*list) + (text.empty() ? L"There is nothing on the list.\n" : L"\n" + text) +
                      L"\nThe list does not know of what was done in this conversation. If it changed what the project delivers, the steps until that reaches its users are to be added, unless they are above. " + AboutRelease(m_project), false };
         }
         if (tool == L"add")
@@ -238,21 +284,30 @@ namespace Agentur::Core::Todo
         }
         if (tool == L"change")
         {
-            auto number = given.Find(L"number");
-            std::wstring text, wrong = L"There is no item with that number.";
+            std::vector<int> numbers;
+            if (auto one = given.Find(L"number")) numbers.push_back(one->AsInt().value_or(0));
+            if (auto several = given.Find(L"numbers"))
+                for (auto const& each : several->Items()) numbers.push_back(each.AsInt().value_or(0));
+            if (numbers.empty()) return { L"No number was given.", true };
+            std::wstring text, wrong;
             bool written = m_file.Change([&](List& list)
             {
-                auto item = list.Find(number ? number->AsInt().value_or(0) : 0);
-                if (!item) return;
-                auto fresh = *item;
-                wrong = Take(fresh, given);
-                if (!wrong.empty()) return;
-                if (auto done = given.Find(L"done")) fresh.Done = !done->AsBool().value_or(false) ? 0 : fresh.Done > 0 ? fresh.Done : now;
-                *item = fresh;
-                text = L"Changed: " + Told(fresh);
+                // All of them or none.
+                auto changed = list;
+                for (auto number : numbers)
+                {
+                    auto item = changed.Find(number);
+                    if (!item) wrong = L"There is no item " + std::to_wstring(number) + L".";
+                    else wrong = Take(*item, given);
+                    if (!wrong.empty()) return;
+                    if (auto done = given.Find(L"done")) item->Done = !done->AsBool().value_or(false) ? 0 : item->Done > 0 ? item->Done : now;
+                    // Of several only which: their texts are long.
+                    text += numbers.size() == 1 ? L"Changed: " + Told(*item) : L"Changed: #" + std::to_wstring(number) + L" " + item->Title + L"\n";
+                }
+                list = std::move(changed);
             });
             if (!written) return { NotWritten, true };
-            return wrong.empty() ? std::pair{ text, false } : std::pair{ wrong, true };
+            return wrong.empty() ? std::pair{ text, false } : std::pair{ wrong + L" Nothing was changed.", true };
         }
         if (tool == L"finish")
         {

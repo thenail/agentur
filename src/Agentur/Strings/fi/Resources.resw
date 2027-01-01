@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>Agentur-sovelluksen siitä tallentamat tiedot poistetaan, se ei näy enää luettelossa, ja siinä työskentelevä agentti pysäytetään. Agentin omaan kopioon tässä tietokoneessa ei kosketa.</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>Sen tulosteet ja sen alla käyty keskustelu poistetaan, ja siinä käynnissä olevat ohjelmat pysäytetään.</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>Poistetut keskustelut</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Käy läpi tämän projektin asiakirjat ja muistiinpanot ja lisää tehtävälistaani se, mitä on vielä tekemättä, ja kaikki, millä on päivämäärä. Jätä pois jo tehdyt asiat ja ne, jotka projekti pitää omina tehtävinään. Älä muuta mitään muuta.</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>Päivitä tämän projektin tehtävälistani. Anna jokaiselle kohdalle ominaisuus eli se projektin osa, jota se koskee, ja pidä ominaisuudet harvoina ja laajoina. Vertaa kohtia koodiin, dokumentteihin ja viimeisimpiin muutoksiin: merkitse valmiiksi se, mikä on tehty tai mitä ei enää tarvita, korjaa se, mikä ei enää pidä paikkaansa, ja lisää se, mikä on vielä tekemättä. Kerro lopuksi lyhyesti, mitä muutit.</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Tili</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>Täydennykset</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>Aloita valitsemalla agentti</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur toimii valitsemasi agentin kanssa. Yksi riittää, ja voit lisätä muita myöhemmin asetuksissa.</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>Asennus suoritetaan omassa ikkunassaan. Agentur jatkaa itsestään, kun se on valmis.</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>Työtietokoneella organisaatiosi saattaa sallia vain osan näistä. Jos asennus estetään, kysy IT-tuesta, mitä voit käyttää.</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>Anthropicilta. Vaatii Claude-tilauksen tai API-avaimen.</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>GitHubilta. Vaatii GitHub-tilin, jossa on Copilot.</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>Avointa lähdekoodia. Sisältää ilmaisia malleja, jotka eivät vaadi tiliä.</value>
   </data>
 </root>

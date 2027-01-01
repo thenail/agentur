@@ -30,6 +30,9 @@ namespace Agentur::Core::Todo
         bool ForUser{ false };
         /// When, in milliseconds since 1970; Done is 0 until it is.
         double Added{ 0 }, Done{ 0 };
+        /// The part of the project it is about, "Terminals": a few broad ones,
+        /// by which the user sees what is left. Empty until an agent gives it.
+        std::wstring Feature;
         bool operator==(Item const&) const = default;
     };
 

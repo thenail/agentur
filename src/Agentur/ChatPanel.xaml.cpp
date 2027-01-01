@@ -487,7 +487,14 @@ namespace winrt::Agentur::implementation
     Core::Agents::Agent const& ChatPanel::Who() const
     {
         auto status = Status();
-        return Core::Agents::Of(status ? TextOf(*status, L"agent") : m_services ? m_services->Settings.LastAgent : L"");
+        if (status || !m_services) return Core::Agents::Of(status ? TextOf(*status, L"agent") : L"");
+        // As the host will choose.
+        return Core::Agents::Of(Core::Agents::Preferred(m_services->Settings.LastAgent, [this](std::wstring const& id) -> std::optional<bool>
+        {
+            for (auto const& each : m_services->Agents)
+                if (TextOf(each, L"id") == id && TextOf(each, L"state") != L"looking") return TextOf(each, L"state") == L"there";
+            return std::nullopt;
+        }));
     }
 
     Core::Chat::Setting ChatPanel::Words() const
@@ -524,6 +531,10 @@ namespace winrt::Agentur::implementation
 
     std::wstring ChatPanel::Title() const
     {
+        // On the board a terminal has the name it has on the left.
+        if (!Terminal.empty() && m_services)
+            for (auto const& each : m_services->Terminals)
+                if (TextOf(each, L"id") == Terminal) return TextOf(each, L"title");
         auto status = Status();
         auto title = status ? TextOf(*status, L"title") : L"";
         return title.empty() ? Strings::Get(L"NewChat") : title;
@@ -559,7 +570,11 @@ namespace winrt::Agentur::implementation
         if (!id.empty() && std::exchange(m_sendWhenBegun, false) && Empty()) Submit();
     }
 
-    void ChatPanel::FocusComposer() { Composer().Focus(FocusState::Programmatic); }
+    void ChatPanel::FocusComposer()
+    {
+        if (StartPlace().Visibility() == Visibility::Visible && m_firstInstall) m_firstInstall.Focus(FocusState::Programmatic);
+        else Composer().Focus(FocusState::Programmatic);
+    }
 
     void ChatPanel::SetCalm(bool calm)
     {
@@ -588,7 +603,11 @@ namespace winrt::Agentur::implementation
         double wide = ((m_calm && Terminal.empty()) || empty ? 680.0 : 812.0) * ::Agentur::Native::TextScale::Chosen;
         Above().MaxWidth(wide);
         Waits().MaxWidth(wide);
-        Greeting().Visibility(empty ? Visibility::Visible : Visibility::Collapsed);
+        ShowStart();
+        bool choosing = StartPlace().Visibility() == Visibility::Visible;
+        StartAll().MaxWidth(560 * ::Agentur::Native::TextScale::Chosen);
+        Greeting().Visibility(empty && !choosing ? Visibility::Visible : Visibility::Collapsed);
+        Box().Visibility(choosing ? Visibility::Collapsed : Visibility::Visible);
         Below().Height(GridLength{ empty ? 1.0 : 0.0, GridUnitType::Star });
         Box().MaxWidth(wide);
 
@@ -773,26 +792,127 @@ namespace winrt::Agentur::implementation
         }
     }
 
+    bool ChatPanel::NoneThere() const
+    {
+        return m_services && !m_services->Agents.empty() &&
+               std::all_of(m_services->Agents.begin(), m_services->Agents.end(), [](auto const& each) { return TextOf(each, L"state") == L"missing"; });
+    }
+
     bool ChatPanel::ShowMissing(bool told)
     {
         auto const& who = Who();
-        bool missing = told;
-        // Before anything is written, when there is nothing to answer it.
-        for (auto const& each : m_services->Agents)
-            if (TextOf(each, L"id") == who.Id && Empty()) missing = missing || TextOf(each, L"state") == L"missing";
-        if (missing == std::exchange(m_missing, missing) && (!missing || Problem().ActionButton()))
+        std::wstring lacks;
+        // The page to choose one says it all.
+        if (!Choosing())
         {
-            if (missing) Problem().Message(Strings::Format(L"NoAgent", { who.Names.Tool }));
-            return missing;
+            if (told) lacks = L"missing";
+            // Before anything is written, when there is nothing to answer it.
+            else if (Empty())
+                for (auto const& each : m_services->Agents)
+                {
+                    if (TextOf(each, L"id") != who.Id) continue;
+                    bool in = Core::Json::IsSet(each, L"signedIn") || !TextOf(each, L"key").empty();
+                    if (TextOf(each, L"state") == L"missing") lacks = L"missing";
+                    // One that cannot say so is only asked for when it is new.
+                    else if (TextOf(each, L"state") == L"there" && !in && (each.Find(L"signedIn") || Core::Json::IsSet(each, L"new"))) lacks = L"signIn";
+                }
+            if (!lacks.empty() && lacks != L"signIn" && Empty() && NoneThere()) lacks = L"none";
         }
-        Problem().ActionButton(nullptr);
-        if (!missing) return false;
-        Problem().Message(Strings::Format(L"NoAgent", { who.Names.Tool }));
+        // Anew only when it differs: the button would lose the focus.
+        auto now = lacks.empty() ? lacks : lacks + L"|" + who.Id;
+        bool same = now == std::exchange(m_lacks, now) && (lacks.empty() || Problem().ActionButton());
+        if (!same)
+        {
+            Problem().Title(lacks == L"signIn" ? winrt::hstring(who.Names.Agent) : winrt::hstring());
+            Problem().ActionButton(nullptr);
+        }
+        if (lacks.empty()) return false;
+        Problem().Message(lacks == L"none" ? Strings::Get(L"StartTitle") : lacks == L"signIn" ? Strings::Get(L"AgentSignedOut") : Strings::Format(L"NoAgent", { who.Names.Tool }));
+        if (same) return true;
         Button there;
-        there.Content(box_value(Strings::Get(L"SetUpAgent")));
-        there.Click([this](auto&&, auto&&) { if (SetUp) SetUp(); });
+        there.Content(box_value(Strings::Get(lacks == L"signIn" ? L"AgentSignIn" : L"SetUpAgent")));
+        if (lacks == L"signIn") there.Click([this, id = who.Id](auto&&, auto&&)
+        {
+            auto message = Link::Make(Link::Type::SetUpAgent);
+            message.Set(L"agent", id);
+            message.Set(L"what", L"signIn");
+            m_services->Send(message);
+        });
+        else there.Click([this](auto&&, auto&&) { if (SetUp) SetUp(); });
         Problem().ActionButton(there);
         return true;
+    }
+
+    void ChatPanel::ShowStart()
+    {
+        bool on = Choosing();
+        bool was = StartPlace().Visibility() == Visibility::Visible;
+        if (on == was) return;
+        bool focused = false;
+        if (was)
+            if (auto held = XamlRoot() ? Input::FocusManager::GetFocusedElement(XamlRoot()).try_as<DependencyObject>() : nullptr)
+                for (; held && !focused; held = Media::VisualTreeHelper::GetParent(held)) focused = held == StartPlace().as<DependencyObject>();
+        StartPlace().Visibility(on ? Visibility::Visible : Visibility::Collapsed);
+        StartAgents().Children().Clear();
+        m_firstInstall = nullptr;
+        StartGoesOn().Visibility(Visibility::Collapsed);
+        if (!on)
+        {
+            // From the button that is gone, to where the first message is written.
+            if (focused) DispatcherQueue().TryEnqueue([weak = get_weak()] { if (auto self = weak.get(); self && !self->m_heard.empty()) self->FocusComposer(); });
+            return;
+        }
+        StartTitle().Text(Strings::Get(L"StartTitle"));
+        StartText().Text(Strings::Get(L"StartText"));
+        StartGoesOn().Text(Strings::Get(L"StartGoesOn"));
+        StartBlocked().Text(Strings::Get(L"StartBlocked"));
+        auto look = [](wchar_t const* name) { return Application::Current().Resources().Lookup(box_value(name)).as<Microsoft::UI::Xaml::Style>(); };
+        for (auto const& agent : Core::Agents::All())
+        {
+            Grid row;
+            row.Style(look(L"StartCard"));
+            row.ColumnSpacing(16);
+            ColumnDefinition wide, narrow;
+            narrow.Width(GridLengthHelper::Auto());
+            row.ColumnDefinitions().Append(wide);
+            row.ColumnDefinitions().Append(narrow);
+            StackPanel words;
+            TextBlock name, about;
+            name.Text(agent.Names.Agent);
+            name.Style(look(L"StrongText"));
+            about.Text(Strings::Get(agent.About.c_str()));
+            about.Style(look(L"SecondaryCaption"));
+            about.TextWrapping(TextWrapping::Wrap);
+            HyperlinkButton elsewhere;
+            elsewhere.Content(box_value(Strings::Get(L"AgentChoose")));
+            elsewhere.Margin(Thickness{ -11, 0, 0, 0 });
+            // All of them look alike to who cannot see the row.
+            Automation::AutomationProperties::SetName(elsewhere, Strings::Get(L"AgentChoose") + L", " + agent.Names.Agent);
+            elsewhere.Click([this, id = agent.Id](auto&&, auto&&) { if (FindProgram) FindProgram(id); });
+            words.Children().Append(name);
+            words.Children().Append(about);
+            words.Children().Append(elsewhere);
+            row.Children().Append(words);
+            Button install;
+            install.Content(box_value(Strings::Get(L"AgentInstall")));
+            install.VerticalAlignment(VerticalAlignment::Center);
+            Automation::AutomationProperties::SetName(install, Strings::Get(L"AgentInstall") + L", " + agent.Names.Agent);
+            install.Click([this, id = agent.Id](auto&&, auto&&) { Install(id); });
+            Grid::SetColumn(install, 1);
+            row.Children().Append(install);
+            if (!m_firstInstall) m_firstInstall = install;
+            StartAgents().Children().Append(row);
+        }
+    }
+
+    void ChatPanel::Install(std::wstring const& agent)
+    {
+        auto message = Link::Make(Link::Type::SetUpAgent);
+        message.Set(L"agent", agent);
+        message.Set(L"what", L"install");
+        m_services->Send(message);
+        // It can be pressed again: the terminal may have been closed.
+        StartGoesOn().Visibility(Visibility::Visible);
     }
 
     void ChatPanel::ShowTokens(Value const* status)

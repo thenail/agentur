@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>Wat Agentur ervan heeft opgeslagen, wordt verwijderd, het verschijnt niet meer in de lijst en een agent die erin bezig is, wordt gestopt. De eigen kopie van de agent op deze pc blijft ongemoeid.</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>Wat erin is geschreven en eronder is gezegd, wordt verwijderd, en wat erin actief is, wordt gestopt.</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>Verwijderde gesprekken</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Neem de documenten en notities van dit project door en zet op mijn takenlijst wat nog te doen is en alles met een datum. Laat weg wat al klaar is en wat het project zelf als taken bijhoudt. Verander verder niets.</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>Werk mijn takenlijst voor dit project bij. Geef elk item een functie, het deel van het project waar het over gaat, en houd het aantal functies klein en breed. Vergelijk de items met de code, de documenten en de laatste wijzigingen: markeer als klaar wat gedaan is of niet meer nodig is, verbeter wat niet meer klopt en voeg toe wat nog te doen is. Sluit af met een korte samenvatting van wat je hebt gewijzigd.</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Account</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>Aanvullingen</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>Kies een agent om te beginnen</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur werkt met de agent die je kiest. Eén is genoeg, en je kunt later andere toevoegen in Instellingen.</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>De installatie loopt in een eigen venster. Agentur gaat vanzelf verder als die klaar is.</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>Op een werk-pc staat je organisatie er misschien maar enkele toe. Vraag de IT-afdeling welke je kunt gebruiken als een installatie wordt geblokkeerd.</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>Van Anthropic. Vereist een Claude-abonnement of een API-sleutel.</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>Van GitHub. Vereist een GitHub-account met Copilot.</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>Open source. Heeft gratis modellen waarvoor geen account nodig is.</value>
   </data>
 </root>

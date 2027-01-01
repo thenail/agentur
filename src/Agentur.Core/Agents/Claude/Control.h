@@ -38,14 +38,22 @@ namespace Agentur::Core::Agents::Claude::Control
     /// updates off. Started only by Agentur, it never updates itself: it
     /// looks for updates only in a terminal. So Agentur runs `claude update`
     /// unless this is so; that command does not ask (tested with 2.1.358).
-    /// Off is: DISABLE_AUTOUPDATER in Agentur's environment, or in "env" of
+    /// Off is: one of UpdateVariables in Agentur's environment, or in "env" of
     /// settings.json (in CLAUDE_CONFIG_DIR, or else in .claude in the user's
-    /// folder) or of managed-settings.json (in ClaudeCode in Program Files or
-    /// ProgramData); or "autoUpdates": false in .claude.json, unless
-    /// "autoUpdatesProtectedForNative" is there too, as Claude Code itself
-    /// takes it (claude doctor says "enabled" then). UpdatesOffIn reads the
-    /// files' text.
-    bool UpdatesOffIn(std::string_view settings, std::string_view config, std::string_view managed, std::wstring_view variable);
+    /// folder) or of an organisation's settings; or "autoUpdates": false in
+    /// .claude.json, unless "autoUpdatesProtectedForNative" is there too, as
+    /// Claude Code itself takes it (claude doctor says "enabled" then).
+    /// An organisation's are: remote-settings.json beside settings.json, where
+    /// Claude Code keeps what the admin console says; "Settings" in
+    /// SOFTWARE\Policies\ClaudeCode of the registry, of the PC and of the user;
+    /// managed-settings.json and managed-settings.d in ClaudeCode in Program
+    /// Files; and the file in ProgramData that older versions read. Claude
+    /// Code takes the first of them that says anything. Here one that says
+    /// off is enough: an update too few is better than one that was forbidden.
+    /// UpdatesOffIn reads their text.
+    inline constexpr wchar_t const* UpdateVariables[]{ L"DISABLE_AUTOUPDATER", L"DISABLE_UPDATES" };
+    bool UpdatesOffIn(std::string_view settings, std::string_view config, std::vector<std::string> const& managed,
+                      std::vector<std::wstring> const& variables);
     bool UpdatesOff();
 
     /// Set for the process: without it, version 2.1.337 leaves out the task

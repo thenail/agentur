@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>Agentur 存储的此对话内容将被删除，它不会再次列出，正在其中工作的智能体将停止。智能体在这台电脑上自己的副本不受影响。</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>其中输出的内容和在其下方的对话将被删除，正在其中运行的程序将停止。</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>已删除的对话</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>请查看此项目的文档和笔记，将尚未完成的事项以及所有有日期的事项添加到我的待办列表中。略去已完成的事项，以及项目自身作为任务管理的事项。不要更改其他任何内容。</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>请更新我在此项目中的待办列表。为每一项指定一个功能，即它所涉及的项目部分，功能要少而宽泛。将各项与代码、文档和最近的更改进行对比：把已完成或不再需要的标记为完成，更正不再正确的内容，并添加剩余的待办事项。最后简要总结你所做的更改。</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>帐户</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>补全</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>选择一个智能体即可开始</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur 与你选择的智能体配合工作。一个就够了，以后可以在设置中添加其他智能体。</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>安装在单独的窗口中运行。完成后 Agentur 会自动继续。</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>在工作电脑上，你的组织可能只允许使用其中一部分。如果安装被阻止，请询问 IT 部门可以使用哪一个。</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>来自 Anthropic。需要 Claude 订阅或 API 密钥。</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>来自 GitHub。需要可使用 Copilot 的 GitHub 帐户。</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>开源。提供无需帐户的免费模型。</value>
   </data>
 </root>

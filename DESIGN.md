@@ -560,7 +560,7 @@ One SQLite database at `%LOCALAPPDATA%\Agentur\agentur.db` (the package's
 
 Main tables: `project`, `conversation` (agent, the agent's session id, title,
 state, model, effort, mode, worktree, times), `item` (a message, tool call, change or
-request, in order), `worktree` (folder, project, branch, starting commit, whether the branch is Agentur's own), `attachment`, `permission_log`, `draft`, `choices` (the models and modes an agent last said it has, so that they can be chosen before it runs) and `fts_item`.
+request, in order), `worktree` (folder, project, branch, starting commit, whether the branch is Agentur's own), `attachment`, `permission_log`, `draft`, `terminal` (a project's terminals with what they wrote, §8), `choices` (the models and modes an agent last said it has, so that they can be chosen before it runs) and `fts_item`.
 
 - Conversations run in Agentur are stored as they happen.
 - Conversations found elsewhere are listed at once, and their text is indexed in
@@ -620,7 +620,7 @@ It is Agentur's own drawing, not the Segoe glyph it resembles. Conversations on 
 
 **Left side**
 
-- Projects, each with its terminals (below) and then its conversations, the ones needing the user first and
+- Projects, each with its conversations and terminals (below) together, the ones needing the user first and
   then by latest activity. A closed project shows the sign that matters most among its conversations, and how many need the user when
   they are several.
 - A project in git shows how many files are changed and not committed, such as **3 files**. With
@@ -636,7 +636,7 @@ It is Agentur's own drawing, not the Segoe glyph it resembles. Conversations on 
   before the labels are. Narrator reads the title, the state and then the labels.
 - Which agent a conversation has (**Copilot** or **Claude**) is not on the row, where the title needs the room. When the
   project's conversations use both, the tooltip ends with it and Narrator says it after the state.
-- A project keeps to one line.
+- A project keeps to one line. Its row is the one marked while its page is on show.
 - The five latest conversations show under each project, the rest under "More".
 - Right-click a conversation: rename, pin, pin to the board, open in terminal, hide older, hide. "Hide older" hides those of
   its project used before it, also those under "More", but not those pinned, nor those that work or need the user.
@@ -682,7 +682,8 @@ the button then opens the left side over the chat for a moment.
 **Chats**
 
 - The window opens on the conversation last looked at, with what was written but not sent, and
-  otherwise on an empty chat, ready to write in. There is no welcome page.
+  otherwise on an empty chat, ready to write in. There is no welcome page. Only while no agent is on the PC does the page to choose one
+  stand in place of the greeting and the message box (§12).
 - A new conversation the user asks for (Ctrl+N, **+** on a project or All projects, **New conversation** in a menu) begins with an empty message box:
   what was written in the empty chat before and not sent goes, attached files too. It stays while they only go to other conversations and back, and when the
   window is closed and opened again. What Agentur puts in the box for them (a task, a fix for the plan, what another agent is to go on with) is put there
@@ -1207,7 +1208,8 @@ lists of all projects: with the tasks from every project's files too it was too 
   opens the file over the page, as a file name in the chat does.
 - **Agentur never writes the files.** To add, change or finish a task, the user asks the agent. **Have an agent update the tasks**, above
   the list, opens a new chat in the project with a message that asks for it: compare the tasks with the code, the documents and the latest changes, mark
-  what is done, correct what is wrong, and add what is left. The user sends it. In a project without such files the message asks for what is left to be added to the to-do list.
+  what is done, correct what is wrong, and add what is left. The user sends it. In a project without such files the message asks for the same of the to-do list, with a feature for each item,
+  or for a list to be made when there is none. A project with both is asked for both.
 - **Setting it up** is left to the project. Agentur does not install or run Backlog.md, needs only
   the files, and does not ask for them where there are none.
 
@@ -1234,15 +1236,21 @@ The agents keep the list; the user reads it, and starts from it.
 │ Next 14 days                                             │
 │   Compare prices with the shop    You · Shop · January 7 │
 │ Park                                                     │
-│   Version 1.0.2 to the iPads                      3 left │
+│   Map                                             4 left │
+│   Tickets                                         2 left │
 │ Done in the last 7 days                                  │
 └──────────────────────────────────────────────────────────┘
 ```
 
 - **Beside a project's own tasks.** Those are what a project is to become, in files that belong to it. This list is what follows from work already done, and what has a day.
   A project's page shows both as one; this page has only the list, or the plans of every project would hide what is due.
-- **Order.** What is late, today's and that of the next two weeks come first, by day, with the name of the project. Then each project with the rest. Steps to the
-  same end are one line that opens, as a feature is. What was done in the last week is at the end, and can be taken back.
+- **Order.** What is late, today's and that of the next two weeks come first, by day, with the name of the project. Then each project with the rest. What was done in the last week is at the end, and can be taken back.
+- **By feature.** With an item for every commit, installation and trial there were over a hundred lines in a project, and nobody saw what was left. Each item has a
+  `feature`, the part of the project it is about (*Terminals*, *Store release*), and a project shows its features by name, each a line with how much is left, that opens to
+  its items. The agents give it: the tools ask for a few broad ones, `list` begins with those there are and with the items that have none, and `change` takes several `numbers`
+  at once to sort them. A list whose texts are over 12,000 characters comes without them, and `numbers` gives those of some: with them the list of this project was 113,000,
+  which Claude Code does not hand to the model, so no agent saw that anything was to be sorted. The same name in other letters is the same feature. Items without one are after the features, the steps to the same end (`group`) as one line that opens.
+  In a feature the group is in the item's tooltip.
 - **"You"** marks what only the user can do. The line on the left has a count of what is late or for today.
 - **Each line** has three small buttons: start, mark as done, and remove. Start is as for a task: a new chat in the project with the message written, for the user to send.
 - **How the agents reach it.** `agentur-todo.exe` stands beside Agentur.exe and is a server for the Model Context Protocol, with `list`, `add`, `change` and `finish`.
@@ -1400,13 +1408,20 @@ how many tools it has, whether it could not start or needs a sign-in, and a swit
 
 **Terminals.** A project often needs a command that keeps running while one works in it, such as a dev server (`npm run dev`) or
 a watcher, or a command to try by hand. In VS Code it is a terminal. In Agentur it is a **terminal** of the project too: a row on
-the left like a conversation, with a real terminal on the right. It is not a conversation: nothing is said in it, kept or searched.
+the left like a conversation, with a real terminal on the right. It is saved and managed as a conversation is.
 The project's agents can use its terminals too (below).
 
 - **Opened** from the project's right-click menu, **New terminal**, or from a terminal's; at
   most ten in a project. Each is a shell in the project's folder: PowerShell 7 (`pwsh.exe`) when it is installed, as Windows
   Terminal and VS Code take it, otherwise Windows PowerShell, and `cmd.exe` at the last. Nothing is opened by itself, only when
-  the user or an agent asks, and they are gone when Agentur quits.
+  the user or an agent asks. The ten are those with a shell; saved ones do not count.
+- **Saved as a conversation.** A terminal in which something was done stays when its shell ends, by *Close terminal*, `exit` or that
+  Agentur quits: its row, its name, what it wrote with its colours, and the conversation under it (table `terminal`, §7). Opened again, it gets
+  a new shell in the folder where the last one was; what ran in it is not started again. One in which nothing was done goes, as an empty
+  conversation does. What it wrote is saved every 30 seconds while it writes and when the shell ends: the latest 2000 lines, as the
+  text and colours of the screen (`Screen::Painted`) and not as the bytes that came, which would draw wrongly at another size; without the prompt that waits.
+  The new shell writes it in its console before its first prompt (`.past` in `terminal-keys\`), so that it stands over the prompt
+  and the console knows of it. Until then, for four seconds at most, the page shows it alone.
 - **A real console.** The shell runs in Windows' pseudo console (ConPTY, Windows 10 1809 and later, which is Agentur's minimum),
   so programs see a terminal: colours, progress bars, full-screen programs, Ctrl+C, and keys like Vite's `r` work as in Windows
   Terminal. `TERM_PROGRAM=Agentur` and `COLORTERM=truecolor` are set for it.
@@ -1426,18 +1441,24 @@ The project's agents can use its terminals too (below).
   It scrolls as a conversation: the page is as long as what the terminal keeps, and the terminal stays in view over it and shows
   the lines the page stands at (`syncPage` in list.js). So the scrollbar is the page's own, at the window's edge, and xterm.js' is
   hidden. The wheel goes to a program only when that takes the mouse or the whole screen.
-- **On the left** the terminals are first under their project, before its conversations, named *Terminal 1*, *Terminal 2* and on,
-  the lowest number free. A row has the sign of a terminal, or the green ring of Background (§5) with **Running** while a command
-  runs in it besides the shell (its job has more than one process, looked at once a second), or the red disc with **Failed** when
-  the shell could not start; the terminal then says why. A closed project does not show them. Right-click: New terminal and Close
-  terminal.
+- **On the left** the terminals are among their project's conversations, by the same rules (`MainModel::Speaking`): by when they were last used,
+  pinned ones first, five and then "More", with the age and the cross that hides, and under Unread when their agent has answered or asks. They are named *Terminal 1*, *Terminal 2* and on,
+  the lowest number free, until there is a better name (below). A row has the sign of a terminal, or the green ring of Background (§5) while a command
+  runs in it besides the shell (its job has more than one process, looked at once a second; **Running** in the tooltip), or the red disc with **Failed** when
+  the shell could not start; the terminal then says why. Right-click: rename, mark as read, pin, New terminal, Close
+  terminal (ends the shell and what runs in it), hide older, hide. Hiding ends the shell unless something runs in it. The project's **Conversations** has them too, where they are shown again
+  and deleted, with the conversation under them, for good. The search finds them by name and by what they show.
+- **On the board** a terminal is pinned as a conversation is: **Pin to the board** in its right-click menu, Ctrl+click, or dragged there, also from its own page. Its panel is a chat's
+  with the terminal above the box (`ChatPanel::HoldShell`), and the conversation folded away until it is opened. Several are live at once: the host sends what each one on show writes
+  (`WatchTerminal` with `on`). Chosen on the left, one on the board is not shown on a page of its own as well, so that it has one size. One that is not pinned still has the whole page.
+  The board has it again after a restart, with a new shell under what it wrote. It leaves the board when its shell ends or it is hidden.
 - **The host owns it**, as it owns the agents (§3): it goes on when the window is closed. It is in the project's job, so the
-  limits and Resource use count it for the project, and closing it ends all that it started. The shell ending (`exit`) closes it,
-  as in VS Code. Quitting asks first only for those in which a command runs, and names them with the agents' work.
-- **What it wrote** is kept in the host's memory only, the latest megabyte from the start of a line, as it came, escapes and all.
+  limits and Resource use count it for the project, and closing it ends all that it started. When the shell ends (`exit`) the page is left,
+  as in VS Code, and the row stays. Quitting asks first only for those in which a command runs, and names them with the agents' work.
+- **While its shell runs**, what it writes is kept in the host's memory, the latest megabyte from the start of a line, as it came, escapes and all.
   The page is made anew whenever it is shown, and is sent all of that first, then what comes, at most every 15 ms. Its size goes to
-  the console when the page has measured it, and the console draws itself again at that size. Output can hold secrets: only the
-  plain text below is written down, and all of it goes with Agentur.
+  the console when the page has measured it, and the console draws itself again at that size. Output can hold secrets: it is
+  saved as said above, as conversations are, and the plain text below goes with Agentur.
 - **Agents use them** through four tools of `agentur-others` (§5), so that what an agent starts keeps running after its turn, where
   the user sees it and can type in it, instead of in the background of the agent's own process. `run_in_terminal` (a command, and
   the name of an idle terminal or none) is asked like a command, Copilot's and OpenCode's too; `terminals`, `terminal_output` and
@@ -1448,7 +1469,7 @@ The project's agents can use its terminals too (below).
   host, which looks every second while an agent runs, takes those of its projects' folders (not a worktree's). It writes
   `terminals.json` with each terminal's project, name, whether it is busy and the last token it took, and every two seconds what a
   terminal shows as plain text, its last 400 lines, in `terminal-output\`. For that the host keeps a plain screen of its own
-  beside the bytes (`Core::Terminal::Screen`: the cursor moves, erasing and wrapping that ConPTY uses, without colours). The tool
+  beside the bytes (`Core::Terminal::Screen`: the cursor moves, erasing and wrapping that ConPTY uses, with its colours only for what is saved). The tool
   waits for its token, then four seconds (1.5 for a stop), and answers with the last 30 lines, which is when a server has said
   its address or its error. The files are removed when Agentur starts and quits.
 - **Shell integration.** pwsh (and Windows PowerShell) is started with `-NoExit -EncodedCommand` and a short script, after the
@@ -1457,18 +1478,19 @@ The project's agents can use its terminals too (below).
   ConPTY passes them through; xterm.js ignores them, and `Screen` keeps the latest 20 commands with their exit code and up to
   16 000 characters of what each wrote. `terminals.json` and the `terminals` tool give the latest of them to the agents. Other
   shells work as before, without it.
+- **Its name** says what is in it (`Core::Terminal::TitleOf`): the command that runs, without flags and scripts, and the port it has told (*node :3000*, *npm run dev*); then the last
+  that did, as commands that only look around name nothing; or else what the user asked its agent. *Terminal 1* until there is any of these. The agents know it as *Terminal 1* all the time, and are told the other.
 - **AI under the terminal.** Each terminal has a conversation of its own, made quietly when it is first shown (the host tags it
   with the terminal, and `agentur-others` tells its agent that the terminal is its own). Its message box is docked under the
   terminal. What the user writes in words is carried out in the terminal: *list all files* becomes `dir`, *restart the server* stops
   what runs and runs its command again, and the user need not know the commands. The conversation is folded away, since the terminal is the answer.
-  Nothing stands at the box: what the user asks is written up in the terminal at once, after a `›`, and the agent's last words after a `•` when its turn is over, among
-  the commands and what they wrote (`Terminals::Say`). The console itself has to write them, or its place in the window would be lost: while the shell waits, its key F12,g
+  Nothing stands at the box: what the user asks is written up in the terminal at once, after a `›`, and the agent's last words when its turn is over, among
+  the commands and what they wrote (`Terminals::Say`). The user's words are white on the accent's colour; the agent's are in that colour, with its name in bold and a bar (`▌`) at each line. The console itself has to write them, or its place in the window would be lost: while the shell waits, its key F12,g
   writes them over the prompt; while something runs, `agentur-todo --say` does, started in the same console. While an editor has the screen they wait. An arrow in the box opens the conversation, up to
   45 % of the page with a line above it, and it opens by itself when the agent asks something, such as a permission. The agent's `run_in_terminal`
   runs in this terminal unless it names another, and never in another one unasked while something runs here. It is only there: not on the
   left, where the terminal's row has its sign (needs you, at work, not yet seen), and what leads to it from the panel, a notification or the
-  search opens the terminal. In the project's **Conversations** it is among the hidden ones, where it stays when the terminal is closed
-  and can be opened as any other; one that is at work then comes to the left. One line for both, as in Warp: what looks like
+  search opens the terminal. It is saved with the terminal and goes on in it. One line for both, as in Warp: what looks like
   a command (a path, `$`, `&`, a Verb-Noun, a program on the PC or an alias or function of the shell, not followed by words such as
   *is* or *the*; a name that is also a common word, such as *find*, only with something commands have after it;
   `Core::Terminal::LooksLikeCommand`) runs in the shell; a question, more than one line or anything else goes to the agent,
@@ -1825,7 +1847,15 @@ only if `--version` answers with a version: VS Code puts a `copilot` stand-in on
 `PATH` that only says Copilot CLI is missing. A path can be set by hand.
 
 **Installing.** If a tool is missing, Settings → Agents says so and has **Install**, which runs the command below in a
-visible terminal after a click. An empty chat with that agent has **Set up…**, which leads there:
+visible terminal after a click. An empty chat with that agent has **Set up…**, which leads there.
+
+Any one agent is enough. While none is on the PC, an empty chat is **Choose an agent to start**: the three alike, each with whose it is, what
+account it needs, **Install** and **It is installed somewhere else…**, and a line for work PCs, where only some may be allowed. Agentur cannot tell
+beforehand what is blocked, so it does not try to. After **Install** it looks for the agent every three seconds for a quarter of an hour, and when it is
+there the chat takes the page's place, with a bar to sign in if that is needed. The quick window and the box under a terminal have
+no room for the page, and lead to Settings. A new conversation, and an empty chat, gets the agent last used, or one that is
+installed when that is not; one the user picks in the chat's menu stays, with **Set up…**.
+
 
 | Agent | Command | Notes |
 | --- | --- | --- |
@@ -1833,7 +1863,13 @@ visible terminal after a click. An empty chat with that agent has **Set up…**,
 | Copilot | `winget install GitHub.Copilot` | The npm package needs Node.js 22 or later |
 | OpenCode | `winget install Anomaly.OpenCode` | Also found where `npm install -g @opencode/cli` puts it. Free models need no sign-in |
 
-Agentur does not bundle, change or update either tool.
+Agentur does not bundle or change any of the tools, and installs none without a click.
+
+**Updating.** Claude Code updates itself only in a terminal, so Agentur keeps it current: `claude update`, or `winget upgrade`
+if winget installed it, at most every 12 hours and not on a metered connection. Settings → About can turn it off. It is not
+done when `DISABLE_AUTOUPDATER` or `DISABLE_UPDATES` is set in Windows, in the user's Claude Code settings or in any an
+organisation has made: from the admin console, in the registry (Group Policy, Intune) or in `managed-settings.json`. The other
+tools' versions are the user's to choose.
 
 **Signing in.** Each tool signs in by itself. **Sign in** opens it in a terminal, where
 the user completes the tool's own steps. Agentur never shows a sign-in page and never
@@ -1887,7 +1923,7 @@ set. If the variable is already set in Windows, that is shown too.
   their telemetry is their own. The privacy page says both, and that Remote Control, when
   turned on, keeps the conversation on Anthropic's servers while connected.
 - Conversations are kept unencrypted in the user's profile, as the tools' own transcripts
-  are. Settings can delete Agentur's copy.
+  are, and so is what the terminals wrote, which can hold secrets. Settings can delete Agentur's copy, and a terminal's is deleted with it.
 - **Terminals and the model.** What a terminal writes reaches an agent only when the user or the agent asks for it: Fix with
   AI, or the agent's `terminal_output` tool. Its latest commands (not their output) are in `terminals.json` for the agents of
   that project. It can hold secrets; the tooltip of Fix with AI says that it is sent.

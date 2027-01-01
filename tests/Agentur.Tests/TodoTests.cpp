@@ -88,6 +88,54 @@ TEST(Todo_AnAgentKeepsTheList)
     CHECK_EQ(size_t(1), place2.File().Read()->Items.size());
 }
 
+TEST(Todo_WhatIsLeftIsSeenByFeature)
+{
+    Place place;
+    Todo::Server park(place.Folder.wstring());
+    CHECK(Call(park, "add", R"({"items":[{"title":"Commit swings","who":"agent","group":"Swings to users"},{"title":"Try swings","who":"user","group":"Swings to users"},)"
+                            R"({"title":"Paint","who":"agent","feature":"Fence"},{"title":"Commit gate","who":"agent","group":"Gate to users"}]})").find(L"feature: Fence") != std::wstring::npos);
+    auto told = Call(park, "list", "{}");
+    CHECK(told.find(L"Features on the list: Fence (1).") != std::wstring::npos && told.find(L"Without a feature: #1, #2, #4.") != std::wstring::npos);
+    // Several at once; all of them or none.
+    CHECK(Call(park, "change", R"({"numbers":[1,99],"feature":"Playground"})").starts_with(L"! "));
+    CHECK(place.File().Read()->Items[0].Feature.empty());
+    CHECK(Call(park, "change", R"({"feature":"Playground"})").starts_with(L"! "));
+    CHECK_EQ(std::wstring(L"Changed: #1 Commit swings\nChanged: #2 Try swings\n"), Call(park, "change", R"({"numbers":[1,2],"feature":"Playground"})"));
+    // Written in another way it is the same one.
+    CHECK(Call(park, "add", R"({"items":[{"title":"Oil the swings","who":"agent","feature":"playground"}]})").starts_with(L"Added: #5"));
+
+    auto say = Recording::English().Say;
+    auto list = *place.File().Read();
+    auto page = Todo::Page(list, L"2026-12-27", Time::Now(), say, L"en-US");
+    auto const& features = *page.Find(L"groups")->Items().at(0).Find(L"features");
+    // By name, and after them the steps that have no feature yet.
+    CHECK((Titles(features) == std::vector<std::wstring>{ L"Fence", L"Playground", L"Gate to users" }));
+    auto const& playground = features.Items()[1];
+    CHECK_EQ(std::wstring(L"3 left"), TextOf(playground, L"end"));
+    CHECK((Titles(*playground.Find(L"rows")) == std::vector<std::wstring>{ L"Commit swings", L"Try swings", L"Oil the swings" }));
+    CHECK_EQ(std::wstring(L"Swings to users"), TextOf(playground.Find(L"rows")->Items()[0], L"waits"));
+    CHECK(TextOf(playground.Find(L"tools")->Items()[0], L"key").starts_with(L"start feature 1|"));
+    auto message = Todo::MessageForFeature(list, *list.Find(1), say);
+    CHECK(message.find(L"\"Playground\"") != std::wstring::npos && message.find(L"- #1: Commit swings\n- #2: Try swings\n- #5: Oil the swings\n") != std::wstring::npos);
+    CHECK(Titles(*Todo::ProjectPage(list, nullptr, L"2026-12-27", Time::Now(), say, L"en-US").Find(L"groups")->Items().at(0).Find(L"features")).size() == 3);
+}
+
+TEST(Todo_ALongListComesWithoutItsTexts)
+{
+    Place place;
+    Todo::Server park(place.Folder.wstring());
+    std::string text(5000, 'x');
+    for (auto title : { "One", "Two" }) Call(park, "add", std::string(R"({"items":[{"title":")") + title + R"(","who":"agent","text":")" + text + R"("}]})");
+    CHECK(Call(park, "list", "{}").find(L"xxx") != std::wstring::npos);
+    Call(park, "add", R"({"items":[{"title":"Three","who":"agent","text":")" + text + R"("}]})");
+    auto told = Call(park, "list", "{}");
+    CHECK(told.size() < 3000 && told.find(L"xxx") == std::wstring::npos && told.find(L"#3 Three") != std::wstring::npos);
+    // What is to be sorted is said before the items.
+    CHECK(told.find(L"Without a feature: #1, #2, #3.") < told.find(L"#1 One"));
+    auto two = Call(park, "list", R"({"numbers":[2,9]})");
+    CHECK(two.starts_with(L"#2 Two") && two.find(L"xxx") != std::wstring::npos && two.find(L"There is no item 9.") != std::wstring::npos && two.find(L"One") == std::wstring::npos);
+}
+
 TEST(Todo_SeveralWriteAtOnceAndNothingIsLost)
 {
     Place place;

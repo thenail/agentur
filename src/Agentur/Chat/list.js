@@ -435,13 +435,16 @@ function placeTerminal() {
 }
 
 /** What the host sends of what it has written: with whole, all that it has
- * kept, for a terminal drawn anew. */
+ * kept, for a terminal drawn anew. past is what was written before its shell,
+ * until the shell has written it itself (Terminals::Start): above the screen,
+ * as the new console begins with an empty one. */
 function takeOutput(data) {
   if (data.id !== shell.id || !shell.term) return
   if (data.whole) {
     shell.term.reset()
     shell.prompt = null
     shell.replays = true
+    if (data.past) shell.term.write(data.past + (data.open ? '\r\n'.repeat(shell.term.rows - 1) : ''))
   }
   shell.term.write(data.data ?? '', data.whole ? () => { shell.replays = false; hidePrompt() } : undefined)
 }

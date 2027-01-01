@@ -45,20 +45,27 @@ TEST(Control_ChromeAsTheUserTurnedItOn)
 
 TEST(Control_UpdatesAreOffOnlyWhenTheUserSaysSo)
 {
-    auto off = [](std::string_view settings, std::string_view config = "", std::string_view managed = "", std::wstring_view variable = L"")
-    { return Control::UpdatesOffIn(settings, config, managed, variable); };
+    auto off = [](std::string_view settings, std::string_view config = "", std::vector<std::string> const& managed = {}, std::wstring const& variable = L"")
+    { return Control::UpdatesOffIn(settings, config, managed, { variable }); };
     CHECK(!off(""));
-    CHECK(!off("not json", "not json", "not json"));
+    CHECK(!off("not json", "not json", { "not json", "", "[]", R"({"env":1})" }));
     CHECK(!off(R"({"env":{"OTHER":"1"}})"));
-    CHECK(off("", "", "", L"1"));
-    CHECK(!off("", "", "", L"0"));
-    CHECK(!off("", "", "", L"False"));
+    CHECK(off("", "", {}, L"1"));
+    CHECK(!off("", "", {}, L"0"));
+    CHECK(!off("", "", {}, L"False"));
+    CHECK(Control::UpdatesOffIn("", "", {}, { L"", L"1" }));
     CHECK(off(R"({"env":{"DISABLE_AUTOUPDATER":"1"}})"));
     CHECK(off(R"({"env":{"DISABLE_AUTOUPDATER":true}})"));
     CHECK(off(R"({"env":{"DISABLE_AUTOUPDATER":1}})"));
     CHECK(!off(R"({"env":{"DISABLE_AUTOUPDATER":"0"}})"));
-    // An organisation's own settings.
-    CHECK(off("", "", R"({"env":{"DISABLE_AUTOUPDATER":"1"}})"));
+    // The stricter one, also when the other is there and says no.
+    CHECK(off(R"({"env":{"DISABLE_UPDATES":"1"}})"));
+    CHECK(off(R"({"env":{"DISABLE_AUTOUPDATER":"0","DISABLE_UPDATES":"1"}})"));
+    CHECK(!off(R"({"env":{"DISABLE_UPDATES":"0"}})"));
+    // An organisation's own settings, whichever of them says so.
+    CHECK(off("", "", { R"({"env":{"DISABLE_AUTOUPDATER":"1"}})" }));
+    CHECK(off("", "", { "", R"({"permissions":{}})", R"({"env":{"DISABLE_UPDATES":"1"}})" }));
+    CHECK(!off("", "", { "", R"({"permissions":{}})" }));
     // Turned off in /config; but not when Claude Code itself goes on updating.
     CHECK(off("", R"({"numStartups":3,"autoUpdates":false})"));
     CHECK(!off("", R"({"autoUpdates":false,"autoUpdatesProtectedForNative":true})"));
@@ -226,4 +233,23 @@ TEST(Control_ClaudeIsToldToSuggestWithoutATerminal)
     };
     CHECK(has(Control::TaskListVariable));
     CHECK(has(Control::SuggestionVariable));
+}
+
+TEST(Agents_ANewConversationGetsOneThatIsThere)
+{
+    namespace Agents = Agentur::Core::Agents;
+    auto with = [](std::wstring_view last, std::map<std::wstring, bool> const& known)
+    {
+        return Agents::Preferred(last, [&](std::wstring const& id) -> std::optional<bool>
+        {
+            auto found = known.find(id);
+            return found == known.end() ? std::nullopt : std::optional(found->second);
+        });
+    };
+    CHECK_EQ(std::wstring(L"copilot"), with(L"copilot", { { L"claude", true }, { L"copilot", true } }));
+    CHECK_EQ(std::wstring(L"opencode"), with(L"", { { L"claude", false }, { L"copilot", false }, { L"opencode", true } }));
+    CHECK_EQ(std::wstring(L"claude"), with(L"copilot", { { L"claude", true }, { L"copilot", false } }));
+    // Not while it is looked for, and not when there is no other.
+    CHECK_EQ(std::wstring(L"copilot"), with(L"copilot", { { L"claude", true } }));
+    CHECK_EQ(std::wstring(L"copilot"), with(L"copilot", { { L"claude", false }, { L"copilot", false } }));
 }

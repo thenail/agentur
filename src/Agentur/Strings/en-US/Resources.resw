@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>What Agentur has stored of it is deleted, it is not listed again, and an agent at work in it is stopped. The agent&apos;s own copy on this PC is not touched.</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>What it has written and what was said under it are deleted, and what runs in it is stopped.</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>Deleted conversations</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Go through this project&apos;s documents and notes, and add to my to-do list what is left to do and everything that has a date. Leave out what is already done and what the project keeps as tasks of its own. Change nothing else.</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>Bring my to-do list for this project up to date. Give every item a feature, the part of the project it is about, and keep the features few and broad. Compare the items with the code, the documents and the latest changes: mark as done what is done or no longer needed, correct what is no longer right, and add what is left to do. Finish with a short summary of what you changed.</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Account</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>Completions</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>Choose an agent to start</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur works with the agent you choose. One is enough, and you can add others later in Settings.</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>The install runs in a window of its own. Agentur continues by itself when it is done.</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>On a work PC, your organization may allow only some of these. If an install is blocked, ask IT which one you can use.</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>From Anthropic. Needs a Claude subscription or an API key.</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>From GitHub. Needs a GitHub account with Copilot.</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>Open source. Has free models that need no account.</value>
   </data>
 </root>

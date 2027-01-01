@@ -121,6 +121,14 @@
             <Style x:Key="Welcome" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
                 <Setter Property="FontSize" Value="{ThemeResource SubtitleSize}" />
             </Style>
+            <!-- An agent to choose, when none is installed -->
+            <Style x:Key="StartCard" TargetType="Grid">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="16,12,16,8" />
+            </Style>
             <!-- What goes with a message, and one that waits for its turn -->
             <Style x:Key="AttachedCard" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />

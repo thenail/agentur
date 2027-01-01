@@ -7,8 +7,9 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
+            <!-- A terminal on the board; the conversation below it is folded away -->
+            <RowDefinition x:Name="ShellRow" Height="0" />
+            <RowDefinition x:Name="TalkRow" Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <!-- As tall as the page above while the chat is empty, so that the
@@ -77,19 +78,33 @@
 
         <InfoBar x:Name="Problem" Grid.Row="1" Severity="Warning" IsClosable="False" Margin="32,8,32,8" />
 
-        <WebView2 x:Name="Page" Grid.Row="2" />
+        <Border x:Name="ShellPlace" Grid.Row="2" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Visibility="Collapsed" />
 
-        <StackPanel x:Name="Greeting" Grid.Row="2" VerticalAlignment="Bottom" Margin="32,0,32,20" Spacing="4" Visibility="Collapsed" IsHitTestVisible="False">
+        <WebView2 x:Name="Page" Grid.Row="3" />
+
+        <StackPanel x:Name="Greeting" Grid.Row="3" VerticalAlignment="Bottom" Margin="32,0,32,20" Spacing="4" Visibility="Collapsed" IsHitTestVisible="False">
             <TextBlock x:Name="GreetingText" Style="{StaticResource Welcome}" TextAlignment="Center" TextWrapping="Wrap"
                        AutomationProperties.HeadingLevel="Level1" />
         </StackPanel>
 
+        <!-- In place of the greeting and the message box while no agent is on this PC (DESIGN.md, section 12) -->
+        <ScrollViewer x:Name="StartPlace" Grid.Row="2" Grid.RowSpan="5" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+            <StackPanel x:Name="StartAll" VerticalAlignment="Center" Margin="32,16,32,24" Spacing="8">
+                <TextBlock x:Name="StartTitle" Style="{StaticResource Welcome}" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock x:Name="StartText" Style="{StaticResource SecondaryText}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,12" />
+                <!-- One for each agent, made in code -->
+                <StackPanel x:Name="StartAgents" Spacing="8" />
+                <TextBlock x:Name="StartGoesOn" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                <TextBlock x:Name="StartBlocked" Style="{StaticResource SecondaryCaption}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+
         <!-- Said, and waiting for their turn -->
-        <StackPanel x:Name="Waits" Grid.Row="3" Margin="32,0,32,8" MaxWidth="812" Spacing="4" Visibility="Collapsed">
+        <StackPanel x:Name="Waits" Grid.Row="4" Margin="32,0,32,8" MaxWidth="812" Spacing="4" Visibility="Collapsed">
             <TextBlock x:Name="WaitsText" Style="{StaticResource SecondaryCaption}" TextWrapping="Wrap" Margin="4,0,4,0" />
         </StackPanel>
 
-        <Border x:Name="Box" Grid.Row="4" Margin="32,0,32,12" MaxWidth="812" CornerRadius="8" BorderThickness="1"
+        <Border x:Name="Box" Grid.Row="5" Margin="32,0,32,12" MaxWidth="812" CornerRadius="8" BorderThickness="1"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Style="{StaticResource BoxEdge}">
             <Grid>
                 <Grid.RowDefinitions>

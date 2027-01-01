@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>Det Agentur har lagret av den, slettes, den vises ikke i listen igjen, og en agent som arbeider i den, stoppes. Agentens egen kopi på denne PC-en røres ikke.</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>Det den har skrevet og det som er sagt under den, slettes, og det som kjører i den, stoppes.</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>Slettede samtaler</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Gå gjennom prosjektets dokumenter og notater, og legg det som gjenstår, og alt som har en dato, til i gjøremålslisten min. Utelat det som allerede er gjort, og det prosjektet har som egne oppgaver. Ikke endre noe annet.</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>Oppdater gjøremålslisten min for dette prosjektet. Gi hvert punkt en funksjon, den delen av prosjektet det handler om, og hold funksjonene få og brede. Sammenlign punktene med koden, dokumentene og de siste endringene: merk som ferdig det som er gjort eller ikke lenger trengs, rett det som ikke lenger stemmer, og legg til det som gjenstår. Avslutt med en kort oppsummering av hva du endret.</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Konto</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>Fullføringer</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>Velg en agent for å komme i gang</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur arbeider med agenten du velger. Én er nok, og du kan legge til flere senere i Innstillinger.</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>Installasjonen kjører i et eget vindu. Agentur fortsetter av seg selv når den er ferdig.</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>På en jobb-PC kan det hende at organisasjonen bare tillater noen av dem. Hvis en installasjon blokkeres, kan du spørre IT-avdelingen hvilken du kan bruke.</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>Fra Anthropic. Krever et Claude-abonnement eller en API-nøkkel.</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>Fra GitHub. Krever en GitHub-konto med Copilot.</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>Åpen kildekode. Har gratis modeller som ikke krever konto.</value>
   </data>
 </root>

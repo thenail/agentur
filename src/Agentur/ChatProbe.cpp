@@ -82,7 +82,7 @@ namespace Agentur
         m_panel->BeginIn = [choose, folder](std::wstring asked) { choose(asked.empty() ? folder : asked); };
         for (auto type : { Link::Type::TrustFolder, Link::Type::NewConversation })
         {
-            if (type == Link::Type::NewConversation && (m_steps[0].starts_with(L"box:") || m_steps[0].starts_with(L"open:") || m_steps[0].starts_with(L"search:") || m_steps[0].starts_with(L"wait:"))) break;
+            if (type == Link::Type::NewConversation && (m_steps[0].starts_with(L"box:") || m_steps[0].starts_with(L"open:") || m_steps[0].starts_with(L"search:") || m_steps[0].starts_with(L"wait:") || m_steps[0].starts_with(L"install:"))) break;
             auto message = Link::Make(type);
             message.Set(L"folder", folder);
             m_services.Send(message);
@@ -143,6 +143,16 @@ namespace Agentur
         {
             ++m_step;
             m_panel->Write(m_steps[0].substr(4));
+        }
+        // On the page to choose an agent there may be no conversation yet.
+        if (m_step == 0 && m_steps[0].starts_with(L"install:"))
+        {
+            if (m_panel->PageReady() && ++m_ticks == 20)
+            {
+                ++m_step;
+                m_panel->Install(m_steps[0].substr(8));
+            }
+            co_return;
         }
         if (m_busy || !m_panel->PageReady() || (m_step == 0 && m_steps[0].starts_with(L"box:")) || m_services.Conversations.empty()) co_return;
         m_busy = true;
@@ -584,6 +594,34 @@ namespace Agentur
                     // tshow:<number> goes to that terminal of those open, from 0.
                     if (auto at = static_cast<size_t>(_wtoi(step.c_str())); at < m_services.Terminals.size()) m_window.ProbeTerminal(Core::Json::TextOf(m_services.Terminals[at], L"id"));
                     m_wait = 6;
+                }
+                else if (is(L"tpin:"))
+                {
+                    // tpin:<number>[,<spot>] pins that terminal of all to the board, from 0.
+                    auto comma = step.find(L',');
+                    if (auto at = static_cast<size_t>(_wtoi(step.c_str())); at < m_services.Terminals.size())
+                        m_window.PinToBoard(Core::Json::TextOf(m_services.Terminals[at], L"id"), comma == std::wstring::npos ? std::nullopt : std::optional(static_cast<size_t>(_wtoi(step.substr(comma + 1).c_str()))));
+                    m_wait = 8;
+                }
+                else if (is(L"todo:"))
+                {
+                    m_window.OnTodo(nullptr, nullptr);
+                    m_wait = 6;
+                }
+                else if (is(L"tdo:"))
+                {
+                    // tdo:<number>,<what>[,<title>]: closeTerminal, rename, pin, hide, delete or read, for that terminal of all, from 0.
+                    auto parts = step.substr(step.find(L',') + 1);
+                    auto comma = parts.find(L',');
+                    if (auto at = static_cast<size_t>(_wtoi(step.c_str())); at < m_services.Terminals.size())
+                    {
+                        auto message = Link::Make(parts.substr(0, comma).c_str());
+                        message.Set(L"id", Core::Json::TextOf(m_services.Terminals[at], L"id"));
+                        message.Set(L"on", true);
+                        if (comma != std::wstring::npos) message.Set(L"title", parts.substr(comma + 1));
+                        m_services.Send(message);
+                    }
+                    m_wait = 4;
                 }
                 else if (is(L"tlook:"))
                 {

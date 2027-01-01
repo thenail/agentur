@@ -152,10 +152,133 @@ namespace Agentur::Core::Terminal
         }
         auto& line = Row();
         if (m_column >= MostWidth) return;
-        if (line.size() < m_column) line.resize(m_column, L' ');
-        if (m_column < line.size()) line[m_column] = c;
-        else line.push_back(c);
+        line.Set(m_column, c, m_look);
         ++m_column;
+    }
+
+    void Screen::Line::Set(size_t at, wchar_t c, unsigned short look)
+    {
+        if (size() <= at) resize(at + 1);
+        Text[at] = c;
+        Looks[at] = look;
+    }
+
+    void Screen::Line::Blank(size_t at, size_t count)
+    {
+        for (auto i = at; i < size() && i - at < count; ++i) Set(i, L' ', 0);
+    }
+
+    void Screen::Line::Erase(size_t at, size_t count)
+    {
+        if (at >= size()) return;
+        count = (std::min)(count, size() - at);
+        Text.erase(at, count);
+        Looks.erase(Looks.begin() + at, Looks.begin() + at + count);
+    }
+
+    void Screen::Line::Insert(size_t at, size_t count)
+    {
+        if (at >= size()) return;
+        Text.insert(at, count, L' ');
+        Looks.insert(Looks.begin() + at, count, static_cast<unsigned short>(0));
+    }
+
+    Screen::Line Screen::Line::Trimmed() &&
+    {
+        auto end = size();
+        while (end > 0 && Text[end - 1] == L' ' && !Looks[end - 1]) --end;
+        resize(end);
+        return std::move(*this);
+    }
+
+    void Screen::Dress(std::vector<int> const& numbers)
+    {
+        // Bold, faint, italic, underlined, blinking, turned about, hidden and
+        // struck out are 1 to 9, and a bit each.
+        for (size_t i = 0; i < numbers.size(); ++i)
+        {
+            auto n = numbers[i];
+            if (n == 0)
+            {
+                m_marks = 0;
+                m_ink.clear();
+                m_paper.clear();
+            }
+            else if (n <= 9) m_marks |= 1u << n;
+            else if (n == 22) m_marks &= ~(1u << 1 | 1u << 2);
+            else if (n >= 23 && n <= 29) m_marks &= ~(1u << (n - 20));
+            else if ((n >= 30 && n <= 37) || (n >= 90 && n <= 97)) m_ink = std::to_wstring(n);
+            else if ((n >= 40 && n <= 47) || (n >= 100 && n <= 107)) m_paper = std::to_wstring(n);
+            else if (n == 39) m_ink.clear();
+            else if (n == 49) m_paper.clear();
+            else if (n == 38 || n == 48)
+            {
+                // 38;5;n or 38;2;r;g;b.
+                size_t more = i + 1 < numbers.size() ? (numbers[i + 1] == 5 ? 2 : numbers[i + 1] == 2 ? 4 : 0) : 0;
+                if (!more || i + more >= numbers.size()) break;
+                auto colour = std::to_wstring(n);
+                for (size_t j = 1; j <= more; ++j) colour += L";" + std::to_wstring(numbers[i + j]);
+                (n == 38 ? m_ink : m_paper) = colour;
+                i += more;
+            }
+        }
+        std::wstring look;
+        auto add = [&](std::wstring const& part) { if (!part.empty()) look += (look.empty() ? L"" : L";") + part; };
+        for (int n = 1; n <= 9; ++n)
+            if (m_marks & 1u << n) add(std::to_wstring(n));
+        add(m_ink);
+        add(m_paper);
+        auto [found, fresh] = m_lookOf.try_emplace(look, static_cast<unsigned short>(0));
+        // A picture drawn in text has more colours than are counted; the rest go plain.
+        if (fresh && m_looks.size() < 0xFFFF)
+        {
+            found->second = static_cast<unsigned short>(m_looks.size());
+            m_looks.push_back(look);
+        }
+        else if (fresh)
+        {
+            m_lookOf.erase(found);
+            m_look = 0;
+            return;
+        }
+        m_look = found->second;
+    }
+
+    std::wstring Screen::Painted() const
+    {
+        std::vector<Line const*> all;
+        for (auto const& each : m_gone) all.push_back(&each);
+        for (auto const& each : m_grid) all.push_back(&each);
+        if (Waits())
+        {
+            auto first = m_goneAll - m_gone.size(), at = LineNow() - (std::min)(LineNow(), m_promptLines);
+            all.resize((std::min)(all.size(), static_cast<size_t>(at > first ? at - first : 0)));
+        }
+        std::wstring text;
+        size_t empty = 0;
+        for (auto each : all)
+        {
+            auto line = Line(*each).Trimmed();
+            if (!line.size())
+            {
+                ++empty;
+                continue;
+            }
+            for (; empty; --empty) text += L"\r\n";
+            unsigned short look = 0;
+            for (size_t i = 0; i < line.size(); ++i)
+            {
+                if (line.Looks[i] != look)
+                {
+                    look = line.Looks[i];
+                    text += L"\x1b[0" + (look ? L";" + m_looks[look] : std::wstring()) + L"m";
+                }
+                text.push_back(line.Text[i]);
+            }
+            if (look) text += L"\x1b[0m";
+            text += L"\r\n";
+        }
+        return text;
     }
 
     void Screen::Down()
@@ -171,9 +294,9 @@ namespace Agentur::Core::Terminal
         m_grid.emplace_back();
     }
 
-    void Screen::GoUp(std::wstring line)
+    void Screen::GoUp(Line line)
     {
-        m_gone.push_back(Trimmed(std::move(line)));
+        m_gone.push_back(std::move(line).Trimmed());
         ++m_goneAll;
         if (m_gone.size() > MostLines) m_gone.pop_front();
     }
@@ -185,7 +308,7 @@ namespace Agentur::Core::Terminal
         std::wstring text;
         for (auto at = (std::max)(line, firstKept); at <= now; ++at)
         {
-            text += at < m_goneAll ? m_gone[static_cast<size_t>(at - firstKept)] : Trimmed(m_grid[static_cast<size_t>(at - m_goneAll)]);
+            text += at < m_goneAll ? Trimmed(m_gone[static_cast<size_t>(at - firstKept)].Text) : Trimmed(m_grid[static_cast<size_t>(at - m_goneAll)].Text);
             text += L'\n';
         }
         auto end = text.find_last_not_of(L"\n ");
@@ -206,6 +329,10 @@ namespace Agentur::Core::Terminal
         {
             m_integrated = true;
             auto kind = osc.size() > 4 ? osc[4] : L'\0';
+            if (kind == L'A') m_promptAt = LineNow();
+            // No prompt has more; it would be that the mark came too early.
+            else if (kind == L'B' && !m_promptAgain) m_promptLines = LineNow() >= m_promptAt && LineNow() - m_promptAt <= 5 ? LineNow() - m_promptAt : 0;
+            else if (kind == L'D') m_promptAgain = osc.size() == 5;
             if (kind == L'C')
             {
                 // The command has been read and begins to run.
@@ -264,6 +391,13 @@ namespace Agentur::Core::Terminal
         // Folders in dir are in the accent's colour instead of on a block of
         // it, unless one's profile has another.
         return LR"ps(try {
+$past = "$env:AGENTUR_TERMINAL.past"
+if ($env:AGENTUR_TERMINAL -and [IO.File]::Exists($past)) {
+try { $Host.UI.Write([IO.File]::ReadAllText($past)) } catch { }
+# Drawn before the marks of the prompt are told.
+[Threading.Thread]::Sleep(60)
+[IO.File]::Delete($past)
+}
 if (-not $Global:__AgenturMarks) {
 $Global:__AgenturMarks = @{ Last = -1; Prompt = $function:prompt; Esc = [string][char]27; Bel = [string][char]7 }
 function Global:__AgenturEscaped([string]$text) {
@@ -367,6 +501,7 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
         auto& line = Row();
         switch (final)
         {
+        case L'm': Dress(numbers); break;
         case L'A': row(m_row - n); break;
         case L'B': row(m_row + n); break;
         case L'C': m_column = (std::min)(m_column + n, m_columns - 1); break;
@@ -380,7 +515,7 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
             break;
         case L'K':
             if (numbers[0] == 0 && m_column < line.size()) line.resize(m_column);
-            else if (numbers[0] == 1) line.replace(0, (std::min)(m_column + 1, line.size()), (std::min)(m_column + 1, line.size()), L' ');
+            else if (numbers[0] == 1) line.Blank(0, m_column + 1);
             else if (numbers[0] == 2) line.clear();
             break;
         case L'J':
@@ -395,18 +530,18 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
                 for (auto& each : m_grid) each.clear();
             break;
         case L'X':
-            if (m_column < line.size()) line.replace(m_column, (std::min)(static_cast<size_t>(n), line.size() - m_column), (std::min)(static_cast<size_t>(n), line.size() - m_column), L' ');
+            line.Blank(m_column, n);
             break;
         case L'P':
-            if (m_column < line.size()) line.erase(m_column, n);
+            line.Erase(m_column, n);
             break;
         case L'@':
-            if (m_column < line.size()) line.insert(m_column, n, L' ');
+            line.Insert(m_column, n);
             break;
         case L'L':
             for (int i = 0; i < n && m_row < rows; ++i)
             {
-                m_grid.insert(m_grid.begin() + m_row, std::wstring());
+                m_grid.insert(m_grid.begin() + m_row, Line());
                 m_grid.pop_back();
             }
             break;
@@ -428,7 +563,7 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
         case L'T':
             for (int i = 0; i < n; ++i)
             {
-                m_grid.insert(m_grid.begin(), std::wstring());
+                m_grid.insert(m_grid.begin(), Line());
                 m_grid.pop_back();
             }
             break;
@@ -458,8 +593,9 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
 
     std::wstring Screen::Text(size_t count) const
     {
-        std::vector<std::wstring> all(m_gone.begin(), m_gone.end());
-        for (auto const& each : m_grid) all.push_back(Trimmed(each));
+        std::vector<std::wstring> all;
+        for (auto const& each : m_gone) all.push_back(Trimmed(each.Text));
+        for (auto const& each : m_grid) all.push_back(Trimmed(each.Text));
         while (!all.empty() && all.back().empty()) all.pop_back();
         std::wstring text;
         for (size_t i = all.size() > count ? all.size() - count : 0; i < all.size(); ++i) text += all[i] + L"\n";
@@ -737,8 +873,101 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
         return exit != 0 && exit != static_cast<int>(0xC000013A) && exit != 130;
     }
 
-    std::wstring Spoken(std::wstring const& text, bool user)
+    std::wstring ShortCommand(std::wstring const& command)
     {
+        // The first of several that names something: "cd web; npm start".
+        std::vector<std::wstring> parts(1);
+        wchar_t quote = 0;
+        for (auto c : command)
+        {
+            if (quote) quote = c == quote ? L'\0' : quote;
+            else if (c == L'"' || c == L'\'') quote = c;
+            else if (c == L';' || c == L'&' || c == L'|' || c == L'\n')
+            {
+                // What follows a pipe is of the same.
+                if (c == L'|') break;
+                parts.emplace_back();
+                continue;
+            }
+            parts.back() += c;
+        }
+        static std::set<std::wstring> const quiet{
+            L"dir", L"ls", L"cd", L"chdir", L"pushd", L"popd", L"cls", L"clear", L"echo", L"type", L"cat", L"pwd", L"ver", L"vol", L"set", L"path", L"date", L"time", L"tree", L"exit",
+            L"copy", L"move", L"del", L"erase", L"ren", L"rename", L"rd", L"rmdir", L"md", L"mkdir", L"rm", L"cp", L"mv", L"where", L"which", L"whoami", L"hostname", L"history", L"help", L"cmd",
+            L"if", L"for", L"foreach", L"while", L"try", L"function", L"param", L"return" };
+        for (auto const& part : parts)
+        {
+            std::wstring name;
+            bool flag = false;
+            for (size_t at = 0; at < part.size();)
+            {
+                auto from = part.find_first_not_of(L" \t\r", at);
+                if (from == std::wstring::npos) break;
+                auto end = (std::min)(part.find_first_of(L" \t\r", from), part.size());
+                auto word = part.substr(from, end - from);
+                at = end;
+                if (name.empty())
+                {
+                    if (word.front() == L'"' || word.front() == L'\'')
+                    {
+                        // A program whose path has spaces.
+                        auto close = part.find(word.front(), from + 1);
+                        if (close == std::wstring::npos) break;
+                        word = part.substr(from + 1, close - from - 1);
+                        at = close + 1;
+                    }
+                    if (word.empty() || std::wstring_view(L"$@({[!#").find(word.front()) != std::wstring_view::npos) break;
+                    if (auto slash = word.find_last_of(L"\\/"); slash != std::wstring::npos) word.erase(0, slash + 1);
+                    auto lower = word;
+                    for (auto& c : lower) c = static_cast<wchar_t>(towlower(c));
+                    for (auto ending : { L".exe", L".cmd", L".bat" })
+                        if (lower.ends_with(ending)) word.resize(word.size() - 4), lower.resize(lower.size() - 4);
+                    auto dash = word.find(L'-');
+                    bool cmdlet = dash != std::wstring::npos && dash && dash + 1 < word.size() && iswupper(word[0]) && iswupper(word[dash + 1]);
+                    if (word.empty() || cmdlet || quiet.contains(lower)) break;
+                    name = word;
+                    continue;
+                }
+                // A script or words of their own say too much.
+                if (std::wstring_view(L"\"'$@({<>").find(word.front()) != std::wstring_view::npos) break;
+                if (word.front() == L'-' || (word.front() == L'/' && word.size() < 4))
+                {
+                    flag = true;
+                    continue;
+                }
+                // The number of a flag: "-n 7".
+                if (std::exchange(flag, false) && std::all_of(word.begin(), word.end(), iswdigit)) continue;
+                if (name.size() + 1 + word.size() > 32) break;
+                name += L" " + word;
+            }
+            if (!name.empty()) return name.size() > 40 ? name.substr(0, 39) + L"…" : name;
+        }
+        return {};
+    }
+
+    std::wstring Address(std::wstring const& output)
+    {
+        for (std::wstring_view host : { L"localhost:", L"127.0.0.1:", L"0.0.0.0:", L"[::]:" })
+            for (auto at = output.find(host); at != std::wstring::npos; at = output.find(host, at + 1))
+            {
+                auto from = at + host.size(), end = from;
+                while (end < output.size() && iswdigit(output[end])) ++end;
+                if (end > from && end - from <= 5) return L":" + output.substr(from, end - from);
+            }
+        return {};
+    }
+
+    std::wstring TitleOf(std::deque<Run> const& runs, std::wstring const& address, std::wstring const& asked)
+    {
+        for (auto run = runs.rbegin(); run != runs.rend(); ++run)
+            if (auto name = ShortCommand(run->Command); !name.empty()) return !run->Exit && !address.empty() ? name + L" " + address : name;
+        auto words = asked.substr(0, asked.find_first_of(L"\r\n"));
+        return words.size() > 40 ? words.substr(0, 39) + L"…" : words;
+    }
+
+    std::wstring Spoken(std::wstring const& text, std::wstring const& agent)
+    {
+        bool user = agent.empty();
         // So much of the user's words that they are known again, and all of an
         // answer but a very long one.
         size_t const most = user ? 400 : 4000, rows = user ? 5 : 60;
@@ -756,8 +985,9 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
             bool cut = count == rows || used >= most;
             if (!cut && used + line.size() > most) line = line.substr(0, most - used) + L"…";
             used += line.size();
-            shown += count ? std::wstring(L"  ") : std::wstring(user ? L"\x1b[95m\u203a\x1b[0m " : L"\x1b[95m\u2022\x1b[0m ");
-            shown += (user ? L"\x1b[90m" : L"") + (cut ? std::wstring(L"…") : line) + (user ? L"\x1b[0m" : L"") + L"\r\n";
+            if (user) shown += count ? L"\x1b[1;38;2;255;255;255;105m   " : L"\x1b[1;38;2;255;255;255;105m \u203a ";
+            else shown += L"\x1b[95m\u258c\x1b[0m " + (count ? std::wstring() : L"\x1b[1;95m" + agent + L"\x1b[0m  ") + L"\x1b[95m";
+            shown += (cut ? std::wstring(L"…") : line) + (user ? L" \x1b[0m" : L"\x1b[0m") + L"\r\n";
             if (cut) break;
             ++count;
         }
@@ -825,6 +1055,7 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
             one.Set(L"busy", each.Busy);
             one.Set(L"took", each.Took);
             one.Set(L"log", each.Log);
+            if (!each.Title.empty()) one.Set(L"title", each.Title);
             if (!each.Commands.empty()) one.Set(L"commands", each.Commands);
             if (!each.Conversation.empty()) one.Set(L"conversation", each.Conversation);
             list.Append(one);
@@ -843,7 +1074,7 @@ $names = @(Get-Alias | ForEach-Object { $_.Name }) + @(Get-ChildItem function: |
         if (!list) return all;
         for (auto const& each : list->Items())
         {
-            Told one{ Json::TextOf(each, L"folder"), Json::TextOf(each, L"name"), Json::IsSet(each, L"busy"), Json::TextOf(each, L"took"), Json::TextOf(each, L"log"), Json::TextOf(each, L"commands"), Json::TextOf(each, L"conversation") };
+            Told one{ Json::TextOf(each, L"folder"), Json::TextOf(each, L"name"), Json::IsSet(each, L"busy"), Json::TextOf(each, L"took"), Json::TextOf(each, L"log"), Json::TextOf(each, L"commands"), Json::TextOf(each, L"conversation"), Json::TextOf(each, L"title") };
             if (!one.Name.empty()) all.push_back(std::move(one));
         }
         return all;

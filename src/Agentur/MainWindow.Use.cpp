@@ -170,7 +170,7 @@ namespace winrt::Agentur::implementation
     void MainWindow::SetTip(std::wstring const& key, Drawn& drawn)
     {
         auto const& row = drawn.Shows;
-        if (row.Is != RowKind::Conversation && row.Is != RowKind::Project) return;
+        if (row.Is != RowKind::Conversation && row.Is != RowKind::Terminal && row.Is != RowKind::Project) return;
         if (!drawn.Tip)
         {
             drawn.Tip = ToolTip();

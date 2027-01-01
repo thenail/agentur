@@ -93,7 +93,7 @@ namespace Agentur::Core::Others
 
         std::wstring Described(Terminal::Told const& each)
         {
-            auto text = L"- \"" + each.Name + L"\": " + (each.Busy ? L"a command runs in it" : L"its shell waits for a command") + L"\n";
+            auto text = L"- \"" + each.Name + L"\"" + (each.Title.empty() ? std::wstring() : L" (the user sees it as \"" + each.Title + L"\")") + L": " + (each.Busy ? L"a command runs in it" : L"its shell waits for a command") + L"\n";
             // As its shell told: what ran, how it ended (0 is well) and where.
             if (!each.Commands.empty()) text += L"  Its latest commands, newest last:\n" + Indented(each.Commands);
             return text;
@@ -115,7 +115,7 @@ namespace Agentur::Core::Others
             if (own == terminals.end()) return {};
             auto name = L"\"" + own->Name + L"\"";
             return L"This conversation is the prompt of the terminal " + name + L" of this project. What the user writes here is what they want done in that terminal, in their own words, because they do not know or do not want to type the commands. "
-                   L"They look at the terminal, not at your answer: this conversation is folded away, and only what they ask (after \u203a) and your last words (after \u2022) are written in the terminal.\n"
+                   L"They look at the terminal, not at your answer: this conversation is folded away, and only what they ask (after \u203a) and your last words (after \u258c) are written in the terminal.\n"
                    L"1. Turn what they ask into commands and run them with run_in_terminal, which runs in " + name + L" unless you give another name. Never run them with your own shell tool instead: the user would not see them. "
                    L"\"List all files\" is dir. Run it at once, without looking around first when the command is plain.\n"
                    L"2. What the command writes there is the answer. Do not repeat it, list it or put it in a table.\n"

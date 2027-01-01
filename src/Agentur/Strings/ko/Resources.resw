@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>Agentur에 저장된 이 대화의 내용이 삭제되고 목록에 다시 표시되지 않으며, 작업 중인 에이전트가 중지됩니다. 이 PC에 있는 에이전트 자체 사본은 그대로 남습니다.</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>출력한 내용과 그 아래에서 나눈 대화가 삭제되고, 실행 중인 항목은 중지됩니다.</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>삭제된 대화</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>이 프로젝트의 문서와 메모를 살펴보고, 남은 일과 날짜가 있는 모든 것을 내 할 일 목록에 추가해 줘. 이미 끝난 일과 프로젝트가 자체 작업으로 관리하는 것은 빼 줘. 그 밖에는 아무것도 바꾸지 마.</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>이 프로젝트의 할 일 목록을 최신 상태로 업데이트해 주세요. 모든 항목에 프로젝트의 어느 부분에 관한 것인지 나타내는 기능을 지정하고, 기능은 적고 폭넓게 유지하세요. 항목을 코드, 문서, 최근 변경 사항과 비교하여 끝났거나 더 이상 필요 없는 것은 완료로 표시하고, 더 이상 맞지 않는 것은 고치고, 남은 일을 추가하세요. 마지막으로 변경한 내용을 짧게 요약해 주세요.</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>계정</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>완성 후보</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>시작하려면 에이전트를 선택하세요</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur는 선택한 에이전트와 함께 작동합니다. 하나면 충분하며, 나중에 설정에서 다른 에이전트를 추가할 수 있습니다.</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>설치는 별도의 창에서 실행됩니다. 완료되면 Agentur가 자동으로 계속합니다.</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>회사 PC에서는 조직이 일부만 허용할 수 있습니다. 설치가 차단되면 어떤 것을 사용할 수 있는지 IT 부서에 문의하세요.</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>Anthropic 제공. Claude 구독 또는 API 키가 필요합니다.</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>GitHub 제공. Copilot을 사용할 수 있는 GitHub 계정이 필요합니다.</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>오픈 소스. 계정이 필요 없는 무료 모델이 있습니다.</value>
   </data>
 </root>

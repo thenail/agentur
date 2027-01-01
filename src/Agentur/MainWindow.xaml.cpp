@@ -150,7 +150,7 @@ namespace winrt::Agentur::implementation
 
     // ------------------------------------------------------ side by side
 
-    com_ptr<ChatPanel> MainWindow::AddPanel(size_t at)
+    com_ptr<ChatPanel> MainWindow::AddPanel(size_t at, std::wstring const& terminal)
     {
         auto panel = make_self<ChatPanel>();
         auto raw = panel.get();
@@ -158,6 +158,7 @@ namespace winrt::Agentur::implementation
         panel->BeginIn = [this](std::wstring folder) { BeginInAsync(std::move(folder)); };
         panel->Limits = [this](long long project) { LimitAsync(project); };
         panel->SetUp = [this] { ShowSettings(); };
+        panel->FindProgram = [this](std::wstring const& agent) { ChooseProgram(agent); };
         panel->Changes = [this, raw]
         {
             for (size_t i = 0; i < m_panels.size(); ++i)
@@ -170,7 +171,24 @@ namespace winrt::Agentur::implementation
         panel->Close = [this, index] { DispatcherQueue().TryEnqueue([this, index] { if (auto i = index(); i < m_panels.size()) ClosePanel(i); }); };
         panel->Key = [this](std::wstring const& key) { DoKey(key); };
         panel->GotFocus([this, index](auto&&, auto&&) { if (auto i = index(); i < m_panels.size() && i != m_active) Choose(i); });
+        if (!terminal.empty())
+        {
+            // The one on the terminal's own page is behind now, and has its words.
+            if (m_shell->Panel && m_shell->Panel->Terminal == terminal) m_shell->Panel->KeepDraft();
+            auto shell = std::make_shared<ShellView>();
+            shell->Id = panel->Terminal = terminal;
+            shell->Board = true;
+            shell->Panel = panel;
+            shell->List = make_self<ListPage>();
+            shell->List->Key = [this](std::wstring const& key) { DoKey(key); };
+            HearShellPage(shell);
+            HearShellBox(shell);
+            panel->HoldShell(*shell->List);
+            if (auto status = TerminalStatus(terminal)) shell->Open = IsSet(*status, L"open");
+            m_boardShells.push_back(shell);
+        }
         if (m_services) panel->Use(m_services);
+        if (!terminal.empty()) ShowBoardShell(*m_boardShells.back());
         m_panels.insert(m_panels.begin() + static_cast<ptrdiff_t>(at), panel);
         Chats().Children().Append(*panel);
         return panel;
@@ -179,7 +197,7 @@ namespace winrt::Agentur::implementation
     std::optional<size_t> MainWindow::PanelOf(std::wstring const& id) const
     {
         for (size_t i = 0; i < m_panels.size(); ++i)
-            if (m_panels[i]->Id() == id) return i;
+            if (auto const& each = m_panels[i]; each->Terminal.empty() ? each->Id() == id : !id.empty() && (each->Terminal == id || each->Id() == id)) return i;
         return std::nullopt;
     }
 
@@ -237,6 +255,7 @@ namespace winrt::Agentur::implementation
         // At is a spot on the board as it will be.
         auto last = m_panels.size() - 1;
         auto from = PanelOf(id);
+        auto terminal = TerminalStatus(id) ? id : std::wstring();
         auto free = m_panels.back();
         auto active = Panel();
         auto board = OnBoard();
@@ -261,8 +280,18 @@ namespace winrt::Agentur::implementation
             if (!at || PanelOn(*at) == last) return Open(id);
             // Never the same one in two chats.
             if (from) free->Show(m_empty, {}, false);
-            m_active = PanelOn(*at);
-            Panel()->Show(id);
+            auto there = PanelOn(*at);
+            if (terminal.empty() && m_panels[there]->Terminal.empty()) m_panels[there]->Show(id);
+            else
+            {
+                // One with a terminal is made for it, and goes with it.
+                if (active == m_panels[there]) active = nullptr;
+                m_active = 0;
+                DropPanel(there);
+                auto panel = AddPanel(there, terminal);
+                if (terminal.empty()) panel->Show(id);
+            }
+            m_active = there;
         }
         else
         {
@@ -282,8 +311,8 @@ namespace winrt::Agentur::implementation
             }
             else
             {
-                auto panel = AddPanel(m_panels.size());
-                panel->Show(id);
+                auto panel = AddPanel(m_panels.size(), terminal);
+                if (terminal.empty()) panel->Show(id);
                 put(panel, spot);
                 PutOnBoard(std::move(board), free);
             }
@@ -294,7 +323,7 @@ namespace winrt::Agentur::implementation
         if (at)
         {
             auto still = std::find(m_panels.begin(), m_panels.end(), active);
-            m_active = still != m_panels.end() && (*still)->Id() != id ? static_cast<size_t>(still - m_panels.begin()) : m_panels.size() - 1;
+            m_active = still != m_panels.end() && IdOn(*still) != id ? static_cast<size_t>(still - m_panels.begin()) : m_panels.size() - 1;
         }
         // The last one has nothing to show before there is an empty conversation.
         if (m_empty.empty() && m_panels.back()->Id().empty()) m_services->Send(Link::Make(Link::Type::NewConversation));
@@ -304,12 +333,22 @@ namespace winrt::Agentur::implementation
         Arrange();
         DrawSoon();
         Panel()->FocusComposer();
+        // From its own page, which is gone now, the focus goes to another chat
+        // first; and a new one can take it only once it has been laid out.
+        if (terminal.empty() || at) return;
+        DispatcherQueue().TryEnqueue(Microsoft::UI::Dispatching::DispatcherQueuePriority::Low, [strong = get_strong(), id]
+        {
+            auto there = strong->PanelOf(id);
+            if (!there || strong->m_page != Shown::Chat) return;
+            strong->Choose(*there);
+            strong->Panel()->FocusComposer();
+        });
     }
 
     void MainWindow::SaveBoard()
     {
         std::vector<std::wstring> board;
-        for (size_t i = 0; i + 1 < m_panels.size(); ++i) board.push_back(m_panels[i]->Id());
+        for (size_t i = 0; i + 1 < m_panels.size(); ++i) board.push_back(IdOn(m_panels[i]));
         // Last: -1, so that it stays last.
         auto free = m_free < m_panels.size() - 1 ? static_cast<int>(m_free) : -1;
         if (m_services->Settings.Board == board && m_services->Settings.BoardFree == free) return;
@@ -328,17 +367,30 @@ namespace winrt::Agentur::implementation
         DrawSoon();
     }
 
-    void MainWindow::ClosePanel(size_t index)
+    void MainWindow::DropPanel(size_t index)
     {
-        if (index + 1 >= m_panels.size()) return;
         auto panel = m_panels[index];
-        // The free one keeps its spot among those left.
-        m_free = SpotOf(m_panels.size() - 1);
-        if (SpotOf(index) < m_free) --m_free;
         m_panels.erase(m_panels.begin() + static_cast<ptrdiff_t>(index));
         uint32_t at = 0;
         if (Chats().Children().IndexOf(*panel, at)) Chats().Children().RemoveAt(at);
         panel->Leave();
+        auto shell = std::find_if(m_boardShells.begin(), m_boardShells.end(), [&](auto const& each) { return each->Panel == panel; });
+        if (shell == m_boardShells.end()) return;
+        Unwatch(**shell);
+        if ((*shell)->ToProgram) (*shell)->ToProgram.Stop();
+        (*shell)->List->Leave();
+        m_boardShells.erase(shell);
+        // Its own page has the words that were written here.
+        if (m_shell->Panel && m_shell->Panel->Terminal == panel->Terminal) m_shell->Panel->TakeDraft();
+    }
+
+    void MainWindow::ClosePanel(size_t index)
+    {
+        if (index + 1 >= m_panels.size()) return;
+        // The free one keeps its spot among those left.
+        m_free = SpotOf(m_panels.size() - 1);
+        if (SpotOf(index) < m_free) --m_free;
+        DropPanel(index);
         if (m_active > index) --m_active;
         SaveBoard();
         if (m_page != Shown::Chat) return;
@@ -355,7 +407,7 @@ namespace winrt::Agentur::implementation
         auto last = m_panels.back()->Id();
         if (auto status = Status(last); !status || TextOf(*status, L"title").empty()) last = m_services->Settings.LastShown;
         // The new one too: it has a row of its own while it is on show.
-        m_model.Select(Panel()->Id());
+        m_model.Select(IdOn(Panel()));
         if (m_services->Settings.LastShown == last) return;
         m_services->Settings.LastShown = last;
         m_services->SaveSettings();
@@ -380,6 +432,11 @@ namespace winrt::Agentur::implementation
         m_seen = m_front = false;
         Watch();
         for (auto const& each : m_panels) each->Leave();
+        for (auto const& each : m_boardShells)
+        {
+            if (each->ToProgram) each->ToProgram.Stop();
+            each->List->Leave();
+        }
         if (m_changes) m_changes->Leave();
         m_taskRounds.Stop();
         if (m_list) m_list->Leave();
@@ -524,7 +581,7 @@ namespace winrt::Agentur::implementation
             if (!item) continue;
             std::wstring key(unbox_value_or<hstring>(item.Tag(), L""));
             auto drawn = m_drawn.find(key);
-            if (drawn == m_drawn.end() || (drawn->second.Shows.Is != RowKind::Project && drawn->second.Shows.Is != RowKind::Conversation) || drawn->second.Shows.Blank) return;
+            if (drawn == m_drawn.end() || (drawn->second.Shows.Is != RowKind::Project && drawn->second.Shows.Is != RowKind::Conversation && drawn->second.Shows.Is != RowKind::Terminal) || drawn->second.Shows.Blank) return;
             m_drag.Key = key;
             m_drag.From = point.Position();
             return;
@@ -548,8 +605,10 @@ namespace winrt::Agentur::implementation
         if (!m_drag.On)
         {
             if (std::hypot(at.X - m_drag.From.X, at.Y - m_drag.From.Y) < 8) return;
-            if (row.Is == RowKind::Conversation)
+            if (row.Is != RowKind::Project)
             {
+                // From a terminal's own page the board comes in its place.
+                if (m_page == Shown::Terminal) ShowPage(Shown::Chat);
                 if (m_page != Shown::Chat) return;
             }
             m_drag.On = true;
@@ -560,7 +619,7 @@ namespace winrt::Agentur::implementation
                 DrawSoon();
             }
         }
-        if (row.Is == RowKind::Conversation)
+        if (row.Is != RowKind::Project)
         {
             DragOverBoard(row.Id, at);
             return;
@@ -677,7 +736,7 @@ namespace winrt::Agentur::implementation
         auto drawn = m_drawn.find(drag.Key);
         if (drawn == m_drawn.end()) return;
         auto const& row = drawn->second.Shows;
-        if (row.Is == RowKind::Conversation && drag.At) PinToBoard(std::wstring(row.Id), drag.At);
+        if (row.Is != RowKind::Project && drag.At) PinToBoard(std::wstring(row.Id), drag.At);
         else if (row.Is == RowKind::Project && drag.Lands) SendOrder(drag.Lands->Out ? m_model.Without(std::stoll(row.Id)) : m_model.Moved(std::stoll(row.Id), drag.Lands->Before));
     }
 
@@ -866,20 +925,23 @@ namespace winrt::Agentur::implementation
         hear(m_services->TerminalsChanged, [this](std::wstring const& opened)
         {
             DrawSoon();
+            FollowBoardShells();
             // The one the user has just opened is on show.
             if (!opened.empty()) return ShowTerminal(opened);
             if (m_page == Shown::Terminal)
             {
-                // One that is gone leaves the chats on show.
-                if (!TerminalStatus(m_terminal)) return ShowPage(Shown::Chat);
-                DrawTerminal();
-                TellShell();
+                // One that is gone, whose shell has ended or that was hidden leaves the chats on show.
+                auto status = TerminalStatus(m_shell->Id);
+                bool open = status && IsSet(*status, L"open");
+                if (!status || (std::exchange(m_shell->Open, open) && !open) || IsSet(*status, L"hidden")) return ShowPage(Shown::Chat);
+                DrawTerminal(*m_shell);
+                TellShell(*m_shell);
             }
         });
         hear(m_services->TerminalAnswered, [this](Value const& message) { OnTerminalAnswer(message); });
         hear(m_services->TerminalOutputArrived, [this](Value const& message)
         {
-            if (m_list && m_page == Shown::Terminal && TextOf(message, L"id") == m_terminal) m_list->Output(message);
+            if (auto shell = ShellOf(TextOf(message, L"id")); shell && shell->List) shell->List->Output(message);
         });
         hear(m_services->SettingsChanged, [this]
         {
@@ -888,6 +950,7 @@ namespace winrt::Agentur::implementation
             if (m_page == Shown::Settings) FillSettings();
             if (m_changes) m_changes->ShowSize();
             if (m_list) m_list->ShowSize();
+            for (auto const& each : m_boardShells) each->List->ShowSize();
         });
         Activated([this](auto&&, WindowActivatedEventArgs const& e)
         {
@@ -899,7 +962,7 @@ namespace winrt::Agentur::implementation
             LookAtFolders(true);
             ReadTasksAsync();
             // Back from a terminal, where one was installed or signed in to.
-            auto lacks = [](Value const& agent) { return TextOf(agent, L"state") != L"there"; };
+            auto lacks = [](Value const& agent) { return TextOf(agent, L"state") != L"there" || (agent.Find(L"signedIn") && !::Agentur::Core::Json::IsSet(agent, L"signedIn")); };
             if (m_page == Shown::Settings || std::any_of(m_services->Agents.begin(), m_services->Agents.end(), lacks)) Ask(Link::Type::LookAtAgents);
         });
         VisibilityChanged([this](auto&&, WindowVisibilityChangedEventArgs const& e)
@@ -958,11 +1021,12 @@ namespace winrt::Agentur::implementation
         auto fits = [&](std::wstring const& id) { auto status = Status(id); return status && !IsSet(*status, L"hidden") && !TextOf(*status, L"title").empty() && listed(*status); };
         auto last = m_services->Settings.LastShown;
         for (auto const& id : std::vector(m_services->Settings.Board))
-            if (m_panels.size() < Ui::Arrangement::Most && fits(id) && !PanelOf(id))
+            if (auto terminal = TerminalStatus(id); m_panels.size() < Ui::Arrangement::Most && (terminal ? !IsSet(*terminal, L"hidden") && listed(*terminal) : fits(id)) && !PanelOf(id))
             {
                 auto at = m_panels.size() - 1;
                 if (m_active == at) ++m_active;
-                AddPanel(at)->Show(id, {}, false);
+                if (terminal) AddPanel(at, id);
+                else AddPanel(at)->Show(id, {}, false);
             }
         m_free = m_services->Settings.BoardFree < 0 ? SIZE_MAX : static_cast<size_t>(m_services->Settings.BoardFree);
         // What the last chat had. It may have been pinned since.
@@ -997,6 +1061,7 @@ namespace winrt::Agentur::implementation
     {
         m_wantsNew = false;
         if (m_changes) m_changes->CloseFile();
+        if (TerminalStatus(id)) return ShowTerminal(id);
         // A terminal's is only there.
         if (auto terminal = TerminalUnder(id); !terminal.empty()) return ShowTerminal(terminal);
         ShowPage(Shown::Chat, id);
@@ -1022,6 +1087,7 @@ namespace winrt::Agentur::implementation
             {
                 // Deleted: the terminal gets a new one when it is shown next.
                 m_terminalChats.erase(terminal);
+                if (auto shell = ShellOf(terminal); shell && shell->Board) ShowBoardShell(*shell);
                 return DrawSoon();
             }
             m_terminalChats[terminal] = id;
@@ -1030,7 +1096,7 @@ namespace winrt::Agentur::implementation
                 Ask(Link::Type::Say, { { L"id", id }, { L"text", later->second }, { L"files", Value::MakeArray() } });
                 m_terminalSayLater.erase(later);
             }
-            if (m_page == Shown::Terminal && m_terminal == terminal) DockTerminalChat();
+            if (auto shell = ShellOf(terminal)) shell->Board ? ShowBoardShell(*shell) : DockTerminalChat();
             if (!TextOf(*status, L"title").empty()) DrawSoon();
             return;
         }
@@ -1086,6 +1152,9 @@ namespace winrt::Agentur::implementation
     void MainWindow::Draw()
     {
         bool compact = !Nav().IsPaneOpen();
+        // Not under "more" while it is on show.
+        if (m_page == Shown::Terminal) m_model.Select(m_shell->Id);
+        else if (!m_panels.empty()) m_model.Select(IdOn(Panel()));
         m_model.SetConversations(m_services->Conversations);
         m_model.SetTerminals(m_services->Terminals);
         m_model.SetProjects(m_services->Projects);
@@ -1134,12 +1203,12 @@ namespace winrt::Agentur::implementation
             {
                 drawn.Item = NavigationViewItem();
                 drawn.Item.Tag(box_value(key));
-                // A terminal has a page of its own, and is marked while it is on show: the list
-                // will not mark a row that does not select (Select).
-                if (row.Is != RowKind::Conversation && row.Is != RowKind::Terminal) drawn.Item.SelectsOnInvoked(false);
+                // A project and a terminal have a page of their own, and are marked while it is on show:
+                // the list will not mark a row that does not select (Select).
+                if (row.Is != RowKind::Conversation && row.Is != RowKind::Terminal && row.Is != RowKind::Project) drawn.Item.SelectsOnInvoked(false);
                 if (row.Is == RowKind::Conversation || row.Is == RowKind::Project || row.Is == RowKind::Terminal)
                     drawn.Item.ContextRequested([this](UIElement const& sender, Input::ContextRequestedEventArgs const& e) { OpenMenu(sender.as<NavigationViewItem>(), e); });
-                if (row.Is == RowKind::Conversation)
+                if (row.Is == RowKind::Conversation || row.Is == RowKind::Terminal)
                 {
                     auto over = [this, key](bool on) { return box_value(Input::PointerEventHandler([this, key, on](auto&&, auto&&) { PointAt(key, on); })); };
                     drawn.Item.AddHandler(UIElement::PointerEnteredEvent(), over(true), true);
@@ -1174,21 +1243,37 @@ namespace winrt::Agentur::implementation
     void MainWindow::Select()
     {
         MarkAll();
-        if (m_page == Shown::Terminal)
+        if (m_page != Shown::Chat)
         {
-            Row terminal;
-            terminal.Is = RowKind::Terminal;
-            terminal.Id = m_terminal;
-            auto drawn = m_drawn.find(KeyOf(terminal));
-            auto item = drawn != m_drawn.end() ? drawn->second.Item : nullptr;
+            NavigationViewItem item{ nullptr };
+            Row wanted;
+            if (m_page == Shown::Settings) item = NavSettings();
+            else if (m_page == Shown::Terminal)
+            {
+                wanted.Is = RowKind::Terminal;
+                wanted.Id = m_shell->Id;
+            }
+            // A project's page, whichever tab; not the tokens of one conversation.
+            else if (m_page == Shown::Tokens && m_tokensOf.empty() && m_tokensProject)
+            {
+                wanted.Is = RowKind::Project;
+                wanted.Id = std::to_wstring(m_tokensProject);
+            }
+            if (!wanted.Id.empty())
+            {
+                auto drawn = m_drawn.find(KeyOf(wanted));
+                wanted.Unread = true;
+                if (auto unread = m_drawn.find(KeyOf(wanted)); unread != m_drawn.end() && (drawn == m_drawn.end() || m_model.Held() == wanted.Id)) drawn = unread;
+                if (drawn != m_drawn.end()) item = drawn->second.Item;
+            }
             m_syncing = true;
             if (Nav().SelectedItem() != item) Nav().SelectedItem(item);
             m_syncing = false;
             return;
         }
-        if (m_page != Shown::Chat) return;
         Row wanted;
-        wanted.Id = Panel()->Id();
+        wanted.Id = IdOn(Panel());
+        if (!Panel()->Terminal.empty()) wanted.Is = RowKind::Terminal;
         auto drawn = m_drawn.find(KeyOf(wanted));
         // Where the user chose it, or the only place that it has.
         wanted.Unread = true;
@@ -1222,7 +1307,7 @@ namespace winrt::Agentur::implementation
         line.ColumnDefinitions().Append(wide);
         line.ColumnDefinitions().Append(narrow);
 
-        if (row.Is == RowKind::Conversation)
+        if (row.Is == RowKind::Conversation || row.Is == RowKind::Terminal)
         {
             // One line: its sign (below), the title, and when.
             auto title = text(row.Title, nullptr);
@@ -1295,18 +1380,6 @@ namespace winrt::Agentur::implementation
             }
             Grid::SetColumn(end, 1);
             line.Children().Append(end);
-        }
-        else if (row.Is == RowKind::Terminal)
-        {
-            // Its name, and at the end whether something runs in it, or it has failed.
-            auto title = text(row.Title, nullptr);
-            title.VerticalAlignment(VerticalAlignment::Center);
-            line.Children().Append(title);
-            auto state = text(row.When, L"RowSecond");
-            state.HorizontalAlignment(HorizontalAlignment::Right);
-            state.VerticalAlignment(VerticalAlignment::Center);
-            Grid::SetColumn(state, 1);
-            line.Children().Append(state);
         }
         else
         {
@@ -1533,9 +1606,23 @@ namespace winrt::Agentur::implementation
         }
         else if (row.Is == RowKind::Terminal)
         {
-            add(L"TerminalNew", [this, row] { NewTerminal(row.Under); }, !row.Gone);
+            // As a conversation's, and its shell's own.
+            auto status = TerminalStatus(row.Id);
+            if (!status) return;
+            auto project = status->Find(L"project");
+            add(L"MenuRename", [this, row] { RenameAsync(row.Id, row.Title); });
+            if (row.Bold) add(L"MarkRead", [this, row] { Ask(Link::Type::Read, { { L"id", row.Id } }); });
+            add(row.Pinned ? L"MenuUnpin" : L"MenuPin", [this, row] { Ask(Link::Type::Pin, { { L"id", row.Id }, { L"on", !row.Pinned } }); });
+            if (auto there = PanelOf(row.Id)) add(L"BoardOff", [this, row] { if (auto now = PanelOf(row.Id)) ClosePanel(*now); });
+            else add(L"MenuBoard", [this, row] { PinToBoard(row.Id); }, m_panels.size() < Ui::Arrangement::Most);
             menu.Items().Append(MenuFlyoutSeparator());
-            add(L"TerminalClose", [this, row] { CloseTerminal(row.Id); });
+            add(L"TerminalNew", [this, of = static_cast<long long>(project ? project->AsNumber().value_or(0) : 0)] { NewTerminal(of); }, !row.Gone);
+            add(L"TerminalClose", [this, row] { CloseTerminal(row.Id); }, IsSet(*status, L"open"));
+            menu.Items().Append(MenuFlyoutSeparator());
+            auto older = m_model.Older(row.Id);
+            bool any = !older.empty();
+            add(L"MenuHideOlder", [this, older = std::move(older)] { for (auto const& each : older) Hide(each); }, any);
+            add(L"MenuHide", [this, row] { Hide(row.Id); });
         }
         else
         {
@@ -1582,12 +1669,13 @@ namespace winrt::Agentur::implementation
         ContentDialog dialog;
         dialog.XamlRoot(Root().XamlRoot());
         dialog.RequestedTheme(Root().ActualTheme());
-        dialog.Title(box_value(Strings::Get(L"RenameTitle")));
+        auto what = Strings::Get(TerminalStatus(id) ? L"MenuRename" : L"RenameTitle");
+        dialog.Title(box_value(what));
         dialog.Content(name);
         dialog.PrimaryButtonText(Strings::Get(L"RenameYes"));
         dialog.CloseButtonText(Strings::Get(L"Cancel"));
         dialog.DefaultButton(ContentDialogButton::Primary);
-        Automation::AutomationProperties::SetName(name, Strings::Get(L"RenameTitle"));
+        Automation::AutomationProperties::SetName(name, what);
         if (co_await dialog.ShowAsync() == ContentDialogResult::Primary)
             Ask(Link::Type::Rename, { { L"id", id }, { L"title", std::wstring(name.Text()) } });
     }
@@ -1610,12 +1698,13 @@ namespace winrt::Agentur::implementation
 
     fire_and_forget MainWindow::DeleteAsync(std::wstring id)
     {
-        auto status = Status(id);
+        bool terminal = TerminalStatus(id) != nullptr;
+        auto status = terminal ? TerminalStatus(id) : Status(id);
         if (m_asking || !status) co_return;
         m_asking = true;
         auto strong = get_strong();
         TextBlock about;
-        about.Text(Strings::Get(L"DeleteOneText"));
+        about.Text(Strings::Get(terminal ? L"DeleteTerminalText" : L"DeleteOneText"));
         about.TextWrapping(TextWrapping::Wrap);
         ContentDialog dialog;
         dialog.XamlRoot(Root().XamlRoot());
@@ -1650,9 +1739,10 @@ namespace winrt::Agentur::implementation
     {
         auto number = message.Find(L"number");
         if (!number || number->AsInt().value_or(0) != m_searched) return;
+        auto statusOf = [&](std::wstring const& id) { auto terminal = TerminalStatus(id); return terminal ? terminal : Status(id); };
         auto projectOf = [&](std::wstring const& id) -> std::wstring
         {
-            auto status = Status(id);
+            auto status = statusOf(id);
             auto project = status ? status->Find(L"project") : nullptr;
             for (auto const& each : m_services->Projects)
                 if (project && static_cast<double>(each.Id) == project->AsNumber().value_or(0)) return Strings::Project(each.Folder);
@@ -1675,7 +1765,7 @@ namespace winrt::Agentur::implementation
             for (auto result : results)
             {
                 auto id = TextOf(*result, L"id");
-                auto status = Status(id);
+                auto status = statusOf(id);
                 if (!status) continue;
                 StackPanel row;
                 row.Padding(Thickness{ 0, 6, 0, 6 });
@@ -1917,7 +2007,12 @@ namespace winrt::Agentur::implementation
         if (drawn == m_drawn.end()) return;
         auto const& row = drawn->second.Shows;
         // Letting go of one is not a click.
-        if (GetTickCount64() - m_dragEnded < 300) return;
+        if (GetTickCount64() - m_dragEnded < 300)
+        {
+            // But the list marks the row, whatever is on show.
+            if (row.Is == RowKind::Project) DispatcherQueue().TryEnqueue([strong = get_strong()] { strong->Select(); });
+            return;
+        }
         if (row.Is == RowKind::Project)
         {
             // Not while the list is in the middle of telling of the press.
@@ -1926,7 +2021,12 @@ namespace winrt::Agentur::implementation
         }
         else if (row.Is == RowKind::Terminal)
         {
-            DispatcherQueue().TryEnqueue([strong = get_strong(), id = row.Id] { strong->ShowTerminal(id); });
+            DispatcherQueue().TryEnqueue([strong = get_strong(), id = row.Id, unread = row.Unread, pins = GetKeyState(VK_CONTROL) < 0]
+            {
+                if (pins) return strong->PinToBoard(id);
+                strong->m_model.Hold(unread ? id : std::wstring());
+                strong->ShowTerminal(id);
+            });
             return;
         }
         else if (row.Is == RowKind::More) m_model.ShowMore(row.Under);
@@ -2067,6 +2167,9 @@ namespace winrt::Agentur::implementation
 
     MainWindow::Place MainWindow::PlaceOf(std::wstring const& conversation) const
     {
+        // On the board; without a place there, its own page has it.
+        if (TerminalStatus(conversation)) return { Shown::Chat, conversation };
+        if (auto terminal = TerminalUnder(conversation); !terminal.empty()) return { Shown::Chat, terminal };
         auto status = Status(conversation);
         return { Shown::Chat, status && TextOf(*status, L"title").empty() ? New : conversation };
     }
@@ -2077,7 +2180,7 @@ namespace winrt::Agentur::implementation
         {
             if (each.Project && std::none_of(m_services->Projects.begin(), m_services->Projects.end(), [&](auto const& project) { return project.Id == each.Project && !project.Hidden; })) return false;
             if (each.Of.empty() || each.Of == New) return true;
-            if (each.Page == Shown::Terminal) return TerminalStatus(each.Of) != nullptr;
+            if (each.Page == Shown::Terminal || TerminalStatus(each.Of)) return TerminalStatus(each.Of) != nullptr;
             auto status = Status(each.Of);
             return status && !IsSet(*status, L"hidden");
         }, now);
@@ -2108,7 +2211,7 @@ namespace winrt::Agentur::implementation
             case Shown::Chat: break;
             }
             if (to->Of == New) return NewConversation();
-            if (!to->Of.empty() && Panel()->Id() != to->Of) return Open(to->Of);
+            if (!to->Of.empty() && IdOn(Panel()) != to->Of) return Open(to->Of);
         }
         // The chats are as they were left.
         ShowPage(Shown::Chat);
@@ -2143,7 +2246,7 @@ namespace winrt::Agentur::implementation
         // Another chat on the board may have been chosen since it was shown.
         auto from = m_page == Shown::Chat ? chats : m_place;
         m_page = page;
-        m_place = page == Shown::Tokens ? Place{ page, m_tokensOf, m_tokensProject, m_projectTab } : page == Shown::Terminal ? Place{ page, m_terminal } : page != Shown::Chat ? Place{ page } : !chat ? chats : *chat == New ? Place{ page, New } : PlaceOf(*chat);
+        m_place = page == Shown::Tokens ? Place{ page, m_tokensOf, m_tokensProject, m_projectTab } : page == Shown::Terminal ? Place{ page, m_shell->Id } : page != Shown::Chat ? Place{ page } : !chat ? chats : *chat == New ? Place{ page, New } : PlaceOf(*chat);
         // The first conversation takes the place of none.
         bool first = page == Shown::Chat && from.Page == Shown::Chat && from.Of.empty();
         if (!std::exchange(m_returning, false) && !first) m_visited.Leave(from, m_place);

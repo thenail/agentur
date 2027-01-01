@@ -82,7 +82,12 @@ namespace winrt::Agentur::implementation
         void OnNavAll(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnNavAllNew(Windows::Foundation::IInspectable const&, Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnNavAllMenu(Microsoft::UI::Xaml::UIElement const&, Microsoft::UI::Xaml::Input::ContextRequestedEventArgs const&);
-        com_ptr<implementation::ListPage> const& List() const { return m_list; }
+        com_ptr<implementation::ListPage> List() const
+        {
+            // Or the terminal in use on the board.
+            auto shell = m_list ? nullptr : ShellOf(m_panels[m_active]->Terminal);
+            return shell ? shell->List : m_list;
+        }
         /// A new conversation with another agent, begun with what this one
         /// was about.
         void ContinueWith(std::wstring const& id, std::wstring const& agent);
@@ -97,7 +102,7 @@ namespace winrt::Agentur::implementation
         fire_and_forget RemoveCopyAsync(std::wstring id);
 
         /// For the probe (ChatProbe).
-        com_ptr<ChatPanel> TerminalPanel() const { return m_terminalPanel; }
+        com_ptr<ChatPanel> TerminalPanel() const { return m_page != Shown::Terminal && !m_panels[m_active]->Terminal.empty() ? m_panels[m_active] : m_shell->Panel; }
         void ProbeTerminal(std::wstring const& id) { ShowTerminal(id); }
         void OpenTitled(std::wstring const& title);
         fire_and_forget SearchFor(std::wstring text);
@@ -160,8 +165,13 @@ namespace winrt::Agentur::implementation
     private:
         /// Fits the window to the left side being open, or a row of icons.
         void Arrange();
-        com_ptr<implementation::ChatPanel> AddPanel(size_t at);
-        /// The chat that has this conversation; "" is the empty chat.
+        /// With a terminal in it, or for a conversation, which is then shown.
+        com_ptr<implementation::ChatPanel> AddPanel(size_t at, std::wstring const& terminal = {});
+        /// Its page and what it is told of are gone; the terminal itself goes on.
+        void DropPanel(size_t index);
+        /// What is chosen on the left while it is in use: a conversation, or a terminal.
+        static std::wstring IdOn(com_ptr<implementation::ChatPanel> const& panel) { return panel->Terminal.empty() ? panel->Id() : panel->Terminal; }
+        /// The chat that has this conversation or terminal; "" is the empty chat.
         std::optional<size_t> PanelOf(std::wstring const& id) const;
         /// The spot on the board of a chat, and the chat on a spot.
         size_t SpotOf(size_t panel) const;
@@ -442,7 +452,42 @@ namespace winrt::Agentur::implementation
         // A project's terminals (MainWindow.Terminals.cpp)
         /// Its page, with the terminal in it.
         void ShowTerminal(std::wstring const& id);
-        void DrawTerminal();
+        /// A terminal in the window: on its page, or on the board.
+        struct ShellView
+        {
+            std::wstring Id;
+            /// The page that draws it, and the box and conversation under it.
+            com_ptr<implementation::ListPage> List;
+            com_ptr<ChatPanel> Panel;
+            bool Board{ false };
+            /// Its shell has run since it was shown: when it ends, it is left.
+            bool Open{ false };
+            /// The host sends what it writes.
+            bool Watched{ false };
+            /// The focus is to go to the box, or a command came from it.
+            bool Focus{ false }, Ran{ false };
+            /// The shell's own aliases and functions, in lower case.
+            std::set<std::wstring> Names;
+            /// The terminal and state the box was last told.
+            std::pair<std::wstring, bool> Told;
+            Microsoft::UI::Dispatching::DispatcherQueueTimer ToProgram{ nullptr };
+        };
+        /// That on the page, whichever terminal it has.
+        std::shared_ptr<ShellView> m_shell{ std::make_shared<ShellView>() };
+        std::vector<std::shared_ptr<ShellView>> m_boardShells;
+        /// The one on show with this terminal, or none.
+        std::shared_ptr<ShellView> ShellOf(std::wstring const& id) const;
+        bool OnShow(ShellView const& shell);
+        /// What its page and its box do; the page is in shell.List.
+        void HearShellPage(std::shared_ptr<ShellView> const& shell);
+        void HearShellBox(std::shared_ptr<ShellView> const& shell);
+        void Unwatch(ShellView& shell);
+        /// Its conversation, when there is one; asked for when there is not.
+        bool ShellChat(ShellView const& shell, std::wstring& chat);
+        /// All of those on the board, after a change in the host.
+        void FollowBoardShells();
+        void ShowBoardShell(ShellView& shell);
+        void DrawTerminal(ShellView& shell);
         ::Agentur::Core::Json::Value const* TerminalStatus(std::wstring const& id) const;
         /// While something runs in one: another of its project that waits in the
         /// same folder, or empty; and whether one more may be opened.
@@ -453,10 +498,6 @@ namespace winrt::Agentur::implementation
         /// A shell in the project's folder, shown once the host has it.
         void NewTerminal(long long project);
         void CloseTerminal(std::wstring const& id);
-        /// The one whose page is on show.
-        std::wstring m_terminal;
-        /// The host sends what it writes.
-        bool m_watchingTerminal{ false };
         /// The conversation that belongs to the terminal on show, under it, as
         /// the page is: asked for when there is none yet.
         void DockTerminalChat();
@@ -470,24 +511,16 @@ namespace winrt::Agentur::implementation
     public:
         void OnListAreaSized(IInspectable const&, Microsoft::UI::Xaml::SizeChangedEventArgs const&) { SizeTerminalChat(); }
     private:
-        com_ptr<ChatPanel> m_terminalPanel;
         /// Each terminal's conversation, as the host made it for the terminal.
         std::map<std::wstring, std::wstring> m_terminalChats;
         std::set<std::wstring> m_terminalChatAsked;
         /// The box under the terminal stands for its shell's prompt: tells
         /// it how the shell is, and moves the focus to where one types.
-        void TellShell();
+        void TellShell(ShellView& shell);
         void OnTerminalAnswer(::Agentur::Core::Json::Value const& answer);
-        bool ForShell(std::wstring const& text);
-        /// The shell's own aliases and functions, in lower case, and which
-        /// programs there are, as looked for.
-        std::set<std::wstring> m_shellNames;
+        bool ForShell(ShellView const& shell, std::wstring const& text);
+        /// Which programs there are, as looked for.
         std::map<std::wstring, bool> m_programs;
-        /// The terminal and state the box was last told, and whether the
-        /// focus is to go to the box, or a command came from it.
-        std::pair<std::wstring, bool> m_shellTold;
-        bool m_focusShell{ false }, m_ranHere{ false };
-        Microsoft::UI::Dispatching::DispatcherQueueTimer m_toProgram{ nullptr };
         /// What is to be said in a terminal's conversation once there is one.
         std::map<std::wstring, std::wstring> m_terminalSayLater;
 

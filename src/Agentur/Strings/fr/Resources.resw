@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>Ce qu&apos;Agentur en a stocké est supprimé, elle ne réapparaît pas dans la liste, et un agent qui y travaille est arrêté. La propre copie de l&apos;agent sur ce PC n&apos;est pas touchée.</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>Ce qu&apos;il a affiché et ce qui a été dit en dessous sont supprimés, et ce qui s&apos;y exécute est arrêté.</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>Conversations supprimées</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Parcours les documents et les notes de ce projet et ajoute à ma liste de tâches ce qui reste à faire et tout ce qui a une date. Laisse de côté ce qui est déjà fait et ce que le projet suit dans ses propres tâches. Ne change rien d&apos;autre.</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>Mets à jour ma liste de choses à faire pour ce projet. Donne à chaque élément une fonctionnalité, la partie du projet qu&apos;il concerne, et garde des fonctionnalités larges et peu nombreuses. Compare les éléments avec le code, les documents et les dernières modifications : marque comme terminé ce qui est fait ou n&apos;est plus nécessaire, corrige ce qui n&apos;est plus exact et ajoute ce qui reste à faire. Termine par un court résumé de ce que tu as modifié.</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Compte</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>Complétions</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>Choisissez un agent pour commencer</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur fonctionne avec l&apos;agent que vous choisissez. Un seul suffit, et vous pourrez en ajouter d&apos;autres plus tard dans les paramètres.</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>L&apos;installation s&apos;exécute dans sa propre fenêtre. Agentur continue automatiquement une fois qu&apos;elle est terminée.</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>Sur un PC professionnel, votre organisation n&apos;en autorise peut-être que certains. Si une installation est bloquée, demandez au service informatique lequel vous pouvez utiliser.</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>D&apos;Anthropic. Nécessite un abonnement Claude ou une clé API.</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>De GitHub. Nécessite un compte GitHub avec Copilot.</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>Open source. Propose des modèles gratuits qui ne nécessitent aucun compte.</value>
   </data>
 </root>

@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>O que o Agentur armazenou dela é excluído, ela não volta a aparecer na lista, e um agente em atividade nela é parado. A cópia do próprio agente neste PC não é afetada.</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>O que ele escreveu e o que foi dito abaixo dele são excluídos, e o que está em execução nele é interrompido.</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>Conversas excluídas</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Percorra os documentos e as anotações deste projeto e adicione à minha lista de tarefas o que falta fazer e tudo o que tem data. Deixe de fora o que já foi feito e o que o projeto mantém como tarefas próprias. Não altere mais nada.</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>Atualize minha lista de tarefas deste projeto. Dê a cada item uma funcionalidade, a parte do projeto de que ele trata, e mantenha as funcionalidades poucas e amplas. Compare os itens com o código, os documentos e as últimas alterações: marque como concluído o que já foi feito ou não é mais necessário, corrija o que não está mais certo e adicione o que falta fazer. Termine com um breve resumo do que você alterou.</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Conta</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>Conclusões</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>Escolha um agente para começar</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>O Agentur funciona com o agente que você escolher. Um é suficiente, e você pode adicionar outros depois nas Configurações.</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>A instalação é executada em uma janela própria. O Agentur continua sozinho quando ela termina.</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>Em um PC de trabalho, sua organização pode permitir apenas alguns deles. Se uma instalação for bloqueada, pergunte à equipe de TI qual você pode usar.</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>Da Anthropic. Requer uma assinatura do Claude ou uma chave de API.</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>Do GitHub. Requer uma conta do GitHub com o Copilot.</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>Código aberto. Tem modelos gratuitos que não exigem conta.</value>
   </data>
 </root>

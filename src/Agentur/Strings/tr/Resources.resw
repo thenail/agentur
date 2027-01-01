@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>Agentur&apos;un onunla ilgili sakladıkları silinir, yeniden listelenmez ve içinde çalışan bir aracı varsa durdurulur. Aracının bu bilgisayardaki kendi kopyasına dokunulmaz.</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>Yazdıkları ve altında konuşulanlar silinir, içinde çalışanlar durdurulur.</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>Silinen konuşmalar</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Bu projenin belgelerini ve notlarını gözden geçir; yapılması gerekenleri ve tarihi olan her şeyi yapılacaklar listeme ekle. Zaten yapılmış olanları ve projenin kendi görevleri olarak tuttuklarını dışarıda bırak. Başka hiçbir şeyi değiştirme.</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>Bu projenin yapılacaklar listemi güncelle. Her öğeye bir özellik, yani projenin ilgili olduğu bölümünü ver; özellikler az sayıda ve geniş kapsamlı olsun. Öğeleri kodla, belgelerle ve son değişikliklerle karşılaştır: yapılmış ya da artık gerekmeyenleri tamamlandı olarak işaretle, artık doğru olmayanları düzelt ve yapılacak kalanları ekle. Sonunda neleri değiştirdiğini kısaca özetle.</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Hesap</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>Tamamlamalar</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>Başlamak için bir aracı seçin</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur seçtiğiniz aracıyla çalışır. Bir tane yeterlidir, diğerlerini daha sonra Ayarlar&apos;dan ekleyebilirsiniz.</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>Yükleme kendi penceresinde çalışır. Tamamlandığında Agentur kendiliğinden devam eder.</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>İş bilgisayarında kuruluşunuz bunların yalnızca bazılarına izin veriyor olabilir. Yükleme engellenirse hangisini kullanabileceğinizi BT ekibine sorun.</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>Anthropic&apos;ten. Claude aboneliği veya API anahtarı gerekir.</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>GitHub&apos;dan. Copilot içeren bir GitHub hesabı gerekir.</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>Açık kaynak. Hesap gerektirmeyen ücretsiz modelleri vardır.</value>
   </data>
 </root>

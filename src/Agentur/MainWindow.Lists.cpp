@@ -86,17 +86,14 @@ namespace winrt::Agentur::implementation
         // A terminal's conversation, under it; nothing on the other pages.
         DockTerminalChat();
         // What a terminal writes is sent only while its page is on show.
-        if (m_watchingTerminal && m_services)
-        {
-            m_watchingTerminal = false;
-            Ask(Link::Type::WatchTerminal, { { L"id", L"" } });
-        }
+        Unwatch(*m_shell);
         // Its page takes memory of its own, and is soon made again.
         if (m_list)
         {
             ListPlace().Child(nullptr);
             m_list->Leave();
             m_list = nullptr;
+            m_shell->List = nullptr;
         }
         if (m_taskRounds) m_page == Shown::Tokens || m_page == Shown::Todo ? m_taskRounds.Start() : m_taskRounds.Stop();
         if (!shown || !m_services) return;
@@ -153,7 +150,7 @@ namespace winrt::Agentur::implementation
                 if (m_projectTab == ProjectTab::Tasks) return IsTodo(key) ? openTodo(key) : openTask(key);
                 if (m_projectTab != ProjectTab::Conversations) return;
                 // What is opened is on the left again.
-                if (auto status = Status(key); status && IsSet(*status, L"hidden") && TerminalUnder(key).empty()) Hide(key, false);
+                if (auto status = TerminalStatus(key) ? TerminalStatus(key) : Status(key); status && IsSet(*status, L"hidden")) Hide(key, false);
                 later([this, key] { Open(key); });
             };
             m_list->Button = [this, beginTask, later](std::wstring const& key)
@@ -172,7 +169,13 @@ namespace winrt::Agentur::implementation
                     if (key != L"update tasks") return beginTask(key);
                     // In its own files, if it keeps them, and otherwise in the list.
                     if (auto folder = ProjectOfTasks(); !folder.empty())
-                        later([this, folder, text = Strings::Get(m_board && m_board->Folder == folder ? L"TasksMessageUpdate" : L"TodoMessageFill")] { BeginInAsync(folder, false, text); });
+                    {
+                        bool files = m_board && m_board->Folder == folder;
+                        bool listed = std::any_of(m_todo.Items.begin(), m_todo.Items.end(), [&](auto const& item) { return item.Done <= 0 && Todo::SameFolder(item.Project, folder); });
+                        std::wstring text{ files ? Strings::Get(L"TasksMessageUpdate") : Strings::Get(listed ? L"TodoMessageUpdate" : L"TodoMessageFill") };
+                        if (files && listed) text += L"\n\n" + std::wstring(Strings::Get(L"TodoMessageUpdate"));
+                        later([this, folder, text] { BeginInAsync(folder, false, text); });
+                    }
                     return;
                 }
                 if (key.starts_with(L"limit ")) return SetLimit(key.substr(6));
@@ -194,28 +197,9 @@ namespace winrt::Agentur::implementation
         }
         else if (m_page == Shown::Terminal)
         {
-            // Keys, and the size it is drawn at, for the console it runs in.
-            m_list->Terminal = [this](std::wstring const& type, Value const& message)
-            {
-                auto number = [&](wchar_t const* name) { auto found = message.Find(name); return found ? found->AsNumber().value_or(0) : 0.0; };
-                if (type == L"terminalInput") Ask(Link::Type::TerminalInput, { { L"id", m_terminal }, { L"data", TextOf(message, L"data") } });
-                // Its prompt is the box under it.
-                else if (type == L"terminalTyped" || type == L"terminalIdle")
-                    DispatcherQueue().TryEnqueue([this, data = TextOf(message, L"data")] { if (m_terminalPanel && m_page == Shown::Terminal) m_terminalPanel->TypeHere(data); });
-                else Ask(Link::Type::TerminalSize, { { L"id", m_terminal }, { L"columns", number(L"columns") }, { L"rows", number(L"rows") } });
-            };
-            // "Fix with AI" under a command that failed.
-            m_list->Button = [this](std::wstring const& key)
-            {
-                if (key.starts_with(L"fix ")) DispatcherQueue().TryEnqueue([this, id = m_terminal] { FixInTerminal(id); });
-            };
-            // All that it has kept, once the page can take it, and then what comes.
-            m_list->Ready = [this]
-            {
-                m_watchingTerminal = true;
-                Ask(Link::Type::WatchTerminal, { { L"id", m_terminal } });
-            };
-            DrawTerminal();
+            m_shell->List = m_list;
+            HearShellPage(m_shell);
+            DrawTerminal(*m_shell);
         }
         else if (m_page == Shown::Todo)
         {
@@ -488,7 +472,7 @@ namespace winrt::Agentur::implementation
             auto item = list ? list->Find(number) : nullptr;
             // An agent may have been first.
             if (!item || item->Done > 0) return (void)ReadTodoAsync();
-            BeginInAsync(item->Project, false, key.starts_with(L"start group ") ? Todo::MessageForGroup(*list, *item, Say()) : Todo::MessageFor(*item, Say()));
+            BeginInAsync(item->Project, false, key.starts_with(L"start group ") ? Todo::MessageForGroup(*list, *item, Say()) : key.starts_with(L"start feature ") ? Todo::MessageForFeature(*list, *item, Say()) : Todo::MessageFor(*item, Say()));
             return;
         }
         file.Change([&, number = number](Todo::List& list)
@@ -610,10 +594,8 @@ namespace winrt::Agentur::implementation
         m_projectTab = conversations && project ? ProjectTab::Conversations : ProjectTab::Tokens;
         m_tokensOf = id;
         m_tokensProject = project;
-        m_syncing = true;
-        Nav().SelectedItem(nullptr);
-        m_syncing = false;
         ShowPage(Shown::Tokens);
+        Select();
     }
 
     void MainWindow::AskTokens() { Ask(Link::Type::Tokens, { { L"id", m_tokensOf }, { L"project", static_cast<double>(m_tokensProject) } }); }

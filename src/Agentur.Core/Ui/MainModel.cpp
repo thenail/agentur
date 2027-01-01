@@ -111,13 +111,15 @@ namespace Agentur::Core::Ui
     std::vector<std::wstring> MainModel::Older(std::wstring const& id) const
     {
         std::vector<std::wstring> older;
-        if (!m_conversations) return older;
-        auto it = std::find_if(m_conversations->begin(), m_conversations->end(), [&](auto const& each) { return TextOf(each, L"id") == id; });
-        if (it == m_conversations->end()) return older;
-        auto project = Number(*it, L"project");
-        auto used = Number(*it, L"used");
-        for (auto const& each : *m_conversations)
+        auto speaking = Speaking();
+        auto all = Everything(speaking);
+        auto it = std::find_if(all.begin(), all.end(), [&](auto each) { return TextOf(*each, L"id") == id; });
+        if (it == all.end()) return older;
+        auto project = Number(**it, L"project");
+        auto used = Number(**it, L"used");
+        for (auto one : all)
         {
+            auto const& each = *one;
             if (Number(each, L"project") != project || Number(each, L"used") >= used) continue;
             if (IsSet(each, L"hidden") || IsSet(each, L"pinned") || TextOf(each, L"title").empty()) continue;
             if (auto state = StateOf(each); state != Showing::Idle && state != Showing::Failed) continue;
@@ -126,30 +128,72 @@ namespace Agentur::Core::Ui
         return older;
     }
 
-    std::vector<MainModel::Sorted> MainModel::Sort(double now) const
+    std::vector<Value> MainModel::Speaking() const
+    {
+        std::vector<Value> all;
+        if (!m_terminals) return all;
+        for (auto const& terminal : *m_terminals)
+        {
+            auto id = TextOf(terminal, L"id");
+            Value const* chat = nullptr;
+            if (m_conversations)
+                for (auto const& each : *m_conversations)
+                    if (TextOf(each, L"terminal") == id && !TextOf(each, L"title").empty()) chat = &each;
+            auto state = chat ? StateOf(*chat) : Showing::Idle;
+            auto one = Value::MakeObject();
+            one.Set(L"shell", true);
+            one.Set(L"id", id);
+            one.Set(L"project", Number(terminal, L"project"));
+            one.Set(L"title", TextOf(terminal, L"name"));
+            one.Set(L"used", (std::max)(Number(terminal, L"used"), chat ? Number(*chat, L"used") : 0));
+            one.Set(L"pinned", IsSet(terminal, L"pinned"));
+            one.Set(L"hidden", IsSet(terminal, L"hidden"));
+            one.Set(L"unread", chat && IsSet(*chat, L"unread"));
+            one.Set(L"unstarted", IsSet(terminal, L"failed"));
+            one.Set(L"failed", IsSet(terminal, L"failed") || state == Showing::Failed);
+            one.Set(L"runs", IsSet(terminal, L"busy"));
+            one.Set(L"state", state == Showing::Waiting ? L"waiting" : state == Showing::Working ? L"working" : state == Showing::Queued ? L"queued"
+                              : IsSet(terminal, L"busy") || state == Showing::Background ? L"background" : L"");
+            if (chat) one.Set(L"doing", TextOf(*chat, L"doing"));
+            all.push_back(std::move(one));
+        }
+        return all;
+    }
+
+    std::vector<Value const*> MainModel::Everything(std::vector<Value> const& speaking) const
+    {
+        std::vector<Value const*> all;
+        if (m_conversations)
+            for (auto const& each : *m_conversations)
+            {
+                auto terminal = TextOf(each, L"terminal");
+                if (terminal.empty() || std::none_of(speaking.begin(), speaking.end(), [&](auto const& one) { return TextOf(one, L"id") == terminal; })) all.push_back(&each);
+            }
+        for (auto const& each : speaking) all.push_back(&each);
+        return all;
+    }
+
+    std::vector<MainModel::Sorted> MainModel::Sort(std::vector<Value const*> const& everything, double now) const
     {
         std::vector<Sorted> all;
         for (auto const& project : m_projects)
         {
             if (project.Hidden || Central::Is(project.Folder)) continue;
             Sorted sorted{ &project };
-            if (m_conversations)
-                for (auto const& each : *m_conversations)
-                    if (static_cast<long long>(Number(each, L"project")) == project.Id && !IsSet(each, L"hidden"))
-                    {
-                        // The new one only while it is on show.
-                        bool blank = TextOf(each, L"title").empty();
-                        if (blank && (m_selected.empty() || TextOf(each, L"id") != m_selected)) continue;
-                        sorted.Conversations.push_back(&each);
-                        if (!blank) sorted.Latest = (std::max)(sorted.Latest, Number(each, L"used"));
-                    }
+            for (auto each : everything)
+                if (static_cast<long long>(Number(*each, L"project")) == project.Id && !IsSet(*each, L"hidden"))
+                {
+                    // The new one only while it is on show.
+                    bool blank = TextOf(*each, L"title").empty();
+                    if (blank && (m_selected.empty() || TextOf(*each, L"id") != m_selected)) continue;
+                    sorted.Conversations.push_back(each);
+                    if (!blank) sorted.Latest = (std::max)(sorted.Latest, Number(*each, L"used"));
+                }
             bool selected = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return TextOf(*c, L"id") == m_selected; });
-            auto terminals = TerminalsOf(project.Id);
-            bool busy = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return StateOf(*c) != Showing::Idle || IsSet(*c, L"pinned"); }) ||
-                        !terminals.empty();
+            bool busy = std::any_of(sorted.Conversations.begin(), sorted.Conversations.end(), [&](auto c) { return StateOf(*c) != Showing::Idle || IsSet(*c, L"pinned"); });
             sorted.Old = !selected && !busy && !project.Position && now - sorted.Latest > Recent;
             // Nothing to show, and nobody asked for it.
-            if (sorted.Conversations.empty() && !project.Position && terminals.empty()) continue;
+            if (sorted.Conversations.empty() && !project.Position) continue;
             std::stable_sort(sorted.Conversations.begin(), sorted.Conversations.end(), [](auto a, auto b)
             {
                 auto order = [](Value const& c) { return TextOf(c, L"title").empty() ? -1 : StateOf(c) == Showing::Waiting ? 0 : IsSet(c, L"pinned") ? 1 : 2; };
@@ -184,6 +228,8 @@ namespace Agentur::Core::Ui
                 row.Title = row.Tip = row.Spoken = say(L"NewConversation", {});
                 return row;
             }
+            bool shell = IsSet(each, L"shell");
+            if (shell) row.Is = Row::Kind::Terminal;
             row.State = StateOf(each);
             row.Pinned = IsSet(each, L"pinned");
             row.Bold = IsSet(each, L"unread") && row.State != Showing::Working && row.State != Showing::Waiting && row.State != Showing::Queued;
@@ -194,14 +240,14 @@ namespace Agentur::Core::Ui
             case Showing::Waiting: row.Second = say(L"StateWaiting", {}); break;
             case Showing::Working: row.Second = doing.empty() ? say(L"StateWorking", {}) : doing; break;
             case Showing::Queued: row.Second = say(L"StateQueued", {}); break;
-            case Showing::Failed: row.Second = say(L"StateFailed", {}); break;
-            case Showing::Background: row.Second = say(L"StateBackground", {}); break;
+            case Showing::Failed: row.Second = say(IsSet(each, L"unstarted") ? L"TerminalFailed" : L"StateFailed", {}); break;
+            case Showing::Background: row.Second = say(IsSet(each, L"runs") ? L"TerminalBusy" : L"StateBackground", {}); break;
             case Showing::Idle:
                 row.Second = IsSet(each, L"elsewhere") ? say(L"StateElsewhere", {}) : Time::Ago(Number(each, L"used"), now, say, language);
                 break;
             }
             // Which agent is not on the row, where the title needs the room: only in the tip and for Narrator.
-            auto agent = several ? Agents::Of(TextOf(each, L"agent")).Short : std::wstring();
+            auto agent = several && !shell ? Agents::Of(TextOf(each, L"agent")).Short : std::wstring();
             if (!TextOf(each, L"worktree").empty()) row.Labels.push_back(say(L"WorktreeLabel", {}));
             if (!TextOf(each, L"phone").empty()) row.Labels.push_back(say(L"PhoneTag", {}));
             row.When = Time::Short(Number(each, L"used"), now, say);
@@ -212,7 +258,9 @@ namespace Agentur::Core::Ui
             return row;
         };
 
-        auto sorted = Sort(now);
+        auto speaking = Speaking();
+        auto everything = Everything(speaking);
+        auto sorted = Sort(everything, now);
         bool old = false, favorites = false;
         auto divide = [&]
         {
@@ -225,18 +273,18 @@ namespace Agentur::Core::Ui
         // What is unread or needs the user, wherever it is: first those that
         // wait, and then the latest.
         std::vector<std::pair<Value const*, std::wstring>> unread;
-        if (m_conversations)
-            for (auto const& each : *m_conversations)
-            {
-                if (IsSet(each, L"hidden") || TextOf(each, L"title").empty()) continue;
-                auto sign = SignOf(each);
-                bool isNew = IsSet(each, L"unread") && sign != Sign::Working && sign != Sign::Queued;
-                if (sign != Sign::Waiting && !isNew && (m_held.empty() || TextOf(each, L"id") != m_held)) continue;
-                auto project = std::find_if(m_projects.begin(), m_projects.end(), [&](auto const& p) { return p.Id == static_cast<long long>(Number(each, L"project")); });
-                if (project == m_projects.end() || project->Hidden) continue;
-                auto name = Central::NameOf(project->Folder, say);
-                unread.emplace_back(&each, name.empty() ? project->Folder : name);
-            }
+        for (auto one : everything)
+        {
+            auto const& each = *one;
+            if (IsSet(each, L"hidden") || TextOf(each, L"title").empty()) continue;
+            auto sign = SignOf(each);
+            bool isNew = IsSet(each, L"unread") && sign != Sign::Working && sign != Sign::Queued;
+            if (sign != Sign::Waiting && !isNew && (m_held.empty() || TextOf(each, L"id") != m_held)) continue;
+            auto project = std::find_if(m_projects.begin(), m_projects.end(), [&](auto const& p) { return p.Id == static_cast<long long>(Number(each, L"project")); });
+            if (project == m_projects.end() || project->Hidden) continue;
+            auto name = Central::NameOf(project->Folder, say);
+            unread.emplace_back(&each, name.empty() ? project->Folder : name);
+        }
         if (!unread.empty())
         {
             std::stable_sort(unread.begin(), unread.end(), [](auto const& a, auto const& b)
@@ -316,17 +364,6 @@ namespace Agentur::Core::Ui
                 row.Open = !project.Project->Closed;
                 row.Gone = project.Project->Gone;
                 for (auto each : project.Conversations) row.Waiting += StateOf(*each) == Showing::Waiting;
-                // What is said under a terminal has no row: the terminal's tells of it.
-                auto under = [&](Value const& terminal) -> Value const*
-                {
-                    if (m_conversations)
-                        for (auto const& each : *m_conversations)
-                            if (TextOf(each, L"terminal") == TextOf(terminal, L"id") && !TextOf(each, L"title").empty()) return &each;
-                    return nullptr;
-                };
-                auto terminals = TerminalsOf(project.Project->Id);
-                for (auto each : terminals)
-                    if (auto chat = under(*each)) row.Waiting += StateOf(*chat) == Showing::Waiting;
                 if (row.Open) row.Waiting = 0;
                 row.Spoken = row.Title;
                 if (row.Gone) row.Spoken += L", " + say(L"ProjectGone", {});
@@ -344,8 +381,6 @@ namespace Agentur::Core::Ui
                 {
                     for (auto each : project.Conversations)
                         if (!TextOf(*each, L"title").empty()) row.Shows = (std::min)(row.Shows, SignOf(*each));
-                    for (auto each : terminals)
-                        if (auto chat = under(*each)) row.Shows = (std::min)(row.Shows, SignOf(*chat));
                     // How many need the user is said below.
                     if (auto word = row.Shows == Sign::Waiting ? nullptr : WordFor(row.Shows)) row.Spoken += L", " + say(word, {});
                 }
@@ -359,41 +394,12 @@ namespace Agentur::Core::Ui
                     continue;
                 }
 
-                // Its terminals first, all of them: they are few, and the user opened them.
-                for (auto each : terminals)
-                {
-                    Row terminal;
-                    terminal.Is = Row::Kind::Terminal;
-                    terminal.Id = TextOf(*each, L"id");
-                    terminal.Under = project.Project->Id;
-                    terminal.Title = TextOf(*each, L"name");
-                    terminal.Gone = row.Gone;
-                    if (IsSet(*each, L"failed"))
-                    {
-                        terminal.State = Showing::Failed;
-                        terminal.Shows = Sign::Failed;
-                        terminal.Second = terminal.When = say(L"TerminalFailed", {});
-                    }
-                    else if (IsSet(*each, L"busy"))
-                    {
-                        terminal.State = Showing::Background;
-                        terminal.Shows = Sign::Background;
-                        terminal.Second = terminal.When = say(L"TerminalBusy", {});
-                    }
-                    if (auto chat = under(*each); chat && SignOf(*chat) < terminal.Shows)
-                    {
-                        terminal.State = StateOf(*chat);
-                        terminal.Shows = SignOf(*chat);
-                        terminal.Second = say(terminal.Shows == Sign::Unread ? L"UnreadAnswer" : WordFor(terminal.Shows), {});
-                    }
-                    terminal.Tip = terminal.Title + (terminal.Second.empty() ? L"" : L"\n" + terminal.Second);
-                    terminal.Spoken = terminal.Title + (terminal.Second.empty() ? L"" : L", " + terminal.Second);
-                    rows.push_back(terminal);
-                }
                 auto more = m_more.find(project.Project->Id);
-                auto said = std::find_if(project.Conversations.begin(), project.Conversations.end(), [](auto c) { return !TextOf(*c, L"title").empty(); });
+                // Which agent matters only among those that have one.
+                auto has = [](Value const* c) { return !TextOf(*c, L"title").empty() && !IsSet(*c, L"shell"); };
+                auto said = std::find_if(project.Conversations.begin(), project.Conversations.end(), has);
                 bool several = std::any_of(said, project.Conversations.end(),
-                                           [&](auto c) { return !TextOf(*c, L"title").empty() && TextOf(*c, L"agent") != TextOf(**said, L"agent"); });
+                                           [&](auto c) { return has(c) && TextOf(*c, L"agent") != TextOf(**said, L"agent"); });
                 int most = First + (more == m_more.end() ? 0 : more->second), shown = 0, left = 0;
                 for (auto each : project.Conversations)
                 {
@@ -419,15 +425,6 @@ namespace Agentur::Core::Ui
             divide();
         }
         return rows;
-    }
-
-    std::vector<Value const*> MainModel::TerminalsOf(long long project) const
-    {
-        std::vector<Value const*> found;
-        if (m_terminals)
-            for (auto const& each : *m_terminals)
-                if (static_cast<long long>(Number(each, L"project")) == project) found.push_back(&each);
-        return found;
     }
 
     std::vector<Value const*> MainModel::ForAll() const
@@ -463,9 +460,9 @@ namespace Agentur::Core::Ui
     Json::Value MainModel::List(long long project, double now, Chat::Say const& say) const
     {
         std::vector<Json::Value const*> all;
-        if (m_conversations)
-            for (auto const& each : *m_conversations)
-                if (static_cast<long long>(Number(each, L"project")) == project && !IsSet(each, L"lost") && !TextOf(each, L"title").empty()) all.push_back(&each);
+        auto speaking = Speaking();
+        for (auto each : Everything(speaking))
+            if (static_cast<long long>(Number(*each, L"project")) == project && !IsSet(*each, L"lost") && !TextOf(*each, L"title").empty()) all.push_back(each);
         std::stable_sort(all.begin(), all.end(), [](auto a, auto b) { return Number(*a, L"used") > Number(*b, L"used"); });
 
         auto groups = Json::Value::MakeArray();
@@ -485,9 +482,8 @@ namespace Agentur::Core::Ui
                     one.Set(L"text", say(text, {}));
                     tools.Append(one);
                 };
-                bool under = m_terminals && std::any_of(m_terminals->begin(), m_terminals->end(), [&](auto const& t) { return TextOf(t, L"id") == TextOf(*each, L"terminal"); });
-                if (hidden && !under) tool(L"show", L"ShowOnLeft");
-                else if (!hidden) tool(L"hide", L"MenuHide");
+                if (hidden) tool(L"show", L"ShowOnLeft");
+                else tool(L"hide", L"MenuHide");
                 tool(L"delete", L"DeleteYes");
                 auto row = Json::Value::MakeObject();
                 row.Set(L"key", id);

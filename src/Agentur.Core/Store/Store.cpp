@@ -14,7 +14,7 @@ namespace Agentur::Core::Store
 
     namespace
     {
-        constexpr int Version = 13;
+        constexpr int Version = 14;
 
         [[noreturn]] void Fail(sqlite3* db, wchar_t const* what)
         {
@@ -215,6 +215,11 @@ namespace Agentur::Core::Store
             if (version < 13) Execute(m_db, R"(
                 ALTER TABLE worktree ADD COLUMN own INTEGER NOT NULL DEFAULT 1;
                 PRAGMA user_version = 13;)");
+            if (version < 14) Execute(m_db, R"(
+                CREATE TABLE terminal (id TEXT PRIMARY KEY, project INTEGER NOT NULL, number INTEGER NOT NULL, title TEXT NOT NULL, renamed INTEGER NOT NULL,
+                    asked TEXT NOT NULL, folder TEXT NOT NULL, created REAL NOT NULL, used REAL NOT NULL, pinned INTEGER NOT NULL, hidden INTEGER NOT NULL,
+                    conversation TEXT NOT NULL, output TEXT NOT NULL DEFAULT '');
+                PRAGMA user_version = 14;)");
         });
     }
 
@@ -301,7 +306,7 @@ namespace Agentur::Core::Store
         Execute(m_db, "PRAGMA secure_delete = ON;");
         Together([&]
         {
-            Execute(m_db, "DELETE FROM item; DELETE FROM draft; DELETE FROM waiting; DELETE FROM permission_log; DELETE FROM reply; DELETE FROM counted; DELETE FROM indexed; DELETE FROM fts_item; DELETE FROM conversation; DELETE FROM deleted;");
+            Execute(m_db, "DELETE FROM item; DELETE FROM draft; DELETE FROM waiting; DELETE FROM permission_log; DELETE FROM reply; DELETE FROM counted; DELETE FROM indexed; DELETE FROM fts_item; DELETE FROM conversation; DELETE FROM deleted; DELETE FROM terminal;");
         });
         Execute(m_db, "INSERT INTO fts_item(fts_item) VALUES('optimize'); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);");
     }
@@ -323,6 +328,59 @@ namespace Agentur::Core::Store
             all.push_back(std::move(w));
         }
         return all;
+    }
+
+    // -------------------------------------------------------------- terminals
+
+    std::vector<TerminalRecord> Store::Terminals()
+    {
+        std::vector<TerminalRecord> all;
+        Statement s(m_db, "SELECT id, project, number, title, renamed, asked, folder, created, used, pinned, hidden, conversation FROM terminal ORDER BY project, number");
+        while (s.Step())
+        {
+            TerminalRecord t;
+            t.Id = s.Text();
+            t.Project = s.Int();
+            t.Number = static_cast<int>(s.Int());
+            t.Title = s.Text();
+            t.Renamed = s.Bool();
+            t.Asked = s.Text();
+            t.Folder = s.Text();
+            t.Created = s.Real();
+            t.Used = s.Real();
+            t.Pinned = s.Bool();
+            t.Hidden = s.Bool();
+            t.Conversation = s.Text();
+            all.push_back(std::move(t));
+        }
+        return all;
+    }
+
+    void Store::Put(TerminalRecord const& t)
+    {
+        (Statement(m_db, "INSERT INTO terminal (id, project, number, title, renamed, asked, folder, created, used, pinned, hidden, conversation) "
+                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET project = excluded.project, number = excluded.number, "
+                         "title = excluded.title, renamed = excluded.renamed, asked = excluded.asked, folder = excluded.folder, created = excluded.created, "
+                         "used = excluded.used, pinned = excluded.pinned, hidden = excluded.hidden, conversation = excluded.conversation")
+            << t.Id << t.Project << t.Number << t.Title << t.Renamed << t.Asked << t.Folder << t.Created << t.Used << t.Pinned << t.Hidden << t.Conversation).Run();
+    }
+
+    void Store::PutOutput(std::wstring const& terminal, std::wstring const& output)
+    {
+        (Statement(m_db, "UPDATE terminal SET output = ? WHERE id = ?") << output << terminal).Run();
+    }
+
+    std::wstring Store::Output(std::wstring const& terminal)
+    {
+        Statement s(m_db, "SELECT output FROM terminal WHERE id = ?");
+        s << terminal;
+        return s.Step() ? s.Text() : std::wstring();
+    }
+
+    void Store::DeleteTerminal(std::wstring const& terminal)
+    {
+        Execute(m_db, "PRAGMA secure_delete = ON;");
+        (Statement(m_db, "DELETE FROM terminal WHERE id = ?") << terminal).Run();
     }
 
     // ---------------------------------------------------------- conversations

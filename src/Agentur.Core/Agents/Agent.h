@@ -40,6 +40,10 @@ namespace Agentur::Core::Agents
         Chat::Names Names;
         /// For a label: "Copilot".
         std::wstring Short;
+        /// Whose it is and what account it needs, for who chooses one: a key
+        /// in the strings table. Free: it can be used without any.
+        std::wstring About;
+        bool Free{ false };
 
         /// Its program, and where that is when it is not in PATH.
         std::wstring Program;
@@ -140,4 +144,7 @@ namespace Agentur::Core::Agents
     std::vector<Agent> const& All();
     /// The first one when there is none with that id.
     Agent const& Of(std::wstring_view id);
+    /// Which one a new conversation gets: the last one used, or when that is
+    /// not on this PC, the first that is. there: nothing while it is looked for.
+    std::wstring Preferred(std::wstring_view last, std::function<std::optional<bool>(std::wstring const&)> const& there);
 }

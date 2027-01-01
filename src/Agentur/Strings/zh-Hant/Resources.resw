@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>Agentur 儲存的此對話內容將會刪除，它不會再次列出，在其中工作的代理程式將會停止。代理程式在這部電腦上自己的複本不受影響。</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>其中輸出的內容和在其下方的對話將被刪除，正在其中執行的程式將停止。</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>已刪除的對話</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>請查看此專案的文件和筆記，將尚未完成的事項以及所有有日期的事項新增到我的待辦清單中。略去已完成的事項，以及專案本身作為工作管理的事項。不要變更其他任何內容。</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>請更新我在此專案中的待辦清單。為每個項目指定一個功能，也就是它所涉及的專案部分，功能要少而廣泛。將各項目與程式碼、文件和最近的變更進行比對：把已完成或不再需要的標示為完成，更正不再正確的內容，並加入尚待完成的事項。最後簡短總結你所做的變更。</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>帳戶</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>自動完成</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>選擇一個代理程式即可開始</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur 會搭配你選擇的代理程式運作。一個就夠了，之後可以在設定中新增其他代理程式。</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>安裝會在獨立的視窗中執行。完成後 Agentur 會自動繼續。</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>在公司電腦上，你的組織可能只允許使用其中一部分。如果安裝遭到封鎖，請詢問 IT 部門可以使用哪一個。</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>來自 Anthropic。需要 Claude 訂閱或 API 金鑰。</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>來自 GitHub。需要可使用 Copilot 的 GitHub 帳戶。</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>開放原始碼。提供不需帳戶的免費模型。</value>
   </data>
 </root>

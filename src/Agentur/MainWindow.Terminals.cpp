@@ -45,14 +45,132 @@ namespace winrt::Agentur::implementation
         return TerminalStatus(terminal) ? terminal : std::wstring();
     }
 
+    std::shared_ptr<MainWindow::ShellView> MainWindow::ShellOf(std::wstring const& id) const
+    {
+        if (id.empty()) return nullptr;
+        if (m_page == Shown::Terminal && m_shell->Id == id) return m_shell;
+        auto found = std::find_if(m_boardShells.begin(), m_boardShells.end(), [&](auto const& each) { return each->Id == id; });
+        return found == m_boardShells.end() ? nullptr : *found;
+    }
+
+    bool MainWindow::OnShow(ShellView const& shell)
+    {
+        if (!shell.Panel || shell.Panel->Terminal != shell.Id) return false;
+        return shell.Board ? !shell.Panel->Id().empty() : m_page == Shown::Terminal && TerminalChatPlace().Visibility() == Visibility::Visible;
+    }
+
+    void MainWindow::HearShellPage(std::shared_ptr<ShellView> const& shell)
+    {
+        auto weak = std::weak_ptr(shell);
+        // Keys, and the size it is drawn at, for the console it runs in.
+        shell->List->Terminal = [this, weak](std::wstring const& type, Value const& message)
+        {
+            auto shell = weak.lock();
+            if (!shell) return;
+            if (type == L"terminalInput") Ask(Link::Type::TerminalInput, { { L"id", shell->Id }, { L"data", TextOf(message, L"data") } });
+            // Its prompt is the box under it.
+            else if (type == L"terminalTyped" || type == L"terminalIdle")
+                DispatcherQueue().TryEnqueue([this, weak, data = TextOf(message, L"data")] { if (auto shell = weak.lock(); shell && OnShow(*shell)) shell->Panel->TypeHere(data); });
+            else Ask(Link::Type::TerminalSize, { { L"id", shell->Id }, { L"columns", NumberOf(message, L"columns") }, { L"rows", NumberOf(message, L"rows") } });
+        };
+        // "Fix with AI" under a command that failed.
+        shell->List->Button = [this, weak](std::wstring const& key)
+        {
+            if (auto shell = weak.lock(); shell && key.starts_with(L"fix ")) DispatcherQueue().TryEnqueue([this, id = shell->Id] { FixInTerminal(id); });
+        };
+        // All that it has kept, once the page can take it, and then what comes.
+        shell->List->Ready = [this, weak]
+        {
+            auto shell = weak.lock();
+            if (!shell) return;
+            shell->Watched = true;
+            Ask(Link::Type::WatchTerminal, { { L"id", shell->Id }, { L"on", true } });
+        };
+    }
+
+    void MainWindow::HearShellBox(std::shared_ptr<ShellView> const& shell)
+    {
+        auto weak = std::weak_ptr(shell);
+        auto panel = shell->Panel;
+        panel->ForShell = [this, weak](std::wstring const& text) { auto shell = weak.lock(); return shell && OnShow(*shell) && ForShell(*shell, text); };
+        panel->ToShell = [this, weak](std::wstring const& text) { if (auto shell = weak.lock()) SayInTerminal(shell->Id, text); };
+        panel->KeysToShell = [this, weak](std::wstring const& keys) { if (auto shell = weak.lock()) Ask(Link::Type::TerminalInput, { { L"id", shell->Id }, { L"data", keys } }); };
+        panel->Complete = [this, weak](std::wstring const& text, int caret, std::wstring const& token)
+        {
+            if (auto shell = weak.lock()) Ask(Link::Type::TerminalComplete, { { L"id", shell->Id }, { L"token", token }, { L"text", text }, { L"caret", static_cast<double>(caret) } });
+        };
+    }
+
+    void MainWindow::Unwatch(ShellView& shell)
+    {
+        if (std::exchange(shell.Watched, false) && m_services) Ask(Link::Type::WatchTerminal, { { L"id", shell.Id }, { L"on", false } });
+    }
+
+    bool MainWindow::ShellChat(ShellView const& shell, std::wstring& chat)
+    {
+        auto found = m_terminalChats.find(shell.Id);
+        // That of a closed terminal, whose id this one has now.
+        if (found != m_terminalChats.end() && TerminalUnder(found->second) != shell.Id)
+        {
+            m_terminalChats.erase(found);
+            found = m_terminalChats.end();
+        }
+        if (found == m_terminalChats.end())
+        {
+            // Made by the host, which answers with it (OnConversation).
+            if (m_terminalChatAsked.insert(shell.Id).second)
+                Ask(Link::Type::NewConversation, { { L"folder", FolderOfTerminal(shell.Id) }, { L"quietly", true }, { L"terminal", shell.Id } });
+            return false;
+        }
+        chat = found->second;
+        return true;
+    }
+
+    void MainWindow::ShowBoardShell(ShellView& shell)
+    {
+        std::wstring chat;
+        if (ShellChat(shell, chat) && shell.Panel->Id() != chat) shell.Panel->Show(chat, {}, false);
+        shell.Panel->ShowTitle();
+        DrawTerminal(shell);
+        TellShell(shell);
+    }
+
+    void MainWindow::FollowBoardShells()
+    {
+        for (auto const& shell : std::vector(m_boardShells))
+        {
+            auto status = TerminalStatus(shell->Id);
+            bool open = status && IsSet(*status, L"open");
+            // One that is gone, whose shell has ended or that was hidden leaves the board.
+            if (!status || (std::exchange(shell->Open, open) && !open) || IsSet(*status, L"hidden"))
+            {
+                if (auto at = PanelOf(shell->Id)) ClosePanel(*at);
+            }
+            else ShowBoardShell(*shell);
+        }
+    }
+
     void MainWindow::ShowTerminal(std::wstring const& id)
     {
         // Gone meanwhile: its row, pressed, is not to stay marked.
         if (!TerminalStatus(id)) return Select();
-        if (m_page == Shown::Terminal && m_terminal == id) return DrawTerminal();
-        m_terminal = id;
-        m_focusShell = true;
-        m_ranHere = false;
+        if (auto there = PanelOf(id))
+        {
+            // It is on the board: that chat is in use, as a conversation's is.
+            if (m_page != Shown::Chat) ShowPage(Shown::Chat, id);
+            m_active = *there;
+            ChatsChanged();
+            Select();
+            DrawSoon();
+            Arrange();
+            return Panel()->FocusComposer();
+        }
+        if (m_page == Shown::Terminal && m_shell->Id == id) return DrawTerminal(*m_shell);
+        m_shell->Id = id;
+        // One without a shell gets it now (Terminals::Start).
+        m_shell->Open = IsSet(*TerminalStatus(id), L"open");
+        m_shell->Focus = true;
+        m_shell->Ran = false;
         ShowPage(Shown::Terminal);
         DockTerminalChat();
         Select();
@@ -64,18 +182,18 @@ namespace winrt::Agentur::implementation
         Ask(Link::Type::NewTerminal, { { L"project", static_cast<double>(project) } });
     }
 
-    void MainWindow::DrawTerminal()
+    void MainWindow::DrawTerminal(ShellView& shell)
     {
-        if (!m_list || m_page != Shown::Terminal) return;
-        auto status = TerminalStatus(m_terminal);
+        if (!shell.List || (!shell.Board && m_page != Shown::Terminal)) return;
+        auto status = TerminalStatus(shell.Id);
         if (!status) return;
         // Only the terminal, without a title or buttons: its row on the left
         // names it, and its right-click menu opens and closes terminals.
         auto terminal = Value::MakeObject();
-        terminal.Set(L"id", m_terminal);
+        terminal.Set(L"id", shell.Id);
         terminal.Set(L"label", Chat::Visible(TextOf(*status, L"name")));
         // The box stands for its prompt, which the page then does not show.
-        terminal.Set(L"box", m_terminalPanel && TerminalChatPlace().Visibility() == Visibility::Visible && m_terminalPanel->Terminal == m_terminal);
+        terminal.Set(L"box", OnShow(shell));
         // Its last command failed, as its shell told: it can be fixed with the
         // agent of its conversation. Not while it runs again, nor when it was
         // stopped with Ctrl+C, which is what somebody wanted.
@@ -92,7 +210,7 @@ namespace winrt::Agentur::implementation
         }
         auto view = Value::MakeObject();
         view.Set(L"terminal", terminal);
-        m_list->Show({}, view);
+        shell.List->Show({}, view);
     }
 
     void MainWindow::CloseTerminal(std::wstring const& id)
@@ -111,100 +229,84 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::DockTerminalChat()
     {
-        bool shown = m_page == Shown::Terminal && m_services && TerminalStatus(m_terminal);
-        auto chat = shown ? m_terminalChats.find(m_terminal) : m_terminalChats.end();
-        // That of a closed terminal, whose id this one has now.
-        if (chat != m_terminalChats.end() && TerminalUnder(chat->second) != m_terminal)
-        {
-            m_terminalChats.erase(chat);
-            chat = m_terminalChats.end();
-        }
-        if (shown && chat == m_terminalChats.end())
-        {
-            // Made by the host, which answers with it (OnConversation).
-            if (m_terminalChatAsked.insert(m_terminal).second)
-                Ask(Link::Type::NewConversation, { { L"folder", FolderOfTerminal(m_terminal) }, { L"quietly", true }, { L"terminal", m_terminal } });
-            shown = false;
-        }
+        bool shown = m_page == Shown::Terminal && m_services && TerminalStatus(m_shell->Id);
+        std::wstring chat;
+        shown = shown && ShellChat(*m_shell, chat);
         if (!shown)
         {
             TerminalChatPlace().Visibility(Visibility::Collapsed);
             TerminalChatRow().Height(GridLengthHelper::FromPixels(0));
             return;
         }
-        if (!m_terminalPanel)
+        if (!m_shell->Panel)
         {
-            m_terminalPanel = make_self<ChatPanel>();
-            m_terminalPanel->Limits = [this](long long project) { LimitAsync(project); };
-            m_terminalPanel->SetUp = [this] { ShowSettings(); };
-            m_terminalPanel->Key = [this](std::wstring const& key) { DoKey(key); };
-            m_terminalPanel->Tokens = [this] { DispatcherQueue().TryEnqueue([this] { if (m_terminalPanel) ShowTokens(m_terminalPanel->Id()); }); };
-            m_terminalPanel->Grew = [this] { SizeTerminalChat(); };
-            m_terminalPanel->ForShell = [this](std::wstring const& text) { return m_page == Shown::Terminal && ForShell(text); };
-            m_terminalPanel->ToShell = [this](std::wstring const& text) { SayInTerminal(m_terminal, text); };
-            m_terminalPanel->KeysToShell = [this](std::wstring const& keys) { Ask(Link::Type::TerminalInput, { { L"id", m_terminal }, { L"data", keys } }); };
-            m_terminalPanel->Complete = [this](std::wstring const& text, int caret, std::wstring const& token)
-            {
-                Ask(Link::Type::TerminalComplete, { { L"id", m_terminal }, { L"token", token }, { L"text", text }, { L"caret", static_cast<double>(caret) } });
-            };
-            m_terminalPanel->Use(m_services);
-            TerminalChatPlace().Child(*m_terminalPanel);
+            auto panel = m_shell->Panel = make_self<ChatPanel>();
+            panel->Limits = [this](long long project) { LimitAsync(project); };
+            panel->SetUp = [this] { ShowSettings(); };
+            panel->Key = [this](std::wstring const& key) { DoKey(key); };
+            panel->Tokens = [this] { DispatcherQueue().TryEnqueue([this] { ShowTokens(m_shell->Panel->Id()); }); };
+            panel->Grew = [this] { SizeTerminalChat(); };
+            HearShellBox(m_shell);
+            panel->Use(m_services);
+            TerminalChatPlace().Child(*panel);
         }
-        if (std::exchange(m_terminalPanel->Terminal, m_terminal) != m_terminal) m_terminalPanel->ForgetPast();
-        if (m_terminalPanel->Id() != chat->second) m_terminalPanel->Show(chat->second, {}, false);
+        if (std::exchange(m_shell->Panel->Terminal, m_shell->Id) != m_shell->Id) m_shell->Panel->ForgetPast();
+        if (m_shell->Panel->Id() != chat) m_shell->Panel->Show(chat, {}, false);
         TerminalChatPlace().Visibility(Visibility::Visible);
         SizeTerminalChat();
-        DrawTerminal();
-        TellShell();
+        DrawTerminal(*m_shell);
+        TellShell(*m_shell);
     }
 
-    void MainWindow::TellShell()
+    void MainWindow::TellShell(ShellView& shell)
     {
-        auto status = m_page == Shown::Terminal ? TerminalStatus(m_terminal) : nullptr;
-        if (!status || !m_terminalPanel || m_terminalPanel->Terminal != m_terminal || TerminalChatPlace().Visibility() != Visibility::Visible) return;
+        auto status = OnShow(shell) ? TerminalStatus(shell.Id) : nullptr;
+        if (!status) return;
         auto folder = TextOf(*status, L"folder");
         bool waits = IsSet(*status, L"waits");
-        m_terminalPanel->SetShell(waits || !folder.empty(), waits, folder);
-        auto told = std::exchange(m_shellTold, { m_terminal, waits });
+        shell.Panel->SetShell(waits || !folder.empty(), waits, folder);
+        auto told = std::exchange(shell.Told, { shell.Id, waits });
         // The history has the last command now, also one that an agent ran.
-        if (waits && told != m_shellTold) Ask(Link::Type::TerminalPast, { { L"id", m_terminal } });
-        if (waits && std::exchange(m_focusShell, false)) m_terminalPanel->FocusComposer();
-        if (waits || !std::exchange(m_ranHere, false)) return;
+        if (waits && told != shell.Told) Ask(Link::Type::TerminalPast, { { L"id", shell.Id } });
+        if (waits && std::exchange(shell.Focus, false)) shell.Panel->FocusComposer();
+        if (waits || !std::exchange(shell.Ran, false)) return;
         // What goes on may ask for something, and gets the keys, unless the
         // user has begun to write to the agent.
-        if (!m_toProgram)
+        if (!shell.ToProgram)
         {
-            m_toProgram = DispatcherQueue().CreateTimer();
-            m_toProgram.Interval(std::chrono::milliseconds(700));
-            m_toProgram.IsRepeating(false);
-            m_toProgram.Tick([this](auto&&, auto&&)
+            shell.ToProgram = DispatcherQueue().CreateTimer();
+            shell.ToProgram.Interval(std::chrono::milliseconds(700));
+            shell.ToProgram.IsRepeating(false);
+            shell.ToProgram.Tick([this, weak = std::weak_ptr(shell.Board ? ShellOf(shell.Id) : m_shell)](auto&&, auto&&)
             {
-                auto status = m_page == Shown::Terminal ? TerminalStatus(m_terminal) : nullptr;
-                if (status && !IsSet(*status, L"waits") && m_list && m_terminalPanel && m_terminalPanel->IdleHere()) m_list->FocusPage();
+                auto shell = weak.lock();
+                auto status = shell && OnShow(*shell) ? TerminalStatus(shell->Id) : nullptr;
+                if (status && !IsSet(*status, L"waits") && shell->List && shell->Panel->IdleHere()) shell->List->FocusPage();
             });
         }
-        m_toProgram.Stop();
-        m_toProgram.Start();
+        shell.ToProgram.Stop();
+        shell.ToProgram.Start();
     }
 
     void MainWindow::OnTerminalAnswer(Value const& answer)
     {
-        if (!m_terminalPanel || m_page != Shown::Terminal || TextOf(answer, L"id") != m_terminal || m_terminalPanel->Terminal != m_terminal) return;
-        if (TextOf(answer, L"what") == L"completed") return m_terminalPanel->Completed(answer);
+        auto shell = ShellOf(TextOf(answer, L"id"));
+        if (!shell || !OnShow(*shell)) return;
+        if (TextOf(answer, L"what") == L"completed") return shell->Panel->Completed(answer);
         std::vector<std::wstring> history;
         if (auto all = answer.Find(L"history"))
             for (auto const& each : all->Items()) history.push_back(each.AsString().value_or(L""));
-        m_shellNames.clear();
+        shell->Names.clear();
         if (auto names = answer.Find(L"names"))
             for (auto const& each : names->Items())
             {
                 auto name = each.AsString().value_or(L"");
                 for (auto& c : name) c = static_cast<wchar_t>(towlower(c));
-                m_shellNames.insert(name);
+                shell->Names.insert(name);
             }
         // One may have been installed by what ran.
         m_programs.clear();
-        m_terminalPanel->SetHistory(std::move(history));
+        shell->Panel->SetHistory(std::move(history));
     }
 
     std::wstring MainWindow::TerminalBeside(Value const& status) const
@@ -217,20 +319,20 @@ namespace winrt::Agentur::implementation
 
     bool MainWindow::TerminalFits(Value const& status) const
     {
-        return std::count_if(m_services->Terminals.begin(), m_services->Terminals.end(), [&](auto const& each) { return NumberOf(each, L"project") == NumberOf(status, L"project"); }) < static_cast<long long>(Core::Terminal::Most);
+        return std::count_if(m_services->Terminals.begin(), m_services->Terminals.end(), [&](auto const& each) { return IsSet(each, L"open") && NumberOf(each, L"project") == NumberOf(status, L"project"); }) < static_cast<long long>(Core::Terminal::Most);
     }
 
-    bool MainWindow::ForShell(std::wstring const& text)
+    bool MainWindow::ForShell(ShellView const& shell, std::wstring const& text)
     {
-        auto status = TerminalStatus(m_terminal);
+        auto status = TerminalStatus(shell.Id);
         if (!status) return false;
         // While something runs, the words are for the agent; with "!" they
         // are typed to it. One of the Command Prompt's own runs beside it.
         if (!TextOf(*status, L"folder").empty() && !IsSet(*status, L"waits"))
             return text.starts_with(L"!") ? text.size() > 1 : Core::Terminal::RunsAnywhere(text) && (!TerminalBeside(*status).empty() || TerminalFits(*status));
-        return Core::Terminal::LooksLikeCommand(text, [this](std::wstring const& name)
+        return Core::Terminal::LooksLikeCommand(text, [this, &shell](std::wstring const& name)
         {
-            if (m_shellNames.contains(name)) return true;
+            if (shell.Names.contains(name)) return true;
             if (name.size() > 60 || name.find_first_of(L"\"<>|:*?") != std::wstring::npos) return false;
             auto [found, fresh] = m_programs.try_emplace(name, false);
             if (fresh)
@@ -242,13 +344,13 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::SizeTerminalChat()
     {
-        if (!m_terminalPanel || TerminalChatPlace().Visibility() != Visibility::Visible) return;
+        if (!m_shell->Panel || TerminalChatPlace().Visibility() != Visibility::Visible) return;
         // Only its box, and a line of what the agent says; the conversation
         // too when it is opened or something is asked in it.
         auto whole = ListArea().ActualHeight();
-        double height = m_terminalPanel->Folded() ? m_terminalPanel->BoxHeight() + 24 : (std::max)(240.0, whole * 0.45);
+        double height = m_shell->Panel->Folded() ? m_shell->Panel->BoxHeight() + 24 : (std::max)(240.0, whole * 0.45);
         // A line between what the shell wrote and what the agent says.
-        TerminalChatPlace().BorderThickness(Thickness{ 0, m_terminalPanel->Folded() ? 0.0 : 1.0, 0, 0 });
+        TerminalChatPlace().BorderThickness(Thickness{ 0, m_shell->Panel->Folded() ? 0.0 : 1.0, 0, 0 });
         TerminalChatRow().Height(GridLengthHelper::FromPixels((std::min)(height, (std::max)(0.0, whole - 120))));
     }
 
@@ -281,7 +383,7 @@ namespace winrt::Agentur::implementation
             Ask(Link::Type::NewTerminal, { { L"project", NumberOf(*status, L"project") }, { L"text", command } });
             return;
         }
-        m_ranHere = true;
+        if (auto shell = ShellOf(id)) shell->Ran = true;
         Ask(Link::Type::TerminalRun, { { L"id", id }, { L"text", command } });
     }
 
@@ -294,15 +396,15 @@ namespace winrt::Agentur::implementation
         // The end of it, where the error mostly is.
         constexpr size_t most = 6000;
         if (output.size() > most) output = L"…\n" + output.substr(output.size() - most);
-        auto text = Strings::Format(L"TerminalFixAsk", { TextOf(*status, L"name"), std::to_wstring(static_cast<long long>(NumberOf(*last, L"exit"))),
+        auto text = Strings::Format(L"TerminalFixAsk", { TextOf(*status, L"called"), std::to_wstring(static_cast<long long>(NumberOf(*last, L"exit"))),
                                                          TextOf(*last, L"folder") }) +
                     L"\n\n```\n" + TextOf(*last, L"command") + L"\n```\n\n" + (output.empty() ? std::wstring() : L"```\n" + output + L"\n```\n");
         auto chat = m_terminalChats.find(id);
-        if (chat == m_terminalChats.end())
+        if (std::wstring chatId; chat == m_terminalChats.end())
         {
             // Said once the host has made it.
             m_terminalSayLater[id] = text;
-            DockTerminalChat();
+            if (auto shell = ShellOf(id)) ShellChat(*shell, chatId);
             return;
         }
         Ask(Link::Type::Say, { { L"id", chat->second }, { L"text", text }, { L"files", Value::MakeArray() } });

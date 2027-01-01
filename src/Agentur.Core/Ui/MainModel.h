@@ -140,8 +140,7 @@ namespace Agentur::Core::Ui
 
         /// All of a project's, for the page Chat\list.js: those on the left
         /// side, the latest first, and then those that are hidden. Each can
-        /// be hidden or shown, and deleted; one under an open terminal is
-        /// among the hidden, and only deleted.
+        /// be hidden or shown, and deleted. The terminals are among them.
         Json::Value List(long long project, double now, Chat::Say const& say) const;
 
         /// Whether a name comes before another: as in the user's language, so
@@ -190,13 +189,17 @@ namespace Agentur::Core::Ui
             double Latest{ 0 };
             bool Old{ false };
         };
-        std::vector<Sorted> Sort(double now) const;
+        /// The terminals as conversations: each with what is said under it,
+        /// which has no row of its own.
+        std::vector<Json::Value> Speaking() const;
+        /// All that has a row: the conversations and those.
+        std::vector<Json::Value const*> Everything(std::vector<Json::Value> const& speaking) const;
+        std::vector<Sorted> Sort(std::vector<Json::Value const*> const& all, double now) const;
         std::vector<long long> Favorites() const;
         std::vector<Json::Value const*> ForAll() const;
 
         std::vector<Json::Value> const* m_conversations{};
         std::vector<Json::Value> const* m_terminals{};
-        std::vector<Json::Value const*> TerminalsOf(long long project) const;
         std::vector<Project> m_projects;
         std::map<long long, int> m_more;
         std::map<long long, std::wstring> m_takes;

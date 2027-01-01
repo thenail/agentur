@@ -25,6 +25,12 @@ namespace Agentur::Core::Todo
             return GetLocaleInfoEx(language.c_str(), LOCALE_SMONTHDAY, how, 80) && GetDateFormatEx(language.c_str(), 0, &day, how, text, 80, nullptr) ? text : due;
         }
 
+        /// As names stand in a list.
+        int Compared(std::wstring const& a, std::wstring const& b)
+        {
+            return CompareStringEx(LOCALE_NAME_USER_DEFAULT, NORM_IGNORECASE | SORT_DIGITSASNUMBERS, a.c_str(), -1, b.c_str(), -1, nullptr, nullptr, 0);
+        }
+
         Value Button(std::wstring const& key, wchar_t const* sign, std::wstring const& text)
         {
             auto tool = Value::MakeObject();
@@ -65,13 +71,13 @@ namespace Agentur::Core::Todo
             return row;
         }
 
-        std::vector<Item const*> Steps(List const& list, Item const& one)
+        /// Those left that are the same in this, in the order they were given.
+        std::wstring StepsText(List const& list, Item const& one, auto same)
         {
-            std::vector<Item const*> all;
+            std::wstring steps;
             for (auto const& each : list.Items)
-                if (each.Done <= 0 && each.Group == one.Group && SameFolder(each.Project, one.Project)) all.push_back(&each);
-            // In the order they were given.
-            return all;
+                if (each.Done <= 0 && SameFolder(each.Project, one.Project) && same(each)) steps += L"- #" + std::to_wstring(each.Number) + L": " + Chat::Visible(each.Title) + L"\n";
+            return steps;
         }
 
         /// The groups of what is left, late first. For one project nothing says
@@ -129,42 +135,53 @@ namespace Agentur::Core::Todo
 
             std::sort(projects.begin(), projects.end(), [](auto const& a, auto const& b)
             {
-                auto x = Chat::FileName(a.Folder), y = Chat::FileName(b.Folder);
-                return CompareStringEx(LOCALE_NAME_USER_DEFAULT, NORM_IGNORECASE | SORT_DIGITSASNUMBERS, x.c_str(), -1, y.c_str(), -1, nullptr, nullptr, 0) == CSTR_LESS_THAN;
+                return Compared(Chat::FileName(a.Folder), Chat::FileName(b.Folder)) == CSTR_LESS_THAN;
             });
             for (auto& project : projects)
             {
                 auto features = Value::MakeArray(), rows = Value::MakeArray();
-                std::set<std::wstring> seen;
-                std::vector<Item const*> single;
-                for (auto item : project.Items)
+                // One line that opens to its items. start: its button's key.
+                auto together = [&](std::wstring const& key, std::wstring const& name, wchar_t const* start, std::vector<Item const*> const& items, bool byFeature)
                 {
-                    if (item->Group.empty())
-                    {
-                        single.push_back(item);
-                        continue;
-                    }
-                    if (!seen.insert(item->Group).second) continue;
                     auto parts = Value::MakeArray();
-                    size_t count = 0;
-                    for (auto each : project.Items)
-                        if (each->Group == item->Group)
-                        {
-                            parts.Append(RowOf(*each, false, true, say, language));
-                            ++count;
-                        }
-                    auto number = std::to_wstring(item->Number) + L"|" + item->Project;
+                    for (auto each : items)
+                    {
+                        auto row = RowOf(*each, false, true, say, language);
+                        // Which steps it is one of, when it is pointed at.
+                        if (byFeature && !each->Group.empty()) row.Set(L"waits", Chat::Visible(each->Group));
+                        parts.Append(row);
+                    }
                     auto feature = Value::MakeObject();
                     // Stays the same when its first step is done.
-                    feature.Set(L"key", L"group " + project.Folder + L"|" + item->Group);
-                    feature.Set(L"title", Chat::Visible(item->Group));
-                    feature.Set(L"end", say(count == 1 ? L"FeatureLeftOne" : L"FeatureLeftMany", { std::to_wstring(count) }));
+                    feature.Set(L"key", key + project.Folder + L"|" + name);
+                    feature.Set(L"title", Chat::Visible(name));
+                    feature.Set(L"end", say(items.size() == 1 ? L"FeatureLeftOne" : L"FeatureLeftMany", { std::to_wstring(items.size()) }));
                     feature.Set(L"rows", parts);
                     auto tools = Value::MakeArray();
-                    tools.Append(Button(L"start group " + number, L"start", say(L"TodoStartAll", {})));
+                    tools.Append(Button(start + std::to_wstring(items.front()->Number) + L"|" + items.front()->Project, L"start", say(L"TodoStartAll", {})));
                     feature.Set(L"tools", tools);
                     features.Append(feature);
+                };
+                // The parts of the project, by name; what has none yet is
+                // after them, as the steps it belongs to.
+                std::vector<std::vector<Item const*>> of;
+                std::vector<std::vector<Item const*>> steps;
+                std::vector<Item const*> single;
+                auto put = [](auto& all, Item const* item, auto same)
+                {
+                    auto its = std::find_if(all.begin(), all.end(), [&](auto const& each) { return same(*each.front(), *item); });
+                    if (its == all.end()) all.push_back({ item });
+                    else its->push_back(item);
+                };
+                for (auto item : project.Items)
+                {
+                    if (!item->Feature.empty()) put(of, item, [](auto const& a, auto const& b) { return SameFeature(a.Feature, b.Feature); });
+                    else if (!item->Group.empty()) put(steps, item, [](auto const& a, auto const& b) { return a.Group == b.Group; });
+                    else single.push_back(item);
                 }
+                std::stable_sort(of.begin(), of.end(), [](auto const& a, auto const& b) { return Compared(a.front()->Feature, b.front()->Feature) == CSTR_LESS_THAN; });
+                for (auto const& each : of) together(L"feature ", each.front()->Feature, L"start feature ", each, true);
+                for (auto const& each : steps) together(L"group ", each.front()->Group, L"start group ", each, false);
                 std::sort(single.begin(), single.end(), Before);
                 for (auto each : single) rows.Append(RowOf(*each, false, true, say, language));
                 if (one)
@@ -356,8 +373,15 @@ namespace Agentur::Core::Todo
 
     std::wstring MessageForGroup(List const& list, Item const& one, Say const& say)
     {
-        std::wstring steps;
-        for (auto each : Steps(list, one)) steps += L"- #" + std::to_wstring(each->Number) + L": " + Chat::Visible(each->Title) + L"\n";
+        auto steps = StepsText(list, one, [&](Item const& each) { return each.Group == one.Group; });
         return say(L"TodoMessageAll", { Chat::Visible(one.Group) }) + L"\n\n" + steps + L"\n" + say(L"TodoMessageHow", {});
     }
+
+    std::wstring MessageForFeature(List const& list, Item const& one, Say const& say)
+    {
+        auto steps = StepsText(list, one, [&](Item const& each) { return SameFeature(each.Feature, one.Feature); });
+        return say(L"TodoMessageAll", { Chat::Visible(one.Feature) }) + L"\n\n" + steps + L"\n" + say(L"TodoMessageHow", {});
+    }
+
+    bool SameFeature(std::wstring const& a, std::wstring const& b) { return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_EQUAL; }
 }

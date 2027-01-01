@@ -64,7 +64,7 @@ namespace Agentur::Link
         inline constexpr wchar_t ShapeProject[] = L"shapeProject";       // { project, folders?, instructions? }: what its agents read
         inline constexpr wchar_t NewTerminal[] = L"newTerminal";         // { project, text? }: a shell in its folder, and a command to run there; answered with terminalList, with opened
         inline constexpr wchar_t CloseTerminal[] = L"closeTerminal";     // { id }: with all that runs in it
-        inline constexpr wchar_t WatchTerminal[] = L"watchTerminal";     // { id }: what it writes, now and as it comes; empty for none
+        inline constexpr wchar_t WatchTerminal[] = L"watchTerminal";     // { id, on }: what it writes, now and as it comes; several at a time
         inline constexpr wchar_t TerminalInput[] = L"terminalInput";     // { id, data }: keys, as xterm.js sends them
         inline constexpr wchar_t TerminalSize[] = L"terminalSize";       // { id, columns, rows }
         inline constexpr wchar_t TerminalRun[] = L"terminalRun";         // { id, text }: a command from the box under it

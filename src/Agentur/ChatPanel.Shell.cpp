@@ -111,6 +111,13 @@ namespace winrt::Agentur::implementation
         if (ShellGoes().Text() != goes) ShellGoes().Text(goes);
     }
 
+    void ChatPanel::HoldShell(UIElement const& page)
+    {
+        ShellPlace().Child(page);
+        ShellPlace().Visibility(Visibility::Visible);
+        ShowTalk();
+    }
+
     void ChatPanel::OnTalk(IInspectable const&, RoutedEventArgs const&)
     {
         m_talk = !m_talk;
@@ -125,6 +132,12 @@ namespace winrt::Agentur::implementation
         bool changed = std::exchange(m_folded, folded) != static_cast<int>(folded);
         // The page and what stands on the box in it; it goes on behind.
         Page().Visibility(folded ? Visibility::Collapsed : Visibility::Visible);
+        if (ShellPlace().Child())
+        {
+            ShellRow().Height(GridLength{ 1, GridUnitType::Star });
+            TalkRow().Height(GridLength{ folded ? 0.0 : 0.8, GridUnitType::Star });
+            ShellPlace().BorderThickness(Thickness{ 0, 0, 0, folded ? 0.0 : 1.0 });
+        }
         TalkButton().Visibility(Empty() || m_state == L"waiting" ? Visibility::Collapsed : Visibility::Visible);
         TalkIcon().Glyph(m_talk ? L"\xE70D" : L"\xE70E");
         auto name = Strings::Get(m_talk ? L"TerminalTalkHide" : L"TerminalTalkShow");

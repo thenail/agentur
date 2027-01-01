@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>Det som Agentur har sparat av den tas bort, den visas inte igen, och en agent som arbetar i den stoppas. Agentens egen kopia på den här datorn rörs inte.</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>Det som den har skrivit och det som har sagts under den tas bort, och det som körs i den stoppas.</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>Borttagna konversationer</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Gå igenom projektets dokument och anteckningar och lägg till det som återstår att göra och allt som har ett datum i min att göra-lista. Utelämna det som redan är klart och det som projektet har som egna uppgifter. Ändra inget annat.</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>Uppdatera min att göra-lista för det här projektet. Ge varje punkt en funktion, den del av projektet den handlar om, och håll funktionerna få och breda. Jämför punkterna med koden, dokumenten och de senaste ändringarna: markera som klart det som är gjort eller inte längre behövs, rätta det som inte längre stämmer och lägg till det som återstår. Avsluta med en kort sammanfattning av vad du ändrade.</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Konto</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>Kompletteringar</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>Välj en agent för att börja</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur arbetar med den agent du väljer. Det räcker med en, och du kan lägga till fler senare i Inställningar.</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>Installationen körs i ett eget fönster. Agentur fortsätter av sig själv när den är klar.</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>På en jobbdator kan din organisation tillåta bara vissa av dem. Om en installation blockeras, fråga IT vilken du kan använda.</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>Från Anthropic. Kräver en Claude-prenumeration eller en API-nyckel.</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>Från GitHub. Kräver ett GitHub-konto med Copilot.</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>Öppen källkod. Har gratis modeller som inte kräver något konto.</value>
   </data>
 </root>

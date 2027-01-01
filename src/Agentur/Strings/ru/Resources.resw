@@ -1803,6 +1803,9 @@
   <data name="DeleteOneText" xml:space="preserve">
     <value>То, что Agentur сохранил из неё, будет удалено, она больше не появится в списке, а работающий в ней агент будет остановлен. Собственная копия агента на этом ПК не затрагивается.</value>
   </data>
+  <data name="DeleteTerminalText" xml:space="preserve">
+    <value>Всё, что в нём выведено и сказано под ним, будет удалено, а то, что в нём работает, остановлено.</value>
+  </data>
   <data name="TokensDeleted" xml:space="preserve">
     <value>Удалённые беседы</value>
   </data>
@@ -1874,6 +1877,9 @@
   </data>
   <data name="TodoMessageFill" xml:space="preserve">
     <value>Просмотри документы и заметки этого проекта и добавь в мой список дел то, что осталось сделать, и всё, у чего есть дата. Пропусти то, что уже сделано, и то, что проект ведёт как собственные задачи. Больше ничего не меняй.</value>
+  </data>
+  <data name="TodoMessageUpdate" xml:space="preserve">
+    <value>Обнови мой список дел для этого проекта. Укажи для каждого пункта функцию — часть проекта, к которой он относится; функций должно быть немного, и они должны быть широкими. Сравни пункты с кодом, документами и последними изменениями: отметь как выполненное то, что сделано или больше не нужно, исправь то, что уже неверно, и добавь то, что осталось сделать. В конце кратко опиши внесённые изменения.</value>
   </data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Аккаунт</value>
@@ -2072,5 +2078,26 @@
   </data>
   <data name="SuggestCompletions" xml:space="preserve">
     <value>Варианты завершения</value>
+  </data>
+  <data name="StartTitle" xml:space="preserve">
+    <value>Выберите агента, чтобы начать</value>
+  </data>
+  <data name="StartText" xml:space="preserve">
+    <value>Agentur работает с выбранным вами агентом. Достаточно одного, а других можно добавить позже в параметрах.</value>
+  </data>
+  <data name="StartGoesOn" xml:space="preserve">
+    <value>Установка выполняется в отдельном окне. Когда она завершится, Agentur продолжит работу автоматически.</value>
+  </data>
+  <data name="StartBlocked" xml:space="preserve">
+    <value>На рабочем компьютере организация может разрешать только некоторых из них. Если установка заблокирована, узнайте в ИТ-отделе, какого агента можно использовать.</value>
+  </data>
+  <data name="AboutClaude" xml:space="preserve">
+    <value>От Anthropic. Требуется подписка Claude или ключ API.</value>
+  </data>
+  <data name="AboutCopilot" xml:space="preserve">
+    <value>От GitHub. Требуется учетная запись GitHub с доступом к Copilot.</value>
+  </data>
+  <data name="AboutOpenCode" xml:space="preserve">
+    <value>Открытый исходный код. Есть бесплатные модели, для которых не нужна учетная запись.</value>
   </data>
 </root>

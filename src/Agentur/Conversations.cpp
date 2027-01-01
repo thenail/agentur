@@ -299,7 +299,14 @@ namespace Agentur
             }
         });
         m_resources->Limit(m_projects);
-        m_terminals = std::make_unique<Terminals>(m_dispatcher, [this](Core::Store::ProjectRecord const& project) { return m_resources->JobsFor(project, {}); }, m_send);
+        m_terminals = std::make_unique<Terminals>(m_dispatcher, [this](Core::Store::ProjectRecord const& project) { return m_resources->JobsFor(project, {}); },
+                                                  [this](std::function<void(Core::Store::Store&)> const& work) { Safely([&] { work(*m_store); }); }, m_send);
+        for (auto const& [terminal, id] : m_terminals->Tied())
+        {
+            if (auto conversation = Find(id)) conversation->Terminal = terminal;
+            // Nothing was said in it, so it was not kept, and its id will be another's.
+            else m_terminals->Tie(terminal, {});
+        }
         m_terminals->Projects(m_projects, m_gone);
         ForsakeCopies();
         for (auto const& agent : Agents::All()) m_tools[agent.Id];
@@ -907,6 +914,27 @@ namespace Agentur
             ours = ours || type == known;
         if (!ours) return false;
 
+        if (m_terminals->Has(id))
+        {
+            // As a conversation; what is said under it goes with it.
+            auto under = std::find_if(m_all.begin(), m_all.end(), [&](auto const& each) { return each->Terminal == id; });
+            if (type == Rename) m_terminals->Rename(id, TitleFrom(TextOf(message, L"title")));
+            else if (type == Pin) m_terminals->Pin(id, Core::Json::IsSet(message, L"on"));
+            else if (type == Hide) m_terminals->Hide(id, Core::Json::IsSet(message, L"on"));
+            else if (type == Link::Type::Read && under != m_all.end())
+            {
+                (*under)->Is.Unread = false;
+                Keep(**under);
+                Tell(**under);
+            }
+            else if (type == Link::Type::Delete)
+            {
+                if (under != m_all.end()) Delete(**under);
+                m_terminals->Delete(id);
+            }
+            LeaveClosedTerminals();
+            return true;
+        }
         auto found = Find(id);
         if (!found) return true;
         auto& conversation = *found;
@@ -1105,7 +1133,7 @@ namespace Agentur
         if (ToolOf(conversation).Path.empty()) FindTool(is.Agent);
 
         // Up in the terminal, where the user looks.
-        if (!conversation.Terminal.empty() && m_terminals) m_terminals->Say(conversation.Terminal, message.Text, true);
+        if (!conversation.Terminal.empty() && m_terminals) m_terminals->Say(conversation.Terminal, message.Text);
 
         message.Id = L"w" + m_run + std::to_wstring(++m_begun);
         auto& waits = conversation.Waits;
@@ -1642,7 +1670,7 @@ namespace Agentur
         auto results = Value::MakeArray();
         auto fits = [&](Conversation const& each)
         {
-            if (each.Empty() || (each.Is.Hidden && each.Terminal.empty()) || each.Lost() || IsHidden(each.Is.Project)) return false;
+            if (each.Empty() || (each.Terminal.empty() ? each.Is.Hidden : m_terminals->IsHidden(each.Terminal)) || each.Lost() || IsHidden(each.Is.Project)) return false;
             if (query.Waiting && !(each.With && each.With->Waiting())) return false;
             if (query.Working && !(each.With && each.With->Working())) return false;
             if (!query.Agent.empty() && !Holds(each.Who().Names.Agent, query.Agent)) return false;
@@ -1663,8 +1691,26 @@ namespace Agentur
             result.Set(L"place", place);
             results.Append(result);
         };
+        // What was said under a terminal is found as the terminal, where it is shown.
+        auto shown = [](Conversation const& each) { return each.Terminal.empty() ? each.Is.Id : each.Terminal; };
         if (!query.Empty())
         {
+            // The terminals, by name or by what they show.
+            if (query.Files.empty() && query.Agent.empty() && !query.Waiting)
+            {
+                size_t some = 0;
+                for (auto const& hit : m_terminals->Search(query.Words))
+                {
+                    if (IsHidden(hit.Project) || (query.Working && !hit.Busy) || (query.Before && hit.Used >= query.Before) || (query.After && hit.Used < query.After)) continue;
+                    if (!query.Project.empty())
+                    {
+                        auto project = std::find_if(m_projects.begin(), m_projects.end(), [&](auto const& p) { return p.Id == hit.Project; });
+                        if (project == m_projects.end() || !Holds(Strings::Project(project->Folder), query.Project)) continue;
+                    }
+                    if (++some > 6) break;
+                    add(hit.Id, hit.Line, {});
+                }
+            }
             // By title, or by the conditions alone, the latest first.
             std::vector<Conversation*> all;
             for (auto& each : m_all) all.push_back(each.get());
@@ -1673,9 +1719,9 @@ namespace Agentur
                 for (auto each : all)
                     if (fits(*each) && std::all_of(query.Words.begin(), query.Words.end(), [&](auto const& word) { return Holds(each->Is.Title, word); }) &&
                         (!query.Before || each->Is.Used < query.Before) && (!query.After || each->Is.Used >= query.After) && seen.size() < (query.Words.empty() ? Most : 6))
-                        add(each->Is.Id, {}, {});
+                        add(shown(*each), {}, {});
             for (auto const& match : m_store->Search(query, 200))
-                if (auto conversation = Find(match.Conversation); conversation && fits(*conversation)) add(match.Conversation, match.Text, match.Place);
+                if (auto conversation = Find(match.Conversation); conversation && fits(*conversation)) add(shown(*conversation), match.Text, match.Place);
         }
         auto found = Link::Make(Link::Type::Found);
         if (auto number = message.Find(L"number")) found.Set(L"number", *number);
@@ -2287,7 +2333,7 @@ namespace Agentur
                 is.Unread = !conversation.Shown;
                 conversation.Missed = !conversation.Seen;
                 is.Failed = EndedBadly(session.Items());
-                if (!conversation.Terminal.empty() && m_terminals) m_terminals->Say(conversation.Terminal, LastWords(session.Items()), false);
+                if (!conversation.Terminal.empty() && m_terminals) m_terminals->Say(conversation.Terminal, LastWords(session.Items()), conversation.Who().Names.Agent);
                 if (is.Failed) conversation.Held = !conversation.Waits.empty();
                 if (is.Failed && m_resources->MemoryRanOut(is.Project, conversation.TurnBegan)) conversation.Problem = L"memoryLimit";
                 // After those that have waited longer.

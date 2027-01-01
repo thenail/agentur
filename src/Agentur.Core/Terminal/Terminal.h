@@ -2,6 +2,7 @@
 
 #include <deque>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -11,7 +12,7 @@
 /// The projects' terminals (DESIGN.md section 8, "Terminals"): a shell in the
 /// project's folder, each a row on the left with the terminal on the right.
 /// The host runs them in a console nobody sees; the window draws what they
-/// write with xterm.js. Nothing of them is stored.
+/// write with xterm.js. They are saved as conversations are (Store::TerminalRecord).
 namespace Agentur::Core::Terminal
 {
     /// So many open in a project at once.
@@ -74,7 +75,9 @@ namespace Agentur::Core::Terminal
     /// what is to be completed from .ask, writes what PowerShell's own
     /// completion says to .done and tells so with OSC 633;AgenturDone, and
     /// F12,f (KeyRun) runs what is in .line, as if it had been typed; and F12,g
-    /// (KeySay) writes what is in .say over the prompt (Spoken). Once
+    /// (KeySay) writes what is in .say over the prompt (Spoken). What is in .past
+    /// (Screen::Painted) it writes before its first prompt, so that the console
+    /// has it as its own. Once
     /// they are there, .shell has where the history is and the names of its
     /// aliases and functions.
     std::wstring Integration();
@@ -84,8 +87,9 @@ namespace Agentur::Core::Terminal
 
     /// What a terminal shows, as plain text, for the agents: the screen as the
     /// console draws it, with the cursor moves and erasing that the console
-    /// uses, and the lines that have gone up out of it. Colours and the rest
-    /// are left out. With Integration, also the commands that ran in it.
+    /// uses, and the lines that have gone up out of it. The colours are only
+    /// in Painted, which is what is saved. With Integration, also the commands
+    /// that ran in it.
     class Screen
     {
     public:
@@ -101,6 +105,9 @@ namespace Agentur::Core::Terminal
         /// The last so many lines, without the empty ones at the end, each
         /// ended by a line break.
         std::wstring Text(size_t lines) const;
+        /// All that it has kept, with its colours, as a terminal can be given it
+        /// again at any size; without the prompt at which the shell waits.
+        std::wstring Painted() const;
         /// Goes up whenever something has changed.
         unsigned long long Changes() const { return m_changes; }
 
@@ -112,31 +119,61 @@ namespace Agentur::Core::Terminal
         std::wstring const& Folder() const { return m_folder; }
         /// The latest commands, oldest first; the last may still run.
         std::deque<Run> const& Runs() const { return m_runs; }
+        /// What the command that runs has written so far.
+        std::wstring Writes() const { return m_running ? LinesFrom(m_runStart) : std::wstring(); }
         /// A program has the whole screen, such as an editor.
         bool Alternate() const { return m_alternate; }
         /// How many times the shell has answered what Tab in the box asked (Integration).
         unsigned long long Answers() const { return m_answers; }
 
     private:
+        /// A line with how each of its characters looks, a place in m_looks.
+        struct Line
+        {
+            std::wstring Text;
+            std::vector<unsigned short> Looks;
+            size_t size() const { return Text.size(); }
+            void clear() { resize(0); }
+            void resize(size_t to) { Text.resize(to, L' '); Looks.resize(to); }
+            void Set(size_t at, wchar_t c, unsigned short look);
+            void Blank(size_t at, size_t count);
+            void Erase(size_t at, size_t count);
+            void Insert(size_t at, size_t count);
+            /// Without the empty end; what has a colour is not empty.
+            Line Trimmed() &&;
+        };
         void Put(wchar_t c);
+        /// A colour or the like, as CSI m gives it.
+        void Dress(std::vector<int> const& numbers);
         void Down();
         void Escape(wchar_t final, std::wstring const& parameters);
         void Osc(std::wstring const& text);
         /// A line that leaves the screen at the top.
-        void GoUp(std::wstring line);
+        void GoUp(Line line);
         /// Lines counted from the first that it showed.
         unsigned long long LineNow() const { return m_goneAll + m_row; }
         std::wstring LinesFrom(unsigned long long line) const;
-        std::wstring& Row() { return m_grid[m_row]; }
+        Line& Row() { return m_grid[m_row]; }
 
-        std::deque<std::wstring> m_gone;
+        std::deque<Line> m_gone;
+        /// The looks there have been, as the numbers of a CSI m; the first is none.
+        std::vector<std::wstring> m_looks{ std::wstring() };
+        std::map<std::wstring, unsigned short> m_lookOf{ { std::wstring(), static_cast<unsigned short>(0) } };
+        unsigned short m_look{ 0 };
+        unsigned m_marks{ 0 };
+        std::wstring m_ink, m_paper;
+        /// Where the prompt began, and how many lines it has above the cursor. One
+        /// that is written again (Integration, F12,g) has as many as before: its
+        /// mark can come before the cursor has moved there.
+        unsigned long long m_promptAt{ 0 }, m_promptLines{ 0 };
+        bool m_promptAgain{ false };
         unsigned long long m_goneAll{ 0 };
         std::wstring m_osc;
         bool m_integrated{ false }, m_running{ false }, m_alternate{ false };
         std::wstring m_folder, m_command;
         std::deque<Run> m_runs;
         unsigned long long m_runStart{ 0 }, m_numbers{ 0 }, m_answers{ 0 };
-        std::vector<std::wstring> m_grid;
+        std::vector<Line> m_grid;
         size_t m_columns;
         int m_row{ 0 };
         size_t m_column{ 0 };
@@ -165,6 +202,8 @@ namespace Agentur::Core::Terminal
         std::wstring Commands;
         /// The conversation that belongs to it, if one does: its agent is told so.
         std::wstring Conversation;
+        /// What the user sees it as, when that is not its name (TitleOf).
+        std::wstring Title;
         bool operator==(Told const&) const = default;
     };
 
@@ -208,7 +247,21 @@ namespace Agentur::Core::Terminal
     /// stands in the terminal among the commands: with colours, each line
     /// ended, and none of the control characters that were in it. Empty for
     /// nothing.
-    std::wstring Spoken(std::wstring const& text, bool user);
+    /// agent: its name, which stands before what it says, with a bar at each
+    /// line and all in the accent's colour; empty for the user's words, which
+    /// are white on that colour.
+    /// A command as a name of a few words: "npm run dev", "node" for one with
+    /// its script in it, without flags and paths; empty for what only looks
+    /// around or sets something (dir, cd, Get-ChildItem), which names nothing.
+    std::wstring ShortCommand(std::wstring const& command);
+    /// ":3000", when a server wrote that it is at localhost:3000: short, as the
+    /// left side has little room.
+    std::wstring Address(std::wstring const& output);
+    /// What a terminal is called after: the command that runs in it, with its
+    /// address; or else the last that did, or what the user asked its agent;
+    /// empty when there is none of these.
+    std::wstring TitleOf(std::deque<Run> const& runs, std::wstring const& address, std::wstring const& asked);
+    std::wstring Spoken(std::wstring const& text, std::wstring const& agent = {});
 
     /// The latest so many commands, a line each, newest last: number, exit
     /// code or that it runs, folder and command.

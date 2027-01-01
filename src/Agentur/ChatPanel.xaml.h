@@ -52,6 +52,8 @@ namespace winrt::Agentur::implementation
         std::function<void(long long)> Limits;
         /// To where agents are installed and signed in to.
         std::function<void()> SetUp;
+        /// The user is to show where an agent's program is.
+        std::function<void(std::wstring const& agent)> FindProgram;
         /// Keys pressed in the page that are the window's.
         std::function<void(std::wstring const&)> Key;
         /// Its conversation is to be reached from the phone, or not any more.
@@ -65,6 +67,11 @@ namespace winrt::Agentur::implementation
         /// It is under this terminal, on its page, with the conversation that
         /// belongs to it: no greeting, and its message box at the bottom.
         std::wstring Terminal;
+        /// On the board the terminal itself is in the panel too, above the box:
+        /// the page that draws it.
+        void HoldShell(Microsoft::UI::Xaml::UIElement const& page);
+        /// The terminal's name may be another.
+        void ShowTitle() { TitleText().Text(Title()); }
         /// Under a terminal: whether what is written is for its shell; the
         /// rest is for the agent. ToShell runs it, KeysToShell only types.
         std::function<bool(std::wstring const&)> ForShell;
@@ -124,6 +131,8 @@ namespace winrt::Agentur::implementation
         /// "tab", "up", "down", "right", "clear" or "enter" in the box under a terminal.
         void ProbeKey(std::wstring const& name);
         std::wstring ProbeShell() { return L"[" + std::wstring(Composer().Text()) + L"] ghost [" + m_ghost + L"] goes [" + std::wstring(ShellGoes().Text()) + L"] folder [" + std::wstring(ShellFolder().Text()) + L"] list " + (Suggest().IsOpen() ? std::to_wstring(m_suggested.size()) : L"closed") + L", history " + std::to_wstring(m_history.size()); }
+        /// "Install" at this agent.
+        void Install(std::wstring const& agent);
         void Pick() { ChooseSuggestion(SuggestList().SelectedIndex()); }
         /// "Send now" on the first message that waits; false when it has none.
         bool PressSendNow();
@@ -151,6 +160,12 @@ namespace winrt::Agentur::implementation
         void Report();
         /// Says so when the agent is not on this PC. told: the host has.
         bool ShowMissing(bool told);
+        /// No agent is on this PC, as far as it has been looked for.
+        bool NoneThere() const;
+        /// The page to choose one is on show in place of the message box.
+        bool Choosing() const { return NoneThere() && Empty() && Terminal.empty() && !Quick; }
+        void ShowStart();
+        Microsoft::UI::Xaml::Controls::Button m_firstInstall{ nullptr };
         void OnPageMessage(std::wstring const& json);
         void OnItems(::Agentur::Core::Json::Value const& message);
         void Post(::Agentur::Core::Json::Value const& message);
@@ -193,7 +208,7 @@ namespace winrt::Agentur::implementation
         void ShowTokens(::Agentur::Core::Json::Value const* status);
         /// "" while nothing has been said in it: an empty chat's draft is the
         /// same wherever it is.
-        std::wstring DraftKey() const { return Empty() && Terminal.empty() ? std::wstring() : m_id; }
+        std::wstring DraftKey() const { return !Terminal.empty() && m_id.empty() ? L"under " + Terminal : Empty() && Terminal.empty() ? std::wstring() : m_id; }
         ::Agentur::Core::Agents::Message Written();
         void SetWritten(::Agentur::Core::Agents::Message const& draft);
         bool HasText();
@@ -277,7 +292,8 @@ namespace winrt::Agentur::implementation
         /// The waiting messages opened by a click, whole and on several lines.
         std::set<std::wstring> m_waitsOpen;
         std::vector<int> m_heard;
-        bool m_missing{ false };
+        /// What the bar at the top says of the agent, and of which.
+        std::wstring m_lacks;
         bool m_begun{ false };
         bool m_several{ false }, m_pinned{ false }, m_active{ true };
 

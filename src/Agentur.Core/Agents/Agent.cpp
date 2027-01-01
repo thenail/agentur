@@ -13,7 +13,7 @@ namespace Agentur::Core::Agents
     std::vector<Agent> const& All()
     {
         static std::vector<Agent> const all{
-            { L"claude", { L"Claude Agent", L"Claude Code" }, L"Claude",
+            { L"claude", { L"Claude Agent", L"Claude Code" }, L"Claude", L"AboutClaude", false,
               L"claude.exe", { LR"(%USERPROFILE%\.local\bin)", LR"(%LOCALAPPDATA%\Microsoft\WinGet\Links)" }, L"Anthropic.ClaudeCode",
               { L"auth", L"login" }, { L"auth", L"status" }, Claude::Control::SignedIn, L"ANTHROPIC_API_KEY", true, true,
               [](Session::Sender send) { return std::make_unique<Claude::Session>(std::move(send)); },
@@ -78,7 +78,7 @@ namespace Agentur::Core::Agents
               },
               Claude::Control::ServersAgain, nullptr, nullptr,
               { L"update" }, Claude::Control::UpdatesOff },
-            { L"copilot", { L"GitHub Copilot", L"Copilot CLI" }, L"Copilot",
+            { L"copilot", { L"GitHub Copilot", L"Copilot CLI" }, L"Copilot", L"AboutCopilot", false,
               L"copilot.exe", { LR"(%LOCALAPPDATA%\Microsoft\WinGet\Links)" }, L"GitHub.Copilot", { L"login" }, {}, nullptr, {}, false, false,
               [](Session::Sender send) { return std::make_unique<Acp::Session>(std::move(send)); },
               [](Session const&, std::wstring const&) { return Launch{ Acp::Arguments(), { { L"COPILOT_AUTO_UPDATE", L"false" } } }; },
@@ -100,7 +100,7 @@ namespace Agentur::Core::Agents
               L"COPILOT_CUSTOM_INSTRUCTIONS_DIRS" },
             // It has its own model for free, and asks for no account; one
             // signs in only to use another's (DESIGN.md section 6).
-            { L"opencode", { L"OpenCode", L"OpenCode" }, L"OpenCode",
+            { L"opencode", { L"OpenCode", L"OpenCode" }, L"OpenCode", L"AboutOpenCode", true,
               L"opencode.exe", { LR"(%LOCALAPPDATA%\Microsoft\WinGet\Links)", LR"(%APPDATA%\npm\node_modules\@opencode\cli\bin)" }, L"Anomaly.OpenCode",
               { L"auth", L"login" }, {}, nullptr, {}, false, false,
               [](Session::Sender send) { return std::make_unique<Acp::Session>(std::move(send)); },
@@ -120,5 +120,14 @@ namespace Agentur::Core::Agents
     {
         auto found = std::find_if(All().begin(), All().end(), [&](auto const& agent) { return agent.Id == id; });
         return found == All().end() ? All().front() : *found;
+    }
+
+    std::wstring Preferred(std::wstring_view last, std::function<std::optional<bool>(std::wstring const&)> const& there)
+    {
+        auto const& id = Of(last).Id;
+        if (there(id).value_or(true)) return id;
+        for (auto const& each : All())
+            if (there(each.Id).value_or(false)) return each.Id;
+        return id;
     }
 }

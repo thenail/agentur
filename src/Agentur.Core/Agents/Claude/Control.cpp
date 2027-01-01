@@ -55,7 +55,8 @@ namespace Agentur::Core::Agents::Claude::Control
         return ChromeOnIn(text);
     }
 
-    bool UpdatesOffIn(std::string_view settings, std::string_view config, std::string_view managed, std::wstring_view variable)
+    bool UpdatesOffIn(std::string_view settings, std::string_view config, std::vector<std::string> const& managed,
+                      std::vector<std::wstring> const& variables)
     {
         auto on = [](std::wstring value)
         {
@@ -66,13 +67,17 @@ namespace Agentur::Core::Agents::Claude::Control
         {
             auto parsed = Json::Parse(Json::FromUtf8(text));
             auto env = parsed ? parsed->Find(L"env") : nullptr;
-            auto value = env ? env->Find(L"DISABLE_AUTOUPDATER") : nullptr;
-            if (!value) return false;
-            if (auto words = value->AsString()) return on(*words);
-            if (auto number = value->AsNumber()) return *number != 0;
-            return value->AsBool().value_or(false);
+            if (!env) return false;
+            return std::any_of(std::begin(UpdateVariables), std::end(UpdateVariables), [&](wchar_t const* name)
+            {
+                auto value = env->Find(name);
+                if (!value) return false;
+                if (auto words = value->AsString()) return on(*words);
+                if (auto number = value->AsNumber()) return *number != 0;
+                return value->AsBool().value_or(false);
+            });
         };
-        if (on(std::wstring(variable)) || offIn(settings) || offIn(managed)) return true;
+        if (std::any_of(variables.begin(), variables.end(), on) || offIn(settings) || std::any_of(managed.begin(), managed.end(), offIn)) return true;
         auto parsed = Json::Parse(Json::FromUtf8(config));
         auto updates = parsed ? parsed->Find(L"autoUpdates") : nullptr;
         return updates && updates->AsBool() == false && !Json::IsSet(*parsed, L"autoUpdatesProtectedForNative");
@@ -99,9 +104,32 @@ namespace Agentur::Core::Agents::Claude::Control
             folder = own;
             config = folder / L".claude.json";
         }
-        auto managed = read(std::filesystem::path(variable(L"ProgramFiles")) / L"ClaudeCode" / L"managed-settings.json");
-        if (managed.empty()) managed = read(std::filesystem::path(variable(L"ProgramData")) / L"ClaudeCode" / L"managed-settings.json");
-        return UpdatesOffIn(read(folder / L"settings.json"), read(config), managed, variable(L"DISABLE_AUTOUPDATER"));
+        auto policy = [](HKEY root)
+        {
+            constexpr wchar_t Key[] = LR"(SOFTWARE\Policies\ClaudeCode)";
+            std::wstring text;
+            DWORD size = 0;
+            auto status = RegGetValueW(root, Key, L"Settings", RRF_RT_REG_SZ, nullptr, nullptr, &size);
+            // It can be changed between the two questions.
+            for (int tries = 0; tries < 3 && (status == ERROR_SUCCESS || status == ERROR_MORE_DATA); tries++)
+            {
+                text.resize(size / sizeof(wchar_t) + 1);
+                size = static_cast<DWORD>(text.size() * sizeof(wchar_t));
+                status = RegGetValueW(root, Key, L"Settings", RRF_RT_REG_SZ, nullptr, text.data(), &size);
+                if (status == ERROR_SUCCESS) return Json::ToUtf8(std::wstring(text.c_str()));
+            }
+            return std::string();
+        };
+        auto shared = std::filesystem::path(variable(L"ProgramFiles")) / L"ClaudeCode";
+        std::vector<std::string> managed{ read(folder / L"remote-settings.json"), policy(HKEY_LOCAL_MACHINE), policy(HKEY_CURRENT_USER),
+                                          read(shared / L"managed-settings.json"),
+                                          read(std::filesystem::path(variable(L"ProgramData")) / L"ClaudeCode" / L"managed-settings.json") };
+        std::error_code error;
+        for (std::filesystem::directory_iterator each(shared / L"managed-settings.d", error), end; !error && each != end; each.increment(error))
+            if (each->path().extension() == L".json") managed.push_back(read(each->path()));
+        std::vector<std::wstring> variables;
+        for (auto name : UpdateVariables) variables.push_back(variable(name));
+        return UpdatesOffIn(read(folder / L"settings.json"), read(config), managed, variables);
     }
 
     std::string Request(std::wstring_view requestId, Json::Value request)

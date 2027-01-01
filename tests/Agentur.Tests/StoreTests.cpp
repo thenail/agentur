@@ -205,7 +205,7 @@ TEST(Store_TakesOverTheFirstVersion)
     sqlite3* db{};
     CHECK_EQ(SQLITE_OK, sqlite3_open(Json::ToUtf8(place.Path()).c_str(), &db));
     auto done = sqlite3_exec(db, "ALTER TABLE conversation DROP COLUMN agent; ALTER TABLE draft DROP COLUMN files; DROP TABLE waiting; "
-                             "ALTER TABLE project DROP COLUMN cpu_limit; ALTER TABLE project DROP COLUMN memory_limit; ALTER TABLE project DROP COLUMN full_speed; ALTER TABLE project DROP COLUMN folders; ALTER TABLE project DROP COLUMN instructions; ALTER TABLE project DROP COLUMN servers; DROP TABLE worktree; DROP TABLE reply; DROP TABLE counted; DROP TABLE deleted; DROP TABLE choices; PRAGMA user_version = 1;", nullptr, nullptr, nullptr);
+                             "ALTER TABLE project DROP COLUMN cpu_limit; ALTER TABLE project DROP COLUMN memory_limit; ALTER TABLE project DROP COLUMN full_speed; ALTER TABLE project DROP COLUMN folders; ALTER TABLE project DROP COLUMN instructions; ALTER TABLE project DROP COLUMN servers; DROP TABLE worktree; DROP TABLE reply; DROP TABLE counted; DROP TABLE deleted; DROP TABLE choices; DROP TABLE terminal; PRAGMA user_version = 1;", nullptr, nullptr, nullptr);
     sqlite3_close(db);
     CHECK_EQ(SQLITE_OK, done);
     for (int time = 0; time < 2; ++time)
@@ -298,7 +298,10 @@ TEST(Store_ClearedKeepsNoWords)
         store.PutDraft(L"c1", L"zebrafinch draft");
         store.PutWaiting(L"c1", { L"zebrafinch next" });
         CHECK_EQ(size_t(1), Found(store, L"sings"));
+        store.Put(TerminalRecord{ L"t1:1", project.Id, 1, L"zebrafinch" });
+        store.PutOutput(L"t1:1", L"the zebrafinch builds");
         store.Clear();
+        CHECK(store.Terminals().empty());
         CHECK(store.Conversations().empty() && store.Drafts().empty() && store.Waiting().empty());
         CHECK_EQ(size_t(0), Found(store, L"sings"));
         CHECK(store.Projects().size() == 1 && store.Projects()[0].CpuLimit == 50 && store.Worktrees().size() == 1);
@@ -313,6 +316,29 @@ TEST(Store_ClearedKeepsNoWords)
         std::string all((std::istreambuf_iterator<char>(file)), {});
         CHECK(all.find("ebrafinch") == std::string::npos);
     }
+}
+
+TEST(Store_KeepsTerminals)
+{
+    Place place;
+    TerminalRecord a{ L"t1:1", 1, 1, L"node :3000", false, L"start server", L"C:\\Dev\\Demo", 5, 7, false, false, L"c3" };
+    TerminalRecord b{ L"t1:2", 1, 2, L"Mine", true, L"", L"C:\\", 6, 6, true, true, L"" };
+    {
+        Database store(place.Path());
+        store.Put(b);
+        store.Put(a);
+        store.PutOutput(a.Id, L"\x1b[0;32mgr\u00f6n\x1b[0m\r\n");
+        a.Title = L"node";
+        // Changed, it still has what it wrote.
+        store.Put(a);
+    }
+    Database store(place.Path());
+    CHECK(store.Terminals() == (std::vector<TerminalRecord>{ a, b }));
+    CHECK_EQ(std::wstring(L"\x1b[0;32mgr\u00f6n\x1b[0m\r\n"), store.Output(a.Id));
+    CHECK(store.Output(b.Id).empty() && store.Output(L"none").empty());
+    store.DeleteTerminal(a.Id);
+    CHECK(store.Terminals() == std::vector<TerminalRecord>{ b });
+    CHECK(store.Output(a.Id).empty());
 }
 
 TEST(Store_OneIsDeletedAndTheOthersStay)

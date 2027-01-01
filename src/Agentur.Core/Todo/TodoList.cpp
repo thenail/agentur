@@ -70,6 +70,7 @@ namespace Agentur::Core::Todo
             if (!item.Text.empty()) each.Set(L"text", item.Text);
             if (!item.Due.empty()) each.Set(L"due", item.Due);
             if (!item.Group.empty()) each.Set(L"group", item.Group);
+            if (!item.Feature.empty()) each.Set(L"feature", item.Feature);
             if (item.ForUser) each.Set(L"forUser", true);
             each.Set(L"added", item.Added);
             if (item.Done > 0) each.Set(L"done", item.Done);
@@ -89,7 +90,7 @@ namespace Agentur::Core::Todo
         for (auto const& each : items->Items())
         {
             Item item{ static_cast<int>(Number(each, L"number")), {}, TextOf(each, L"title"), TextOf(each, L"text"),
-                       TextOf(each, L"due"), TextOf(each, L"group"), Json::IsSet(each, L"forUser"), Number(each, L"added"), Number(each, L"done") };
+                       TextOf(each, L"due"), TextOf(each, L"group"), Json::IsSet(each, L"forUser"), Number(each, L"added"), Number(each, L"done"), TextOf(each, L"feature") };
             if (!IsDay(item.Due)) item.Due.clear();
             list.Last = (std::max)(list.Last, item.Number);
             list.Items.push_back(std::move(item));

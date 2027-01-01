@@ -3,6 +3,7 @@
 #include "Terminal/Terminal.h"
 #include "Times.h"
 #include "Ui/MainModel.h"
+#include <algorithm>
 
 using namespace Agentur::Core;
 
@@ -55,7 +56,7 @@ TEST(Terminal_KeepsTheLatest)
     CHECK(kept.From(0) == kept.From(kept.First()));
 }
 
-TEST(Terminal_RowsFirstUnderTheirProject)
+TEST(Terminal_RowsAreAmongTheConversations)
 {
     double now = Time::Parse(L"2026-12-25T12:00:00Z");
     std::vector<Json::Value> conversations, terminals;
@@ -63,7 +64,7 @@ TEST(Terminal_RowsFirstUnderTheirProject)
     conversation.Set(L"id", L"c1");
     conversation.Set(L"title", L"Fix it");
     conversation.Set(L"project", 1);
-    conversation.Set(L"used", now - 1000);
+    conversation.Set(L"used", now - 900'000);
     conversations.push_back(conversation);
     auto terminal = [&](int project, int number, bool busy, bool failed = false)
     {
@@ -73,6 +74,8 @@ TEST(Terminal_RowsFirstUnderTheirProject)
         one.Set(L"name", L"Terminal " + std::to_wstring(number));
         one.Set(L"busy", busy);
         one.Set(L"failed", failed);
+        // Used 10, 20 and 30 minutes ago.
+        one.Set(L"used", now - number * 600'000.0);
         terminals.push_back(one);
     };
     terminal(1, 1, true);
@@ -87,11 +90,23 @@ TEST(Terminal_RowsFirstUnderTheirProject)
     auto rows = model.Rows(now, Recording::English().Say, L"en-US");
     std::wstring order;
     for (auto const& row : rows) order += (row.Is == Ui::Row::Kind::Terminal ? L"$" : row.Is == Ui::Row::Kind::Project ? L"#" : L"") + row.Id + L" ";
-    CHECK_EQ(std::wstring(L"#1 $t1:1 $t1:2 $t1:3 c1 #2 $t2:1 "), order);
+    CHECK_EQ(std::wstring(L"#1 $t1:1 c1 $t1:2 $t1:3 #2 $t2:1 "), order);
     CHECK(rows[1].Shows == Ui::Sign::Background);
-    CHECK(rows[2].Shows == Ui::Sign::Failed);
-    CHECK(rows[3].Shows == Ui::Sign::None);
-    CHECK_EQ(std::wstring(L"Terminal 3"), rows[3].Title);
+    CHECK_EQ(std::wstring(L"Running"), rows[1].Second);
+    CHECK(rows[3].Shows == Ui::Sign::Failed);
+    CHECK(rows[4].Shows == Ui::Sign::None);
+    CHECK_EQ(std::wstring(L"Terminal 3"), rows[4].Title);
+
+    // A pinned one is first, a hidden one is not there, and "Hide older" takes
+    // both kinds, but not what runs.
+    terminals[2].Set(L"pinned", true);
+    rows = model.Rows(now, Recording::English().Say, L"en-US");
+    CHECK_EQ(std::wstring(L"t1:3"), rows[1].Id);
+    CHECK(rows[1].Pinned);
+    CHECK(model.Older(L"t1:1") == (std::vector<std::wstring>{ L"c1", L"t1:2" }));
+    terminals[1].Set(L"hidden", true);
+    rows = model.Rows(now, Recording::English().Say, L"en-US");
+    CHECK(std::none_of(rows.begin(), rows.end(), [](auto const& row) { return row.Id == L"t1:2"; }));
 }
 
 TEST(Terminal_ShellTellsItsCommands)
@@ -131,6 +146,39 @@ TEST(Terminal_ShellTellsItsCommands)
     CHECK_EQ(std::wstring(L"a\nb"), screen.Runs().back().Output);
     // Nothing of it is shown.
     CHECK(screen.Text(100).find(L"133") == std::wstring::npos);
+}
+
+TEST(Terminal_IsPaintedAgainAsItWas)
+{
+    Terminal::Screen screen(4, 40);
+    screen.Feed("\x1b[?25l\x1b[1;32mok\x1b[0m plain \x1b[38;2;1;2;3;48;5;17mdeep\x1b[39;49m\r\n\r\n");
+    screen.Feed("\x1b[97;45m said \x1b[0m\r\none\r\ntwo\r\n");
+    // What has a colour is kept to its end, and what went up too.
+    std::wstring wanted = L"\x1b[0;1;32mok\x1b[0m plain \x1b[0;38;2;1;2;3;48;5;17mdeep\x1b[0m\r\n\r\n\x1b[0;97;45m said \x1b[0m\r\none\r\ntwo\r\n";
+    CHECK_EQ(wanted, screen.Painted());
+    // Given to another, of another size, it is the same.
+    Terminal::Screen again(30, 120);
+    again.Feed(Json::ToUtf8(wanted));
+    CHECK_EQ(wanted, again.Painted());
+    CHECK_EQ(screen.Text(100), again.Text(100));
+    // Not the prompt at which it waits, but the one that a command stands at.
+    again.Feed("\x1b]133;A\x07PS C:\\> \x1b]133;B\x07");
+    CHECK_EQ(wanted, again.Painted());
+    again.Feed("ls\r\n\x1b]133;C\x07");
+    CHECK_EQ(wanted + L"PS C:\\> ls\r\n", again.Painted());
+    // A prompt of two lines, written again below an answer, though its mark
+    // comes before the cursor has moved: still without it.
+    Terminal::Screen said(10, 40);
+    said.Feed("\x1b]133;A\x07here\r\n> \x1b]133;B\x07");
+    CHECK(said.Painted().empty());
+    said.Feed("\x1b[1;1H\x1b[Janswer\r\n\x1b[5;1H\x1b]133;D\x07\x1b]133;A\x07\x1b[2;1Hhere\r\n> \x1b]133;B\x07");
+    CHECK_EQ(std::wstring(L"answer\r\n"), said.Painted());
+    // A line that is erased or moved takes its colours along.
+    Terminal::Screen moved(2, 20);
+    moved.Feed("ab\x1b[31mcd\x1b[0m\r\x1b[1P");
+    CHECK_EQ(std::wstring(L"b\x1b[0;31mcd\x1b[0m\r\n"), moved.Painted());
+    moved.Feed("\x1b[2K");
+    CHECK(moved.Painted().empty());
 }
 
 TEST(Terminal_ScreenIsTheTextShown)
@@ -227,17 +275,44 @@ TEST(Terminal_CommandPromptsOwnInPowerShell)
 
 TEST(Terminal_WhatIsSaidStandsInIt)
 {
-    CHECK_EQ(std::wstring(L"\x1b[95m\u203a\x1b[0m \x1b[90mstop server\x1b[0m\r\n"), Terminal::Spoken(L"stop server\n", true));
-    CHECK_EQ(std::wstring(L"\x1b[95m\u2022\x1b[0m Stopped port 3000.\r\n  Start it again?\r\n"), Terminal::Spoken(L"**Stopped** port `3000`.\n\nStart it again?", false));
-    CHECK(Terminal::Spoken(L" \n", false).empty());
+    CHECK_EQ(std::wstring(L"\x1b[1;38;2;255;255;255;105m \u203a stop server \x1b[0m\r\n"), Terminal::Spoken(L"stop server\n"));
+    CHECK_EQ(std::wstring(L"\x1b[95m\u258c\x1b[0m \x1b[1;95mClaude\x1b[0m  \x1b[95mStopped port 3000.\x1b[0m\r\n\x1b[95m\u258c\x1b[0m \x1b[95mStart it again?\x1b[0m\r\n"), Terminal::Spoken(L"**Stopped** port `3000`.\n\nStart it again?", L"Claude"));
+    CHECK(Terminal::Spoken(L" \n", L"Claude").empty());
     // Nothing that was said moves the cursor or sets a title.
-    CHECK_EQ(std::wstring(L"\x1b[95m\u2022\x1b[0m a[2Jb]0;c\r\n"), Terminal::Spoken(L"a\x1b[2Jb\x1b]0;c\x07\x9b", false));
-    CHECK(Terminal::Spoken(std::wstring(9000, L'a'), true).size() < 450);
+    CHECK_EQ(std::wstring(L"\x1b[95m\u258c\x1b[0m \x1b[1;95mClaude\x1b[0m  \x1b[95ma[2Jb]0;c\x1b[0m\r\n"), Terminal::Spoken(L"a\x1b[2Jb\x1b]0;c\x07\x9b", L"Claude"));
+    CHECK(Terminal::Spoken(std::wstring(9000, L'a')).size() < 470);
     Terminal::Screen screen(5, 40);
     screen.Feed("\x1b[?1049h");
     CHECK(screen.Alternate());
     screen.Feed("\x1b[?1049l");
     CHECK(!screen.Alternate());
+}
+
+TEST(Terminal_IsCalledAfterWhatIsInIt)
+{
+    auto is = [](wchar_t const* command, wchar_t const* name) { CHECK_EQ(std::wstring(name), Terminal::ShortCommand(command)); };
+    is(L"node -e \"require('http').createServer((q,r)=>{r.end('a;b')})\"", L"node");
+    is(L"npm run dev", L"npm run dev");
+    is(L"cd web; npm start", L"npm start");
+    is(L"$env:PORT = '3000'; .\\tools\\serve.exe site", L"serve site");
+    is(L"& \"C:\\Program Files\\nodejs\\node.exe\" server.js", L"node server.js");
+    is(L"python -m http.server 8000", L"python http.server 8000");
+    is(L"ping -n 7 127.0.0.1", L"ping 127.0.0.1");
+    is(L"dotnet test | Select-String fail", L"dotnet test");
+    for (auto quiet : { L"dir", L"cd ..", L"Get-ChildItem -Recurse | Sort-Object Length", L"cmd /c 'dir /s'", L"$x = 1", L"" }) is(quiet, L"");
+
+    CHECK_EQ(std::wstring(L":3000"), Terminal::Address(L"Listening on http://localhost:3000\n"));
+    CHECK_EQ(std::wstring(L":8000"), Terminal::Address(L"Serving on 0.0.0.0:8000 (http)"));
+    CHECK(Terminal::Address(L"localhost: none").empty());
+
+    std::deque<Terminal::Run> runs;
+    CHECK(Terminal::TitleOf(runs, L"", L"").empty());
+    CHECK_EQ(std::wstring(L"list the biggest files"), Terminal::TitleOf(runs, L"", L"list the biggest files\nplease"));
+    runs.push_back({ .Number = 1, .Command = L"node -e \"x\"" });
+    CHECK_EQ(std::wstring(L"node :3000"), Terminal::TitleOf(runs, L":3000", L"stop server"));
+    runs.back().Exit = 0;
+    runs.push_back({ .Number = 2, .Command = L"dir", .Exit = 0 });
+    CHECK_EQ(std::wstring(L"node"), Terminal::TitleOf(runs, L"", L"stop server"));
 }
 
 TEST(Terminal_HistoryAndWhatItSuggests)

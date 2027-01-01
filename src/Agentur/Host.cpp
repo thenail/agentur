@@ -337,7 +337,8 @@ namespace Agentur
             KeepSettings();
         }
         if (keep) m_conversations->Keep(folder);
-        m_conversations->New(folder, m_settings.LastAgent, show, terminal);
+        // One chosen just now is kept, also when it has yet to be installed.
+        m_conversations->New(folder, agent.empty() ? m_conversations->Preferred(m_settings.LastAgent) : agent, show, terminal);
     }
 
     void Host::Send(Link::Message const& message)

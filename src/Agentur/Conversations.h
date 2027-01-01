@@ -53,6 +53,8 @@ namespace Agentur
         /// terminal: one that belongs to that terminal instead (its page has it
         /// under the terminal), of which there is one empty one at most too.
         void New(std::wstring const& folder, std::wstring const& agent, bool show = true, std::wstring const& terminal = {});
+        /// This agent, or when it is not on this PC, one that is.
+        std::wstring Preferred(std::wstring const& agent) const;
 
         /// The window's messages that are about conversations; false when
         /// this is another.
@@ -183,6 +185,13 @@ namespace Agentur
         Tool const& ToolOf(Conversation const& conversation) const { return m_tools.at(conversation.Who().Id); }
         void FindTool(std::wstring const& agent);
         void OnTool(std::wstring const& agent, Tool const& tool);
+        /// An empty chat whose agent is not on this PC gets one that is.
+        void LeaveMissing();
+        /// Being installed from here, and until when it is looked for.
+        std::map<std::wstring, ULONGLONG> m_installing;
+        winrt::Windows::System::DispatcherQueueTimer m_looks{ nullptr };
+        /// Installed from here, and not signed in to yet as far as is known.
+        std::set<std::wstring> m_new;
         /// Updates the agents' programs that have not been in the last
         /// hours, in the background (Agent::Update); then looks for them
         /// again, which tells the new version. Conversations already running
