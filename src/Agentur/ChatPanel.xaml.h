@@ -103,6 +103,8 @@ namespace winrt::Agentur::implementation
         void KeepDraft();
         /// What was written in the other window meanwhile.
         void TakeDraft();
+        /// It waits out of sight, where nothing new comes to it: what it shows next is asked for anew.
+        void Rest();
         /// All of it anew: it was not on show.
         void ShowAgain();
         /// The text size from Settings, in the page and the message box.

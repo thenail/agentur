@@ -1414,7 +1414,7 @@ The project's agents can use its terminals too (below).
 - **Opened** from the project's right-click menu, **New terminal**, or from a terminal's; at
   most ten in a project. Each is a shell in the project's folder: PowerShell 7 (`pwsh.exe`) when it is installed, as Windows
   Terminal and VS Code take it, otherwise Windows PowerShell, and `cmd.exe` at the last. Nothing is opened by itself, only when
-  the user or an agent asks. The ten are those with a shell; saved ones do not count.
+  the user or an agent asks; but one on the board, or on show when Agentur quit, comes back with a new shell. The ten are those with a shell; saved ones do not count.
 - **Saved as a conversation.** A terminal in which something was done stays when its shell ends, by *Close terminal*, `exit` or that
   Agentur quits: its row, its name, what it wrote with its colours, and the conversation under it (table `terminal`, §7). Opened again, it gets
   a new shell in the folder where the last one was; what ran in it is not started again. One in which nothing was done goes, as an empty
@@ -1448,13 +1448,15 @@ The project's agents can use its terminals too (below).
   the shell could not start; the terminal then says why. Right-click: rename, mark as read, pin, New terminal, Close
   terminal (ends the shell and what runs in it), hide older, hide. Hiding ends the shell unless something runs in it. The project's **Conversations** has them too, where they are shown again
   and deleted, with the conversation under them, for good. The search finds them by name and by what they show.
-- **On the board** a terminal is pinned as a conversation is: **Pin to the board** in its right-click menu, Ctrl+click, or dragged there, also from its own page. Its panel is a chat's
-  with the terminal above the box (`ChatPanel::HoldShell`), and the conversation folded away until it is opened. Several are live at once: the host sends what each one on show writes
-  (`WatchTerminal` with `on`). Chosen on the left, one on the board is not shown on a page of its own as well, so that it has one size. One that is not pinned still has the whole page.
-  The board has it again after a restart, with a new shell under what it wrote. It leaves the board when its shell ends or it is hidden.
+- **On the board** a terminal has its place just as a conversation does, and the two can stand beside each other in any order. Chosen on the left it comes
+  in the free chat, the one that shows what is chosen there, beside those that are pinned; alone it has all of the page. It is pinned with **Pin to the board** in
+  its right-click menu, Ctrl+click, or dragged there. Its panel is a chat's with the terminal above the box (`ChatPanel::HoldShell`), and the conversation folded away
+  until it is opened. The panel is made for the terminal and goes with it; meanwhile the free chat waits behind with what is written in it (`SetFree`, `m_aside`).
+  Several are live at once: the host sends what each one on show writes (`WatchTerminal` with `on`). The board has it again after a restart, with a new shell under what
+  it wrote, and so has the free chat if a terminal was there. It leaves the board when its shell ends or it is hidden; in the free chat, what was there before comes back.
 - **The host owns it**, as it owns the agents (§3): it goes on when the window is closed. It is in the project's job, so the
-  limits and Resource use count it for the project, and closing it ends all that it started. When the shell ends (`exit`) the page is left,
-  as in VS Code, and the row stays. Quitting asks first only for those in which a command runs, and names them with the agents' work.
+  limits and Resource use count it for the project, and closing it ends all that it started. When the shell ends (`exit`) the terminal leaves the board,
+  as in VS Code its panel, and the row stays. Quitting asks first only for those in which a command runs, and names them with the agents' work.
 - **While its shell runs**, what it writes is kept in the host's memory, the latest megabyte from the start of a line, as it came, escapes and all.
   The page is made anew whenever it is shown, and is sent all of that first, then what comes, at most every 15 ms. Its size goes to
   the console when the page has measured it, and the console draws itself again at that size. Output can hold secrets: it is

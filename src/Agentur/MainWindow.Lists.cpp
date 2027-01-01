@@ -81,19 +81,14 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::PlaceList()
     {
-        bool shown = m_page == Shown::Permissions || m_page == Shown::Tokens || m_page == Shown::Todo || m_page == Shown::Terminal;
+        bool shown = m_page == Shown::Permissions || m_page == Shown::Tokens || m_page == Shown::Todo;
         ListPlace().Visibility(shown ? Visibility::Visible : Visibility::Collapsed);
-        // A terminal's conversation, under it; nothing on the other pages.
-        DockTerminalChat();
-        // What a terminal writes is sent only while its page is on show.
-        Unwatch(*m_shell);
         // Its page takes memory of its own, and is soon made again.
         if (m_list)
         {
             ListPlace().Child(nullptr);
             m_list->Leave();
             m_list = nullptr;
-            m_shell->List = nullptr;
         }
         if (m_taskRounds) m_page == Shown::Tokens || m_page == Shown::Todo ? m_taskRounds.Start() : m_taskRounds.Stop();
         if (!shown || !m_services) return;
@@ -194,12 +189,6 @@ namespace winrt::Agentur::implementation
             };
             m_tokensKnown = false;
             ShowProjectTab(m_projectTab);
-        }
-        else if (m_page == Shown::Terminal)
-        {
-            m_shell->List = m_list;
-            HearShellPage(m_shell);
-            DrawTerminal(*m_shell);
         }
         else if (m_page == Shown::Todo)
         {

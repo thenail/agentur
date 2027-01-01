@@ -174,6 +174,12 @@ namespace winrt::Agentur::implementation
         if (auto draft = m_services->Drafts[DraftKey()]; !(draft == Written())) SetWritten(draft);
     }
 
+    void ChatPanel::Rest()
+    {
+        KeepDraft();
+        m_begun = false;
+    }
+
     void ChatPanel::ShowAgain() { if (m_pageReady) SendAll(); }
 
     void ChatPanel::ShowSize()

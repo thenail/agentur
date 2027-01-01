@@ -102,7 +102,7 @@ namespace winrt::Agentur::implementation
         fire_and_forget RemoveCopyAsync(std::wstring id);
 
         /// For the probe (ChatProbe).
-        com_ptr<ChatPanel> TerminalPanel() const { return m_page != Shown::Terminal && !m_panels[m_active]->Terminal.empty() ? m_panels[m_active] : m_shell->Panel; }
+        com_ptr<ChatPanel> TerminalPanel() const { return m_panels[m_active]->Terminal.empty() ? nullptr : m_panels[m_active]; }
         void ProbeTerminal(std::wstring const& id) { ShowTerminal(id); }
         void OpenTitled(std::wstring const& title);
         fire_and_forget SearchFor(std::wstring text);
@@ -206,7 +206,7 @@ namespace winrt::Agentur::implementation
         /// The settings that are only on or off, and their switches.
         std::vector<std::pair<Microsoft::UI::Xaml::Controls::ToggleSwitch, bool*>> Switches();
         /// Terminal: one of a project's terminals (DESIGN.md section 8, "Terminals").
-        enum class Shown { Chat, Settings, Use, Plans, Permissions, Tokens, Todo, Terminal };
+        enum class Shown { Chat, Settings, Use, Plans, Permissions, Tokens, Todo };
         /// chat: the conversation about to be shown, if the page is the chats
         /// and it is not the one that is there.
         void ShowPage(Shown page, std::optional<std::wstring> const& chat = {});
@@ -452,14 +452,13 @@ namespace winrt::Agentur::implementation
         // A project's terminals (MainWindow.Terminals.cpp)
         /// Its page, with the terminal in it.
         void ShowTerminal(std::wstring const& id);
-        /// A terminal in the window: on its page, or on the board.
+        /// A terminal on the board, pinned or as what is chosen on the left.
         struct ShellView
         {
             std::wstring Id;
             /// The page that draws it, and the box and conversation under it.
             com_ptr<implementation::ListPage> List;
             com_ptr<ChatPanel> Panel;
-            bool Board{ false };
             /// Its shell has run since it was shown: when it ends, it is left.
             bool Open{ false };
             /// The host sends what it writes.
@@ -472,8 +471,6 @@ namespace winrt::Agentur::implementation
             std::pair<std::wstring, bool> Told;
             Microsoft::UI::Dispatching::DispatcherQueueTimer ToProgram{ nullptr };
         };
-        /// That on the page, whichever terminal it has.
-        std::shared_ptr<ShellView> m_shell{ std::make_shared<ShellView>() };
         std::vector<std::shared_ptr<ShellView>> m_boardShells;
         /// The one on show with this terminal, or none.
         std::shared_ptr<ShellView> ShellOf(std::wstring const& id) const;
@@ -486,6 +483,13 @@ namespace winrt::Agentur::implementation
         bool ShellChat(ShellView const& shell, std::wstring& chat);
         /// All of those on the board, after a change in the host.
         void FollowBoardShells();
+        /// The last one on the board, which shows what is chosen on the left,
+        /// is for this terminal; empty: for a conversation.
+        void SetFree(std::wstring const& terminal);
+        /// One for a conversation, put last: that kept aside, or a new one.
+        com_ptr<ChatPanel> FreeChat();
+        /// The terminal that was chosen on the left is gone, closed or hidden.
+        void LeaveFreeShell();
         void ShowBoardShell(ShellView& shell);
         void DrawTerminal(ShellView& shell);
         ::Agentur::Core::Json::Value const* TerminalStatus(std::wstring const& id) const;
@@ -498,19 +502,12 @@ namespace winrt::Agentur::implementation
         /// A shell in the project's folder, shown once the host has it.
         void NewTerminal(long long project);
         void CloseTerminal(std::wstring const& id);
-        /// The conversation that belongs to the terminal on show, under it, as
-        /// the page is: asked for when there is none yet.
-        void DockTerminalChat();
-        void SizeTerminalChat();
         /// "Fix with AI" for its last command, which failed.
         void FixInTerminal(std::wstring const& id);
         /// What the user wrote in the box under the terminal (one line for
         /// both): a command goes to the shell, the rest to its conversation.
         void SayInTerminal(std::wstring const& id, std::wstring const& text);
         std::wstring FolderOfTerminal(std::wstring const& id) const;
-    public:
-        void OnListAreaSized(IInspectable const&, Microsoft::UI::Xaml::SizeChangedEventArgs const&) { SizeTerminalChat(); }
-    private:
         /// Each terminal's conversation, as the host made it for the terminal.
         std::map<std::wstring, std::wstring> m_terminalChats;
         std::set<std::wstring> m_terminalChatAsked;
@@ -530,6 +527,8 @@ namespace winrt::Agentur::implementation
         /// Those pinned to the board, and last the one that shows what is
         /// chosen on the left.
         std::vector<com_ptr<implementation::ChatPanel>> m_panels;
+        /// The chat for what is chosen on the left, while that is a terminal.
+        com_ptr<implementation::ChatPanel> m_aside;
         size_t m_active{ 0 };
         /// Where the last one stands on the board; the pinned ones fill the
         /// other places in their order. Beyond them all: last.

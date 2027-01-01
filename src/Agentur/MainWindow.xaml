@@ -368,16 +368,8 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- The tasks or the permission history, made when it is asked for;
-                     on a terminal's page, the conversation that belongs to it below -->
-                <Grid x:Name="ListArea" SizeChanged="OnListAreaSized">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*" />
-                        <RowDefinition x:Name="TerminalChatRow" Height="0" />
-                    </Grid.RowDefinitions>
-                    <Border x:Name="ListPlace" Visibility="Collapsed" />
-                    <Border x:Name="TerminalChatPlace" Grid.Row="1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Visibility="Collapsed" />
-                </Grid>
+                <!-- The tasks or the permission history, made when it is asked for -->
+                <Border x:Name="ListPlace" Visibility="Collapsed" />
 
                 <!-- The plans with the agents' makers, side by side where there is room; made in code -->
                 <ScrollViewer x:Name="PlansPage" Visibility="Collapsed" SizeChanged="OnPlansSize">

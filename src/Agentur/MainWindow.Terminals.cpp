@@ -6,7 +6,7 @@
 #include "Terminal/Terminal.h"
 
 // A project's terminals (DESIGN.md section 8, "Terminals"): the page of one,
-// with xterm.js in it. The host runs the shell; the window only shows what it
+// with xterm.js in it, in a chat on the board. The host runs the shell; the window only shows what it
 // writes and passes on the keys.
 
 using namespace winrt;
@@ -48,7 +48,6 @@ namespace winrt::Agentur::implementation
     std::shared_ptr<MainWindow::ShellView> MainWindow::ShellOf(std::wstring const& id) const
     {
         if (id.empty()) return nullptr;
-        if (m_page == Shown::Terminal && m_shell->Id == id) return m_shell;
         auto found = std::find_if(m_boardShells.begin(), m_boardShells.end(), [&](auto const& each) { return each->Id == id; });
         return found == m_boardShells.end() ? nullptr : *found;
     }
@@ -56,7 +55,7 @@ namespace winrt::Agentur::implementation
     bool MainWindow::OnShow(ShellView const& shell)
     {
         if (!shell.Panel || shell.Panel->Terminal != shell.Id) return false;
-        return shell.Board ? !shell.Panel->Id().empty() : m_page == Shown::Terminal && TerminalChatPlace().Visibility() == Visibility::Visible;
+        return !shell.Panel->Id().empty();
     }
 
     void MainWindow::HearShellPage(std::shared_ptr<ShellView> const& shell)
@@ -144,36 +143,85 @@ namespace winrt::Agentur::implementation
             // One that is gone, whose shell has ended or that was hidden leaves the board.
             if (!status || (std::exchange(shell->Open, open) && !open) || IsSet(*status, L"hidden"))
             {
-                if (auto at = PanelOf(shell->Id)) ClosePanel(*at);
+                if (auto at = PanelOf(shell->Id)) *at + 1 < m_panels.size() ? ClosePanel(*at) : LeaveFreeShell();
             }
             else ShowBoardShell(*shell);
         }
+    }
+
+    void MainWindow::SetFree(std::wstring const& terminal)
+    {
+        auto old = m_panels.back();
+        if (old->Terminal == terminal) return;
+        bool active = m_active + 1 == m_panels.size();
+        // The new one first, so that there is always one.
+        if (terminal.empty()) FreeChat();
+        else
+        {
+            AddPanel(m_panels.size(), terminal);
+            m_boardShells.back()->Focus = true;
+        }
+        if (old->Terminal.empty())
+        {
+            old->Rest();
+            m_panels.erase(m_panels.end() - 2);
+            old.as<UIElement>().Visibility(Visibility::Collapsed);
+            m_aside = old;
+        }
+        else DropPanel(m_panels.size() - 2);
+        if (active) m_active = m_panels.size() - 1;
+    }
+
+    com_ptr<ChatPanel> MainWindow::FreeChat()
+    {
+        auto panel = std::exchange(m_aside, nullptr);
+        if (!panel) return AddPanel(m_panels.size());
+        m_panels.push_back(panel);
+        return panel;
+    }
+
+    void MainWindow::LeaveFreeShell()
+    {
+        SetFree({});
+        // What was there before the terminal, if it is not elsewhere now.
+        auto chat = m_panels.back();
+        auto id = chat->Id();
+        auto status = Status(id);
+        bool pinned = std::any_of(m_panels.begin(), m_panels.end() - 1, [&](auto const& each) { return IdOn(each) == id; });
+        if (!status || IsSet(*status, L"hidden") || pinned) id = m_empty;
+        chat->Show(id, {}, false);
+        if (m_empty.empty() && chat->Id().empty()) m_services->Send(Link::Make(Link::Type::NewConversation));
+        ChatsChanged();
+        Select();
+        Arrange();
+        DrawSoon();
+        if (m_page != Shown::Chat) return;
+        m_place = PlaceOf(IdOn(Panel()));
+        MarkBack(m_place);
+        if (m_active + 1 == m_panels.size()) Panel()->FocusComposer();
     }
 
     void MainWindow::ShowTerminal(std::wstring const& id)
     {
         // Gone meanwhile: its row, pressed, is not to stay marked.
         if (!TerminalStatus(id)) return Select();
-        if (auto there = PanelOf(id))
-        {
-            // It is on the board: that chat is in use, as a conversation's is.
-            if (m_page != Shown::Chat) ShowPage(Shown::Chat, id);
-            m_active = *there;
-            ChatsChanged();
-            Select();
-            DrawSoon();
-            Arrange();
-            return Panel()->FocusComposer();
-        }
-        if (m_page == Shown::Terminal && m_shell->Id == id) return DrawTerminal(*m_shell);
-        m_shell->Id = id;
-        // One without a shell gets it now (Terminals::Start).
-        m_shell->Open = IsSet(*TerminalStatus(id), L"open");
-        m_shell->Focus = true;
-        m_shell->Ran = false;
-        ShowPage(Shown::Terminal);
-        DockTerminalChat();
+        m_wantsNew = false;
+        if (m_changes) m_changes->CloseFile();
+        ShowPage(Shown::Chat, id);
+        // As a conversation: one on the board is there already, and others go
+        // to the last place. One without a shell gets it now (Terminals::Start).
+        if (!PanelOf(id)) SetFree(id);
+        m_active = PanelOf(id).value_or(m_panels.size() - 1);
+        ChatsChanged();
         Select();
+        DrawSoon();
+        Arrange();
+        Panel()->FocusComposer();
+        // A new one can take the focus only once it has been laid out.
+        DispatcherQueue().TryEnqueue(Microsoft::UI::Dispatching::DispatcherQueuePriority::Low, [strong = get_strong(), id]
+        {
+            if (strong->m_page == Shown::Chat && IdOn(strong->Panel()) == id) strong->Panel()->FocusComposer();
+        });
     }
 
     void MainWindow::NewTerminal(long long project)
@@ -184,7 +232,7 @@ namespace winrt::Agentur::implementation
 
     void MainWindow::DrawTerminal(ShellView& shell)
     {
-        if (!shell.List || (!shell.Board && m_page != Shown::Terminal)) return;
+        if (!shell.List) return;
         auto status = TerminalStatus(shell.Id);
         if (!status) return;
         // Only the terminal, without a title or buttons: its row on the left
@@ -227,37 +275,6 @@ namespace winrt::Agentur::implementation
         return of == m_services->Projects.end() ? std::wstring() : of->Folder;
     }
 
-    void MainWindow::DockTerminalChat()
-    {
-        bool shown = m_page == Shown::Terminal && m_services && TerminalStatus(m_shell->Id);
-        std::wstring chat;
-        shown = shown && ShellChat(*m_shell, chat);
-        if (!shown)
-        {
-            TerminalChatPlace().Visibility(Visibility::Collapsed);
-            TerminalChatRow().Height(GridLengthHelper::FromPixels(0));
-            return;
-        }
-        if (!m_shell->Panel)
-        {
-            auto panel = m_shell->Panel = make_self<ChatPanel>();
-            panel->Limits = [this](long long project) { LimitAsync(project); };
-            panel->SetUp = [this] { ShowSettings(); };
-            panel->Key = [this](std::wstring const& key) { DoKey(key); };
-            panel->Tokens = [this] { DispatcherQueue().TryEnqueue([this] { ShowTokens(m_shell->Panel->Id()); }); };
-            panel->Grew = [this] { SizeTerminalChat(); };
-            HearShellBox(m_shell);
-            panel->Use(m_services);
-            TerminalChatPlace().Child(*panel);
-        }
-        if (std::exchange(m_shell->Panel->Terminal, m_shell->Id) != m_shell->Id) m_shell->Panel->ForgetPast();
-        if (m_shell->Panel->Id() != chat) m_shell->Panel->Show(chat, {}, false);
-        TerminalChatPlace().Visibility(Visibility::Visible);
-        SizeTerminalChat();
-        DrawTerminal(*m_shell);
-        TellShell(*m_shell);
-    }
-
     void MainWindow::TellShell(ShellView& shell)
     {
         auto status = OnShow(shell) ? TerminalStatus(shell.Id) : nullptr;
@@ -268,7 +285,7 @@ namespace winrt::Agentur::implementation
         auto told = std::exchange(shell.Told, { shell.Id, waits });
         // The history has the last command now, also one that an agent ran.
         if (waits && told != shell.Told) Ask(Link::Type::TerminalPast, { { L"id", shell.Id } });
-        if (waits && std::exchange(shell.Focus, false)) shell.Panel->FocusComposer();
+        if (waits && m_page == Shown::Chat && Panel() == shell.Panel && std::exchange(shell.Focus, false)) shell.Panel->FocusComposer();
         if (waits || !std::exchange(shell.Ran, false)) return;
         // What goes on may ask for something, and gets the keys, unless the
         // user has begun to write to the agent.
@@ -277,7 +294,7 @@ namespace winrt::Agentur::implementation
             shell.ToProgram = DispatcherQueue().CreateTimer();
             shell.ToProgram.Interval(std::chrono::milliseconds(700));
             shell.ToProgram.IsRepeating(false);
-            shell.ToProgram.Tick([this, weak = std::weak_ptr(shell.Board ? ShellOf(shell.Id) : m_shell)](auto&&, auto&&)
+            shell.ToProgram.Tick([this, weak = std::weak_ptr(ShellOf(shell.Id))](auto&&, auto&&)
             {
                 auto shell = weak.lock();
                 auto status = shell && OnShow(*shell) ? TerminalStatus(shell->Id) : nullptr;
@@ -340,18 +357,6 @@ namespace winrt::Agentur::implementation
                     if (SearchPathW(nullptr, name.c_str(), ending, 0, nullptr, nullptr)) found->second = true;
             return found->second;
         });
-    }
-
-    void MainWindow::SizeTerminalChat()
-    {
-        if (!m_shell->Panel || TerminalChatPlace().Visibility() != Visibility::Visible) return;
-        // Only its box, and a line of what the agent says; the conversation
-        // too when it is opened or something is asked in it.
-        auto whole = ListArea().ActualHeight();
-        double height = m_shell->Panel->Folded() ? m_shell->Panel->BoxHeight() + 24 : (std::max)(240.0, whole * 0.45);
-        // A line between what the shell wrote and what the agent says.
-        TerminalChatPlace().BorderThickness(Thickness{ 0, m_shell->Panel->Folded() ? 0.0 : 1.0, 0, 0 });
-        TerminalChatRow().Height(GridLengthHelper::FromPixels((std::min)(height, (std::max)(0.0, whole - 120))));
     }
 
     void MainWindow::SayInTerminal(std::wstring const& id, std::wstring const& text)
