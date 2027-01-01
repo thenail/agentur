@@ -16,5 +16,6 @@ tools/nuget.exe
 node_modules/
 tools/InnoSetup/
 site/dist/
+.wrangler/
 site/static/download/
 __pycache__/
