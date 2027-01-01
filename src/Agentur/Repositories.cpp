@@ -59,6 +59,77 @@ namespace Agentur
         /// As git tells: a null among the first bytes.
         bool IsBinary(std::string_view text) { return text.substr(0, 8000).find('\0') != std::string_view::npos; }
 
+        /// Whether a file is a picture or a PDF, by how it begins.
+        bool IsSeen(std::wstring const& path)
+        {
+            auto head = TextIn(path, 1024);
+            return head && (!Core::Agents::PictureKind(*head).empty() || head->find("%PDF-") != std::string::npos);
+        }
+
+        /// A file as it is now, for the viewer.
+        Value Contents(std::wstring const& path)
+        {
+            auto blocks = Value::MakeArray();
+            auto label = [&](std::wstring text)
+            {
+                auto block = Value::MakeObject();
+                block.Set(L"t", L"label");
+                block.Set(L"text", std::move(text));
+                blocks.Append(block);
+            };
+            auto picture = [&](std::wstring const& kind, std::string_view bytes)
+            {
+                auto block = Value::MakeObject();
+                block.Set(L"t", L"image");
+                block.Set(L"src", L"data:" + kind + L";base64," + Core::Agents::Base64(bytes));
+                blocks.Append(block);
+            };
+            // What cannot be shown says so, with the editor a click away.
+            auto notShown = [&](long long size)
+            {
+                label(Strings::Get(L"FileNotShown"));
+                if (size >= 0) label(Core::Chat::Bytes(size));
+                return blocks;
+            };
+            long long size = -1;
+            auto bytes = TextIn(path, MostPicture, &size);
+            if (!bytes) return notShown(-1);
+            if (auto kind = Core::Agents::PictureKind(*bytes); !kind.empty())
+            {
+                if (size > static_cast<long long>(MostPicture)) return notShown(size);
+                picture(kind, *bytes);
+                return blocks;
+            }
+            // A PDF in the browser's own viewer, which reads it in its sandbox.
+            if (bytes->substr(0, 1024).find("%PDF-") != std::string::npos)
+            {
+                if (size > static_cast<long long>(MostPdf)) return notShown(size);
+                if (size > static_cast<long long>(bytes->size())) bytes = TextIn(path, MostPdf, &size);
+                if (!bytes || size > static_cast<long long>(bytes->size())) return notShown(size);
+                auto block = Value::MakeObject();
+                block.Set(L"t", L"pdf");
+                block.Set(L"data", Core::Agents::Base64(*bytes));
+                blocks.Append(block);
+                return blocks;
+            }
+            if (IsBinary(*bytes)) return notShown(size);
+            // Of a long one, its beginning.
+            bool cut = size > static_cast<long long>(MostText);
+            if (cut)
+            {
+                bytes->resize(MostText);
+                // Not halfway through a letter.
+                while (!bytes->empty() && (static_cast<unsigned char>(bytes->back()) & 0xC0) == 0x80) bytes->pop_back();
+                if (!bytes->empty() && static_cast<unsigned char>(bytes->back()) >= 0xC0) bytes->pop_back();
+            }
+            // A drawing is shown too, above what it is made of; as a picture
+            // it runs nothing.
+            if (!cut && path.size() > 4 && _wcsicmp(path.c_str() + path.size() - 4, L".svg") == 0) picture(L"image/svg+xml", *bytes);
+            for (auto const& block : Core::Git::FileBlocks(Core::Json::FromUtf8(*bytes), path, Say()).Items()) blocks.Append(block);
+            if (cut && blocks.Items().size() == 1) label(Strings::Get(L"GitCut"));
+            return blocks;
+        }
+
         void CountNew(std::wstring const& top, std::vector<File>& files)
         {
             long long left = MostCounted;
@@ -298,6 +369,8 @@ namespace Agentur
         Ask<Value>([folder, file, from, whole, top = repository->Top]
         {
             auto path = OnDisk(top, file.Path);
+            // Opened, a picture or a PDF is seen as it is now.
+            if (whole && file.Is != Change::Deleted && IsSeen(path)) return Contents(path);
             if (file.Untracked)
             {
                 long long size = 0;
@@ -355,68 +428,7 @@ namespace Agentur
                 }
             }
         }
-        Ask<Value>([path]
-        {
-            auto blocks = Value::MakeArray();
-            auto label = [&](std::wstring text)
-            {
-                auto block = Value::MakeObject();
-                block.Set(L"t", L"label");
-                block.Set(L"text", std::move(text));
-                blocks.Append(block);
-            };
-            auto picture = [&](std::wstring const& kind, std::string_view bytes)
-            {
-                auto block = Value::MakeObject();
-                block.Set(L"t", L"image");
-                block.Set(L"src", L"data:" + kind + L";base64," + Core::Agents::Base64(bytes));
-                blocks.Append(block);
-            };
-            // What cannot be shown says so, with the editor a click away.
-            auto notShown = [&](long long size)
-            {
-                label(Strings::Get(L"FileNotShown"));
-                if (size >= 0) label(Core::Chat::Bytes(size));
-                return blocks;
-            };
-            long long size = -1;
-            auto bytes = TextIn(path, MostPicture, &size);
-            if (!bytes) return notShown(-1);
-            if (auto kind = Core::Agents::PictureKind(*bytes); !kind.empty())
-            {
-                if (size > static_cast<long long>(MostPicture)) return notShown(size);
-                picture(kind, *bytes);
-                return blocks;
-            }
-            // A PDF in the browser's own viewer, which reads it in its sandbox.
-            if (bytes->substr(0, 1024).find("%PDF-") != std::string::npos)
-            {
-                if (size > static_cast<long long>(MostPdf)) return notShown(size);
-                if (size > static_cast<long long>(bytes->size())) bytes = TextIn(path, MostPdf, &size);
-                if (!bytes || size > static_cast<long long>(bytes->size())) return notShown(size);
-                auto block = Value::MakeObject();
-                block.Set(L"t", L"pdf");
-                block.Set(L"data", Core::Agents::Base64(*bytes));
-                blocks.Append(block);
-                return blocks;
-            }
-            if (IsBinary(*bytes)) return notShown(size);
-            // Of a long one, its beginning.
-            bool cut = size > static_cast<long long>(MostText);
-            if (cut)
-            {
-                bytes->resize(MostText);
-                // Not halfway through a letter.
-                while (!bytes->empty() && (static_cast<unsigned char>(bytes->back()) & 0xC0) == 0x80) bytes->pop_back();
-                if (!bytes->empty() && static_cast<unsigned char>(bytes->back()) >= 0xC0) bytes->pop_back();
-            }
-            // A drawing is shown too, above what it is made of; as a picture
-            // it runs nothing.
-            if (!cut && path.size() > 4 && _wcsicmp(path.c_str() + path.size() - 4, L".svg") == 0) picture(L"image/svg+xml", *bytes);
-            for (auto const& block : Core::Git::FileBlocks(Core::Json::FromUtf8(*bytes), path, Say()).Items()) blocks.Append(block);
-            if (cut && blocks.Items().size() == 1) label(Strings::Get(L"GitCut"));
-            return blocks;
-        }, std::move(then));
+        Ask<Value>([path] { return Contents(path); }, std::move(then));
     }
 
     void Repositories::Since(std::wstring const& folder, std::wstring const& base, Files then)
