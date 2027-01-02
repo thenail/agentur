@@ -1364,6 +1364,8 @@ its conversations and of what runs for it outside Agentur.
   servers. What an agent starts gets it once it has run for five seconds, and what that starts inherits it. The
   agent itself never does, nor its short commands: on a PC that was fully busy, an agent with lower priority took
   8 to 14 seconds to its first request to the model, against 1.2 at the same moment with normal priority (§16, risk 11).
+- **Agentur itself** goes back to normal priority when it is started with a lower one, as Task Scheduler does by default and a
+  script of an agent can: its windows, the chat pages and the agents would have it from there, for as long as it runs.
 - **A project's limit is shared by its conversations**, those in worktrees too: 30 % is for all of them together.
   There is no limit for all agents together; how many work at once is in Settings.
 - **CPU limit** (a hard cap by job CPU rate control) makes work slower, never fail.

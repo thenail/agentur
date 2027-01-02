@@ -52,6 +52,16 @@ namespace
         sender.Send(host, Agentur::Link::Make(type));
     }
 
+    /// Windows hands a lower priority down to what a program starts, and Task
+    /// Scheduler gives one by default. Started so, by a script or by an agent,
+    /// the windows, the chat pages and the agents would all wait behind other
+    /// programs, and as long as Agentur runs.
+    void LeaveLowPriority()
+    {
+        auto priority = GetPriorityClass(GetCurrentProcess());
+        if (priority == BELOW_NORMAL_PRIORITY_CLASS || priority == IDLE_PRIORITY_CLASS) SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
+    }
+
     /// The tray process: a Win32 message loop and the dispatcher queue
     /// Windows itself provides - not WinUI's, which would load WinUI.
     int RunHost()
@@ -95,6 +105,7 @@ int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 
     // A crash written down, whichever process it is (Native/Crash.h).
     Agentur::Native::Crash::Install(Has(L"--ui") ? L"ui" : L"host");
+    LeaveLowPriority();
 
     if (Has(L"--ui")) return RunUi();
     // Before the host's single-instance check, so it runs beside one.
