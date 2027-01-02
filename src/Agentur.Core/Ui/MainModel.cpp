@@ -2,6 +2,7 @@
 #include "Ui/MainModel.h"
 #include "Agents/Agent.h"
 #include "Central.h"
+#include "Git/View.h"
 #include "Times.h"
 #include <algorithm>
 #include <limits>
@@ -376,6 +377,21 @@ namespace Agentur::Core::Ui
                 {
                     row.Files = say(files->second == 1 ? L"FilesOne" : L"FilesMany", { std::to_wstring(files->second) });
                     row.Spoken += L", " + say(files->second == 1 ? L"ChangedOne" : L"ChangedMany", { std::to_wstring(files->second) });
+                }
+                // Only when there is nothing to commit, which comes first.
+                else if (auto apart = m_apart.find(project.Project->Id); apart != m_apart.end())
+                {
+                    auto const& [now, syncing] = apart->second;
+                    if (syncing) row.Sync = row.SyncSaid = say(L"ChoreSyncing", {});
+                    else if (now.Ahead || now.Behind)
+                    {
+                        row.Sync = say(L"ChoreSync", {});
+                        if (now.Ahead) row.Sync += L" " + std::to_wstring(now.Ahead) + L"\x2191";
+                        if (now.Behind) row.Sync += L" " + std::to_wstring(now.Behind) + L"\x2193";
+                        row.SyncSaid = Git::SyncText(now, say);
+                    }
+                    row.Syncing = syncing;
+                    if (!row.SyncSaid.empty()) row.Spoken += L", " + row.SyncSaid;
                 }
                 if (!row.Open)
                 {

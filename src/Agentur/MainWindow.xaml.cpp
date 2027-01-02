@@ -1148,9 +1148,18 @@ namespace winrt::Agentur::implementation
         m_model.SetProjects(m_services->Projects);
         m_model.SetTakes(m_services->Takes);
         std::map<long long, int> files;
+        std::map<long long, Ui::MainModel::Apart> apart;
         for (auto const& each : m_services->Projects)
-            if (auto repository = m_services->Git->Of(each.Folder); repository && repository->Git) files[each.Id] = repository->Now.Total;
+            if (auto repository = m_services->Git->Of(each.Folder); repository && repository->Git)
+            {
+                files[each.Id] = repository->Now.Total;
+                auto& one = apart[each.Id];
+                one.Now.Ahead = repository->Now.Ahead;
+                one.Now.Behind = repository->Now.Behind;
+                one.Syncing = IsSyncing(each.Folder);
+            }
         m_model.SetFiles(std::move(files));
+        m_model.SetApart(std::move(apart));
         auto rows = m_model.Rows(::Agentur::Core::Time::Now(),
             [](wchar_t const* key, std::initializer_list<std::wstring_view> values) { return Strings::Format(key, values); }, Strings::Language());
 
@@ -1387,6 +1396,19 @@ namespace winrt::Agentur::implementation
                     files.Click([this, folder = row.Tip](auto&&, auto&&) { ToggleChanges(folder); });
                     files.Tapped([](auto&&, Input::TappedRoutedEventArgs const& e) { e.Handled(true); });
                     end.Children().Append(files);
+                }
+                else if (!row.Sync.empty())
+                {
+                    Button sync;
+                    sync.Style(style(L"RowLabelButton"));
+                    sync.Content(text(row.Sync, L"RowSecond"));
+                    sync.IsTabStop(false);
+                    auto name = Strings::Get(L"ChoreSync");
+                    ToolTipService::SetToolTip(sync, box_value(row.Syncing ? row.SyncSaid : Strings::Get(L"ChoreSyncTip") + L"\n" + row.SyncSaid));
+                    Automation::AutomationProperties::SetName(sync, row.Syncing ? row.SyncSaid : name + L", " + row.SyncSaid);
+                    sync.Click([this, folder = row.Tip](auto&&, auto&&) { SyncProject(folder); });
+                    sync.Tapped([](auto&&, Input::TappedRoutedEventArgs const& e) { e.Handled(true); });
+                    end.Children().Append(sync);
                 }
                 if (!row.Takes.empty())
                 {

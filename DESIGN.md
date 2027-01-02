@@ -624,7 +624,8 @@ It is Agentur's own drawing, not the Segoe glyph it resembles. Conversations on 
   then by latest activity. A closed project shows the sign that matters most among its conversations, and how many need the user when
   they are several.
 - A project in git shows how many files are changed and not committed, such as **3 files**. With
-  none, nothing is shown. A click opens them beside the chat (§11).
+  none, but commits to push or pull as of the last fetch, it shows **Sync 2↑ 1↓** there: a click opens Changes and starts
+  Sync (§11). It says **Syncing** meanwhile. With neither, nothing is shown. A click on the files opens them beside the chat (§11).
 - A conversation has one line: its title, and at the end how long ago it was used ("now", "15h",
   "1d"). Before the title is the sign of its state (section 5), when there is something to tell. Each has a shape
   of its own and not only a colour, for those who do not see the difference. The signs stand under the projects'
@@ -1704,7 +1705,7 @@ trust the files in this folder?" No agent is started without a yes.
 The agents do the Git work: committing, pushing, branching, merging, undoing. The user asks
 in the chat, "commit this and push", and the agent runs git under the permissions in §10.
 Agentur shows the result. The only buttons that change the repository are **Commit** and **Sync** in the Git
-view, which an agent does without a conversation, and worktrees, below.
+view (Sync also on a project on the left, §8), which an agent does without a conversation, and worktrees, below.
 
 **The Git view** opens beside the chat from **Changes** in the menu of a conversation or project, or the number of files on the left.
 

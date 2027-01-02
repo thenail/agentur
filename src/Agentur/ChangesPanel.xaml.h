@@ -24,6 +24,9 @@ namespace winrt::Agentur::implementation
         /// its name, when it is not the one of the chat beside.
         void Show(std::wstring const& folder, std::wstring const& conversation, std::wstring const& project);
         std::wstring const& Folder() const { return m_folder; }
+        /// Has an agent do it, commit or sync, unless one is at work there.
+        /// leave: the files that a commit is not to have.
+        void DoChore(std::wstring const& what, ::Agentur::Core::Json::Value const* leave = nullptr);
         void FocusPage() { Page().Focus(Microsoft::UI::Xaml::FocusState::Programmatic); }
 
         std::function<void()> Close;

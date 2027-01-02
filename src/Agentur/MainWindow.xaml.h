@@ -96,6 +96,10 @@ namespace winrt::Agentur::implementation
         /// Beside the chat, or away again when it is there: of the project,
         /// or of the active chat when none is given.
         void ToggleChanges(std::wstring const& project = {});
+        /// Has an agent sync the project, with Changes open to show what it
+        /// says. While one does, only that.
+        void SyncProject(std::wstring const& project);
+        bool IsSyncing(std::wstring const& project) const;
         com_ptr<implementation::ChangesPanel> const& Changes() const { return m_changes; }
         /// Asks for a name, and has a working copy made with it.
         fire_and_forget NewCopyAsync(std::wstring project, std::wstring name = {});

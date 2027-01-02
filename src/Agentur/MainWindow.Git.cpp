@@ -34,6 +34,12 @@ namespace winrt::Agentur::implementation
     {
         auto hear = [this](auto& event, auto handler) { m_forget.push_back([&event, token = event.Add(handler)] { event.Remove(token); }); };
         hear(m_services->Git->Changed, [this](std::wstring const&) { DrawSoon(); });
+        hear(m_services->ChoreChanged, [this](std::wstring const& folder)
+        {
+            // Also when Changes is closed, or the button would stay.
+            if (!IsSyncing(folder) && m_services->Settings.Trusts(folder)) m_services->Git->Look(folder, Repositories::Why::Now);
+            DrawSoon();
+        });
         hear(m_services->ConversationChanged, [this](std::wstring const& id, bool) { OnDid(id); });
         hear(m_services->WorktreeAnswered, [this](Value const& message) { if (m_copyAnswered) m_copyAnswered(message); });
         hear(m_services->Git->Committed, [this](std::wstring const& folder, std::vector<::Agentur::Core::Git::Commit> const& commits)
@@ -116,6 +122,21 @@ namespace winrt::Agentur::implementation
         FollowChanges();
         PlaceChats();
         m_changes->FocusPage();
+    }
+
+    bool MainWindow::IsSyncing(std::wstring const& project) const
+    {
+        for (auto const& [folder, chore] : m_services->Chores)
+            if (chore.Running && chore.What == L"sync" && Same(folder, project)) return true;
+        return false;
+    }
+
+    void MainWindow::SyncProject(std::wstring const& project)
+    {
+        if (!m_services) return;
+        bool open = m_changes && ChangesPlace().Visibility() == Visibility::Visible && m_page == Shown::Chat && Same(m_changes->Folder(), project);
+        if (!open) ToggleChanges(project);
+        if (m_changes && Same(m_changes->Folder(), project)) m_changes->DoChore(L"sync");
     }
 
     void MainWindow::CloseChanges()

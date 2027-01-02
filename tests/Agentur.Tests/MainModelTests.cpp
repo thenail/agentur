@@ -97,6 +97,34 @@ TEST(Main_GitOnTheLeft)
         if (row.Id == L"2") CHECK(row.Files.empty());
 }
 
+TEST(Main_SyncWhenNothingToCommit)
+{
+    Given given;
+    given.Conversations = { Conversation(L"a", 1, 1), Conversation(L"b", 2, 1) };
+    MainModel::Apart apart;
+    apart.Now.Ahead = 2;
+    apart.Now.Behind = 1;
+    given.Model.SetFiles({ { 1, 0 }, { 2, 3 } });
+    given.Model.SetApart({ { 1, apart }, { 2, apart } });
+    auto project = [&](wchar_t const* id)
+    {
+        for (auto const& row : given.Rows())
+            if (row.Is == Kind::Project && row.Id == id) return row;
+        return Row{};
+    };
+    CHECK_EQ(project(L"1").Sync, std::wstring(L"Sync 2\x2191 1\x2193"));
+    CHECK(project(L"1").Spoken.find(L"2 commits to push") != std::wstring::npos);
+    // What is to be committed comes first.
+    CHECK(project(L"2").Sync.empty());
+    CHECK(!project(L"2").Files.empty());
+    apart.Syncing = true;
+    given.Model.SetApart({ { 1, apart } });
+    CHECK_EQ(project(L"1").Sync, std::wstring(L"Syncing"));
+    CHECK(project(L"1").Syncing);
+    given.Model.SetApart({ { 1, {} } });
+    CHECK(project(L"1").Sync.empty());
+}
+
 TEST(Main_FiveAndThenMore)
 {
     Given given;

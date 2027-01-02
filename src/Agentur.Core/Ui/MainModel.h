@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "Chat/Words.h"
+#include "Git/Git.h"
 #include "Json.h"
 
 /// What the left side of the window shows, and why (DESIGN.md section 8). The
@@ -74,6 +75,10 @@ namespace Agentur::Core::Ui
         std::wstring Takes;
         /// A project under git: "3 files", when some are not committed.
         std::wstring Files;
+        /// With none of those, but commits to push or pull: "Sync 2\x2191",
+        /// and the same in words. Syncing: an agent is doing it.
+        std::wstring Sync, SyncSaid;
+        bool Syncing{ false };
         Showing State{ Showing::Idle };
         /// Of a closed project, what matters most among its conversations.
         Sign Shows{ Sign::None };
@@ -112,6 +117,15 @@ namespace Agentur::Core::Ui
 
         /// How many files are changed and not committed.
         void SetFiles(std::map<long long, int> files) { m_files = std::move(files); }
+
+        /// How far a project's branch is from the one on the server, as of
+        /// the last fetch, and whether an agent syncs it now.
+        struct Apart
+        {
+            Git::Status Now;
+            bool Syncing{ false };
+        };
+        void SetApart(std::map<long long, Apart> apart) { m_apart = std::move(apart); }
 
         /// Shown whatever else is: it is in the chat. One with nothing said in
         /// it yet is "New conversation".
@@ -204,6 +218,7 @@ namespace Agentur::Core::Ui
         std::map<long long, int> m_more;
         std::map<long long, std::wstring> m_takes;
         std::map<long long, int> m_files;
+        std::map<long long, Apart> m_apart;
         std::wstring m_selected, m_held;
         bool m_old{ false }, m_dragging{ false };
     };

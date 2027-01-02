@@ -409,6 +409,34 @@ namespace winrt::Agentur::implementation
         m_services->Chores.erase(found);
     }
 
+    void ChangesPanel::DoChore(std::wstring const& what, Value const* leave)
+    {
+        auto chore = m_services->Chores.find(m_folder);
+        bool running = chore != m_services->Chores.end() && chore->second.Running;
+        if (running || !InGit() || !m_services->Settings.Trusts(m_folder)) return;
+        auto ask = Link::Make(Link::Type::DoChore);
+        ask.Set(L"folder", m_folder);
+        ask.Set(L"what", what);
+        ask.Set(L"language", Strings::Language());
+        if (what == L"commit")
+        {
+            // The files the user unticked, of those that have changed.
+            auto const& files = m_services->Git->Of(m_folder)->Now.Files;
+            auto without = Value::MakeArray();
+            size_t left = 0;
+            if (leave)
+                for (auto const& each : leave->Items())
+                    if (auto path = each.AsString(); path && FileIn(files, *path))
+                    {
+                        without.Append(*path);
+                        ++left;
+                    }
+            if (!files.empty() && left >= files.size()) return;
+            if (left) ask.Set(L"leave", without);
+        }
+        m_services->Send(ask);
+    }
+
     Core::Json::Value ChangesPanel::ChoreView(bool changed, std::wstring const& sync, int ahead, int behind) const
     {
         auto found = m_services->Chores.find(m_folder);
@@ -553,33 +581,7 @@ namespace winrt::Agentur::implementation
             OpenFile(id, TextOf(*message, L"commit"), true);
         }
         else if (type == L"shut") SetCover(false);
-        else if (type == L"chore")
-        {
-            auto chore = m_services->Chores.find(m_folder);
-            bool running = chore != m_services->Chores.end() && chore->second.Running;
-            if (running || !InGit() || !m_services->Settings.Trusts(m_folder)) return;
-            auto ask = Link::Make(Link::Type::DoChore);
-            ask.Set(L"folder", m_folder);
-            ask.Set(L"what", id);
-            ask.Set(L"language", Strings::Language());
-            if (id == L"commit")
-            {
-                // The files the user unticked, of those that have changed.
-                auto const& files = m_services->Git->Of(m_folder)->Now.Files;
-                auto leave = Value::MakeArray();
-                size_t left = 0;
-                if (auto list = message->Find(L"leave"))
-                    for (auto const& each : list->Items())
-                        if (auto path = each.AsString(); path && FileIn(files, *path))
-                        {
-                            leave.Append(*path);
-                            ++left;
-                        }
-                if (!files.empty() && left >= files.size()) return;
-                if (left) ask.Set(L"leave", leave);
-            }
-            m_services->Send(ask);
-        }
+        else if (type == L"chore") DoChore(id, message->Find(L"leave"));
         else if (type == L"unchore")
         {
             if (auto found = m_services->Chores.find(m_folder); found != m_services->Chores.end() && !found->second.Running) m_services->Chores.erase(found);
